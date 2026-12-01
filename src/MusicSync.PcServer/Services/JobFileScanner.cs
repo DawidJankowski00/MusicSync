@@ -8,11 +8,15 @@ namespace MusicSync.PcServer.Services;
 /// </summary>
 public static class JobFileScanner
 {
-    private static readonly HashSet<string> TemporaryExtensions = new(StringComparer.OrdinalIgnoreCase)
+    private static readonly HashSet<string> AllowedAudioExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
-        ".part",
-        ".tmp",
-        ".ytdl"
+        ".mp3",
+        ".m4a",
+        ".flac",
+        ".opus",
+        ".ogg",
+        ".wav",
+        ".aac"
     };
 
     public static async Task<List<TrackFileDto>> ScanAsync(
@@ -28,7 +32,7 @@ public static class JobFileScanner
 
         var files = Directory.EnumerateFiles(jobDirectory, "*", SearchOption.TopDirectoryOnly)
             .Select(path => new FileInfo(path))
-            .Where(info => !TemporaryExtensions.Contains(info.Extension))
+            .Where(info => AllowedAudioExtensions.Contains(info.Extension))
             .OrderBy(info => info.Name, StringComparer.OrdinalIgnoreCase)
             .ToList();
 

@@ -19,6 +19,8 @@ public sealed class JobStateStore
         public int ReadyFiles { get; set; }
         public string LastMessage { get; set; } = "Zadanie dodane do kolejki.";
         public List<TrackFileDto> Files { get; set; } = [];
+        public bool DeleteRequested { get; set; }
+        public CancellationTokenSource? RunCts { get; set; }
     }
 
     private readonly ConcurrentDictionary<Guid, JobEntry> _entries = new();
@@ -83,6 +85,39 @@ public sealed class JobStateStore
         return list;
     }
 
+    public bool TryStartRunning(
+        Guid jobId,
+        CancellationTokenSource runCts,
+        out CreateJobRequest? request,
+        out string? workingDirectory)
+    {
+        ArgumentNullException.ThrowIfNull(runCts);
+
+        if (!_entries.TryGetValue(jobId, out var entry))
+        {
+            request = null;
+            workingDirectory = null;
+            return false;
+        }
+
+        lock (entry.Gate)
+        {
+            if (entry.DeleteRequested || entry.Status != JobStatus.Queued)
+            {
+                request = null;
+                workingDirectory = null;
+                return false;
+            }
+
+            entry.Status = JobStatus.Running;
+            entry.LastMessage = $"Uruchamianie silnika {entry.Request.Engine}...";
+            entry.RunCts = runCts;
+            request = entry.Request;
+            workingDirectory = entry.WorkingDirectory;
+            return true;
+        }
+    }
+
     public void MarkRunning(Guid jobId, string message)
     {
         var entry = GetRequiredEntry(jobId);
@@ -103,7 +138,10 @@ public sealed class JobStateStore
     public void UpdateProgress(Guid jobId, DownloadProgress progress, List<TrackFileDto>? files = null)
     {
         ArgumentNullException.ThrowIfNull(progress);
-        var entry = GetRequiredEntry(jobId);
+        if (!_entries.TryGetValue(jobId, out var entry))
+        {
+            return;
+        }
 
         lock (entry.Gate)
         {
@@ -123,6 +161,33 @@ public sealed class JobStateStore
         }
     }
 
+    public bool TryComplete(
+        Guid jobId,
+        JobStatus terminalStatus,
+        int totalFiles,
+        string lastMessage,
+        List<TrackFileDto> files)
+    {
+        ArgumentNullException.ThrowIfNull(files);
+        ValidateTerminalStatus(terminalStatus);
+
+        if (!_entries.TryGetValue(jobId, out var entry))
+        {
+            return false;
+        }
+
+        lock (entry.Gate)
+        {
+            if (entry.Status != JobStatus.Running)
+            {
+                return false;
+            }
+
+            ApplyCompletion(entry, terminalStatus, totalFiles, lastMessage, files);
+            return true;
+        }
+    }
+
     public void Complete(
         Guid jobId,
         JobStatus terminalStatus,
@@ -131,14 +196,7 @@ public sealed class JobStateStore
         List<TrackFileDto> files)
     {
         ArgumentNullException.ThrowIfNull(files);
-
-        if (terminalStatus is not (JobStatus.Completed or JobStatus.PartiallyCompleted or JobStatus.Failed))
-        {
-            throw new ArgumentOutOfRangeException(
-                nameof(terminalStatus),
-                terminalStatus,
-                "Terminal job status must be Completed, PartiallyCompleted or Failed.");
-        }
+        ValidateTerminalStatus(terminalStatus);
 
         var entry = GetRequiredEntry(jobId);
 
@@ -150,13 +208,78 @@ public sealed class JobStateStore
                     $"Cannot transition job '{jobId}' from {entry.Status} to {terminalStatus}.");
             }
 
-            entry.Status = terminalStatus;
-            entry.Files = [.. files];
-            entry.ReadyFiles = files.Count;
-            entry.TotalFiles = Math.Max(totalFiles, files.Count);
-            entry.LastMessage = lastMessage ?? string.Empty;
+            ApplyCompletion(entry, terminalStatus, totalFiles, lastMessage, files);
         }
     }
+
+    public bool FinishRunAndCheckDelete(Guid jobId, out string? workingDirectory)
+    {
+        if (!_entries.TryGetValue(jobId, out var entry))
+        {
+            workingDirectory = null;
+            return false;
+        }
+
+        lock (entry.Gate)
+        {
+            entry.RunCts = null;
+            if (entry.DeleteRequested)
+            {
+                workingDirectory = entry.WorkingDirectory;
+                return true;
+            }
+
+            workingDirectory = null;
+            return false;
+        }
+    }
+
+    public bool TryBeginDelete(
+        Guid jobId,
+        out string? workingDirectory,
+        out CancellationTokenSource? runningCts,
+        out bool deferredToRunner)
+    {
+        if (!_entries.TryGetValue(jobId, out var entry))
+        {
+            workingDirectory = null;
+            runningCts = null;
+            deferredToRunner = false;
+            return false;
+        }
+
+        lock (entry.Gate)
+        {
+            entry.DeleteRequested = true;
+            if (entry.Status == JobStatus.Running)
+            {
+                deferredToRunner = true;
+                runningCts = entry.RunCts;
+                workingDirectory = null;
+                return true;
+            }
+
+            deferredToRunner = false;
+            runningCts = null;
+            workingDirectory = entry.WorkingDirectory;
+            return true;
+        }
+    }
+
+    public void AbortDelete(Guid jobId)
+    {
+        if (!_entries.TryGetValue(jobId, out var entry))
+        {
+            return;
+        }
+
+        lock (entry.Gate)
+        {
+            entry.DeleteRequested = false;
+        }
+    }
+
+    public void DeleteEntryIfPresent(Guid jobId) => _entries.TryRemove(jobId, out _);
 
     public bool TryRemove(Guid jobId, out string? workingDirectory)
     {
@@ -174,6 +297,31 @@ public sealed class JobStateStore
         _entries.TryGetValue(jobId, out var entry)
             ? entry
             : throw new KeyNotFoundException($"Job '{jobId}' was not found.");
+
+    private static void ValidateTerminalStatus(JobStatus terminalStatus)
+    {
+        if (terminalStatus is not (JobStatus.Completed or JobStatus.PartiallyCompleted or JobStatus.Failed))
+        {
+            throw new ArgumentOutOfRangeException(
+                nameof(terminalStatus),
+                terminalStatus,
+                "Terminal job status must be Completed, PartiallyCompleted or Failed.");
+        }
+    }
+
+    private static void ApplyCompletion(
+        JobEntry entry,
+        JobStatus terminalStatus,
+        int totalFiles,
+        string lastMessage,
+        List<TrackFileDto> files)
+    {
+        entry.Status = terminalStatus;
+        entry.Files = [.. files];
+        entry.ReadyFiles = files.Count;
+        entry.TotalFiles = Math.Max(totalFiles, files.Count);
+        entry.LastMessage = lastMessage ?? string.Empty;
+    }
 
     private static JobStatusResponse CreateSnapshot(Guid jobId, JobEntry entry) =>
         new(

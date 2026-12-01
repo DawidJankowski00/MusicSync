@@ -70,16 +70,39 @@ public sealed class JobQueueService : BackgroundService
 
     public bool DeleteJob(Guid jobId)
     {
-        if (!_stateStore.TryRemove(jobId, out var workingDirectory))
+        if (!_stateStore.TryBeginDelete(jobId, out var workingDirectory, out var runningCts, out var deferredToRunner))
         {
             return false;
         }
 
-        if (!string.IsNullOrWhiteSpace(workingDirectory) && Directory.Exists(workingDirectory))
+        if (deferredToRunner)
         {
-            Directory.Delete(workingDirectory, recursive: true);
+            try
+            {
+                runningCts?.Cancel();
+            }
+            catch (ObjectDisposedException)
+            {
+                // Zadanie mogło zakończyć się równolegle; sprzątanie wykona blok finally lub kolejny DELETE.
+            }
+
+            return true;
         }
 
+        try
+        {
+            if (!string.IsNullOrWhiteSpace(workingDirectory) && Directory.Exists(workingDirectory))
+            {
+                Directory.Delete(workingDirectory, recursive: true);
+            }
+        }
+        catch
+        {
+            _stateStore.AbortDelete(jobId);
+            throw;
+        }
+
+        _stateStore.DeleteEntryIfPresent(jobId);
         return true;
     }
 
@@ -87,20 +110,31 @@ public sealed class JobQueueService : BackgroundService
     {
         await foreach (var jobId in _channel.Reader.ReadAllAsync(stoppingToken).ConfigureAwait(false))
         {
-            await ProcessJobAsync(jobId, stoppingToken).ConfigureAwait(false);
+            try
+            {
+                await ProcessJobAsync(jobId, stoppingToken).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+            {
+                throw;
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Nieoczekiwany błąd w pętli przetwarzania zadania {JobId}.", jobId);
+            }
         }
     }
 
     private async Task ProcessJobAsync(Guid jobId, CancellationToken stoppingToken)
     {
-        if (!_stateStore.TryGetRequest(jobId, out var request, out var workingDirectory) ||
+        using var jobCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
+
+        if (!_stateStore.TryStartRunning(jobId, jobCts, out var request, out var workingDirectory) ||
             request is null ||
             workingDirectory is null)
         {
             return;
         }
-
-        _stateStore.MarkRunning(jobId, $"Uruchamianie silnika {request.Engine}...");
 
         try
         {
@@ -109,7 +143,7 @@ public sealed class JobQueueService : BackgroundService
             var provider = _serviceProvider.GetKeyedService<IDownloadProvider>(request.Engine);
             if (provider is null)
             {
-                _stateStore.Complete(
+                _stateStore.TryComplete(
                     jobId,
                     JobStatus.Failed,
                     totalFiles: 0,
@@ -126,18 +160,18 @@ public sealed class JobQueueService : BackgroundService
                     workingDirectory,
                     request.AudioFormat,
                     progress,
-                    stoppingToken)
+                    jobCts.Token)
                 .ConfigureAwait(false);
 
-            var files = await JobFileScanner.ScanAsync(workingDirectory, stoppingToken).ConfigureAwait(false);
+            var files = await JobFileScanner.ScanAsync(workingDirectory, jobCts.Token).ConfigureAwait(false);
             var terminalStatus = MapOutcome(result.Outcome);
 
-            _stateStore.Complete(jobId, terminalStatus, result.TotalFiles, result.LastMessage, files);
+            _stateStore.TryComplete(jobId, terminalStatus, result.TotalFiles, result.LastMessage, files);
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
             var files = await ScanBestEffortAsync(workingDirectory).ConfigureAwait(false);
-            _stateStore.Complete(
+            _stateStore.TryComplete(
                 jobId,
                 JobStatus.Failed,
                 files.Count,
@@ -145,11 +179,44 @@ public sealed class JobQueueService : BackgroundService
                 files);
             throw;
         }
+        catch (OperationCanceledException)
+        {
+            var files = await ScanBestEffortAsync(workingDirectory).ConfigureAwait(false);
+            _stateStore.TryComplete(
+                jobId,
+                JobStatus.Failed,
+                files.Count,
+                "Zadanie zostało anulowane.",
+                files);
+        }
         catch (Exception ex)
         {
             _logger.LogError(ex, "Zadanie {JobId} ({Engine}) zakończyło się nieobsłużonym błędem.", jobId, request.Engine);
             var files = await ScanBestEffortAsync(workingDirectory).ConfigureAwait(false);
-            _stateStore.Complete(jobId, JobStatus.Failed, files.Count, ex.Message, files);
+            _stateStore.TryComplete(jobId, JobStatus.Failed, files.Count, ex.Message, files);
+        }
+        finally
+        {
+            if (_stateStore.FinishRunAndCheckDelete(jobId, out var dirToDelete))
+            {
+                try
+                {
+                    if (!string.IsNullOrWhiteSpace(dirToDelete) && Directory.Exists(dirToDelete))
+                    {
+                        Directory.Delete(dirToDelete, recursive: true);
+                    }
+
+                    _stateStore.DeleteEntryIfPresent(jobId);
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    _logger.LogWarning(
+                        ex,
+                        "Nie udało się usunąć katalogu zadania {JobId}; zadanie pozostaje do ponownego usunięcia.",
+                        jobId);
+                    _stateStore.AbortDelete(jobId);
+                }
+            }
         }
     }
 

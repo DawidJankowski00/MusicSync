@@ -308,6 +308,192 @@ public sealed class JobQueueServiceTests : IAsyncLifetime
         Assert.Throws<ArgumentOutOfRangeException>(() => store.Complete(jobId, JobStatus.Running, 0, "bad", []));
     }
 
+    [Fact]
+    public async Task JobFileScanner_includes_only_allowed_audio_extensions()
+    {
+        var dir = Path.Combine(_tempDownloadsDir, "scanner-filter");
+        Directory.CreateDirectory(dir);
+
+        await File.WriteAllTextAsync(Path.Combine(dir, "01.mp3"), "mp3");
+        await File.WriteAllTextAsync(Path.Combine(dir, "02.M4A"), "m4a");
+        await File.WriteAllTextAsync(Path.Combine(dir, "03.flac"), "flac");
+        await File.WriteAllTextAsync(Path.Combine(dir, "04.opus"), "opus");
+        await File.WriteAllTextAsync(Path.Combine(dir, "lyrics.lrc"), "lrc");
+        await File.WriteAllTextAsync(Path.Combine(dir, "cover.jpg"), "jpg");
+        await File.WriteAllTextAsync(Path.Combine(dir, "cover.webp"), "webp");
+        await File.WriteAllTextAsync(Path.Combine(dir, "sync.spotdl"), "spotdl");
+        await File.WriteAllTextAsync(Path.Combine(dir, "temp.part"), "part");
+        await File.WriteAllTextAsync(Path.Combine(dir, "temp.tmp"), "tmp");
+        await File.WriteAllTextAsync(Path.Combine(dir, "temp.ytdl"), "ytdl");
+
+        var files = await JobFileScanner.ScanAsync(dir);
+
+        Assert.Equal(["01.mp3", "02.M4A", "03.flac", "04.opus"], files.Select(f => f.FileName).ToArray());
+    }
+
+    [Fact]
+    public async Task DeleteJob_while_Running_does_not_fault_queue_and_next_job_completes()
+    {
+        var enteredFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var releaseFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var callCount = 0;
+
+        var provider = new FakeDownloadProvider(DownloadEngine.SpotDl, async (_, outputDir, _, progress, ct) =>
+        {
+            var call = Interlocked.Increment(ref callCount);
+            if (call == 1)
+            {
+                enteredFirst.TrySetResult();
+                await releaseFirst.Task; // celowo ignoruje CancellationToken, jak w reprodukcji recenzenta
+                progress?.Report(new DownloadProgress(1, 1, "Po DeleteJob"));
+                await File.WriteAllTextAsync(Path.Combine(outputDir, "First.mp3"), "audio-1", CancellationToken.None);
+                return new DownloadResult(DownloadOutcome.Completed, 1, "Pierwsze ukończone.");
+            }
+
+            await File.WriteAllTextAsync(Path.Combine(outputDir, "Second.mp3"), "audio-2", ct);
+            return new DownloadResult(DownloadOutcome.Completed, 1, "Drugie ukończone.");
+        });
+
+        await using var sp = BuildProvider(s => s.AddDownloadProvider(DownloadEngine.SpotDl, provider));
+        var queue = sp.GetRequiredService<JobQueueService>();
+
+        await queue.StartAsync(CancellationToken.None);
+        try
+        {
+            var job1 = await queue.EnqueueAsync(new CreateJobRequest("https://open.spotify.com/track/1", DownloadEngine.SpotDl, "mp3"));
+            await enteredFirst.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var job1Dir = queue.GetJobWorkingDirectory(job1)!;
+
+            Assert.True(queue.DeleteJob(job1));
+            releaseFirst.SetResult();
+
+            var job2 = await queue.EnqueueAsync(new CreateJobRequest("https://open.spotify.com/track/2", DownloadEngine.SpotDl, "mp3"));
+            var status2 = await WaitForTerminalStatusAsync(queue, job2, TimeSpan.FromSeconds(5));
+
+            Assert.Equal(JobStatus.Completed, status2.Status);
+            Assert.Equal("Drugie ukończone.", status2.LastMessage);
+            Assert.False(queue.ExecuteTask?.IsFaulted ?? false);
+
+            await WaitUntilAsync(() => queue.GetJob(job1) is null && !Directory.Exists(job1Dir), TimeSpan.FromSeconds(5));
+            Assert.Null(queue.GetJob(job1));
+            Assert.False(Directory.Exists(job1Dir));
+        }
+        finally
+        {
+            await queue.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task DeleteJob_while_Running_cancels_provider_token_and_cleans_up_folder()
+    {
+        var enteredFirst = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var canceledObserved = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var callCount = 0;
+
+        var provider = new FakeDownloadProvider(DownloadEngine.SpotDl, async (_, outputDir, _, _, ct) =>
+        {
+            var call = Interlocked.Increment(ref callCount);
+            if (call == 1)
+            {
+                await File.WriteAllTextAsync(Path.Combine(outputDir, "Partial.mp3"), "partial", CancellationToken.None);
+                enteredFirst.TrySetResult();
+                try
+                {
+                    await Task.Delay(Timeout.InfiniteTimeSpan, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    canceledObserved.TrySetResult();
+                    throw;
+                }
+            }
+
+            await File.WriteAllTextAsync(Path.Combine(outputDir, "Next.mp3"), "ok", ct);
+            return new DownloadResult(DownloadOutcome.Completed, 1, "Gotowe");
+        });
+
+        await using var sp = BuildProvider(s => s.AddDownloadProvider(DownloadEngine.SpotDl, provider));
+        var queue = sp.GetRequiredService<JobQueueService>();
+
+        await queue.StartAsync(CancellationToken.None);
+        try
+        {
+            var job1 = await queue.EnqueueAsync(new CreateJobRequest("https://open.spotify.com/track/cancel", DownloadEngine.SpotDl, "mp3"));
+            await enteredFirst.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            var job1Dir = queue.GetJobWorkingDirectory(job1)!;
+
+            Assert.True(queue.DeleteJob(job1));
+            await canceledObserved.Task.WaitAsync(TimeSpan.FromSeconds(5));
+
+            var job2 = await queue.EnqueueAsync(new CreateJobRequest("https://open.spotify.com/track/next", DownloadEngine.SpotDl, "mp3"));
+            var status2 = await WaitForTerminalStatusAsync(queue, job2, TimeSpan.FromSeconds(5));
+            Assert.Equal(JobStatus.Completed, status2.Status);
+
+            await WaitUntilAsync(() => queue.GetJob(job1) is null && !Directory.Exists(job1Dir), TimeSpan.FromSeconds(5));
+            Assert.Null(queue.GetJob(job1));
+            Assert.False(Directory.Exists(job1Dir));
+        }
+        finally
+        {
+            await queue.StopAsync(CancellationToken.None);
+        }
+    }
+
+    [Fact]
+    public async Task DeleteJob_keeps_job_in_store_when_directory_cannot_be_deleted_and_succeeds_on_retry()
+    {
+        var provider = new FakeDownloadProvider(DownloadEngine.SpotDl, async (_, outputDir, _, _, ct) =>
+        {
+            await File.WriteAllTextAsync(Path.Combine(outputDir, "Locked.mp3"), "audio", ct);
+            return new DownloadResult(DownloadOutcome.Completed, 1, "Gotowe");
+        });
+
+        await using var sp = BuildProvider(s => s.AddDownloadProvider(DownloadEngine.SpotDl, provider));
+        var queue = sp.GetRequiredService<JobQueueService>();
+
+        await queue.StartAsync(CancellationToken.None);
+        try
+        {
+            var jobId = await queue.EnqueueAsync(new CreateJobRequest("https://open.spotify.com/track/locked", DownloadEngine.SpotDl, "mp3"));
+            await WaitForTerminalStatusAsync(queue, jobId, TimeSpan.FromSeconds(5));
+
+            var workingDir = queue.GetJobWorkingDirectory(jobId)!;
+            var lockedFile = Path.Combine(workingDir, "Locked.mp3");
+
+            await using (new FileStream(lockedFile, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+            {
+                Assert.ThrowsAny<IOException>(() => queue.DeleteJob(jobId));
+                Assert.NotNull(queue.GetJob(jobId));
+                Assert.True(Directory.Exists(workingDir));
+            }
+
+            Assert.True(queue.DeleteJob(jobId));
+            Assert.Null(queue.GetJob(jobId));
+            Assert.False(Directory.Exists(workingDir));
+        }
+        finally
+        {
+            await queue.StopAsync(CancellationToken.None);
+        }
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (DateTime.UtcNow < deadline)
+        {
+            if (condition())
+            {
+                return;
+            }
+
+            await Task.Delay(15);
+        }
+
+        throw new TimeoutException($"Condition was not met within {timeout}.");
+    }
+
     private ServiceProvider BuildProvider(Action<IServiceCollection> registerProviders)
     {
         var services = new ServiceCollection();
