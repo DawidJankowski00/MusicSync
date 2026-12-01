@@ -1,0 +1,239 @@
+# Wydanie MusicSync: tag v* buduje paczkę serwera PC (PcServer-win-x64.zip, self-contained)
+# i podpisaną aplikację Androida (MusicSync.apk), a potem publikuje je w GitHub Releases.
+#
+# ─── Jednorazowa konfiguracja podpisu Androida (sekrety repozytorium) ──────────────────────────
+# Klucz podpisu NIGDY nie trafia do repozytorium (.gitignore ignoruje *.keystore i *.jks).
+# Zrób kopię zapasową keystore'a: bez niego nie wydasz aktualizacji aplikacji z tym samym podpisem.
+#
+# 1. Wygeneruj keystore (raz, poza repozytorium), np. w PowerShell z JDK (keytool):
+#      keytool -genkeypair -v -keystore musicsync-release.keystore -alias musicsync `
+#        -keyalg RSA -keysize 4096 -validity 10000
+# 2. Zakoduj go w Base64:
+#      [Convert]::ToBase64String([IO.File]::ReadAllBytes("musicsync-release.keystore")) |
+#        Set-Content -NoNewline musicsync-release.keystore.b64
+# 3. Dodaj cztery sekrety (Settings → Secrets and variables → Actions albo GitHub CLI):
+#      gh secret set ANDROID_KEYSTORE_BASE64   < musicsync-release.keystore.b64
+#      gh secret set ANDROID_KEYSTORE_PASSWORD   # hasło magazynu z kroku 1
+#      gh secret set ANDROID_KEY_ALIAS           # np. musicsync
+#      gh secret set ANDROID_KEY_PASSWORD        # hasło klucza - patrz uwaga niżej
+#    Uwaga: keytool z JDK 9+ tworzy domyślnie magazyn PKCS12, który nie obsługuje osobnego hasła
+#    klucza (keytool ignoruje -keypass). Wtedy ANDROID_KEY_PASSWORD = ANDROID_KEYSTORE_PASSWORD,
+#    inaczej podpisywanie kończy się błędem apksigner (sprawdzone przy tworzeniu workflow).
+# 4. Usuń plik .b64 z dysku.
+#
+# ─── Wydanie ────────────────────────────────────────────────────────────────────────────────
+#   git tag v1.0.0 && git push origin v1.0.0      (np. v1.1.0-rc1 publikuje wydanie „pre-release”)
+# Bez sekretów podpisu job Androida kończy się błędem i nic nie jest publikowane
+# (nie wydajemy niepodpisanego ani debugowo podpisanego APK).
+
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+
+jobs:
+  version:
+    name: Wersja z tagu
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.parse.outputs.version }}
+      display: ${{ steps.parse.outputs.display }}
+      prerelease: ${{ steps.parse.outputs.prerelease }}
+    steps:
+      - name: Odczytaj wersję z tagu (vMAJOR.MINOR.PATCH[-sufiks])
+        id: parse
+        shell: bash
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          if [[ ! "$TAG" =~ ^v([0-9]+)\.([0-9]+)\.([0-9]+)(-[0-9A-Za-z.-]+)?$ ]]; then
+            echo "::error::Tag '$TAG' nie ma postaci vMAJOR.MINOR.PATCH[-sufiks], np. v1.0.0 lub v1.1.0-rc1."
+            exit 1
+          fi
+          display="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.${BASH_REMATCH[3]}"
+          prerelease=false
+          if [[ -n "${BASH_REMATCH[4]}" ]]; then prerelease=true; fi
+          {
+            echo "version=${TAG#v}"
+            echo "display=$display"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+
+  server:
+    name: Serwer PC (win-x64, self-contained)
+    needs: version
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+
+      - name: Testy (projekty bez obciążenia Androida)
+        shell: pwsh
+        run: |
+          foreach ($project in @(
+              'tests/MusicSync.Shared.Tests',
+              'tests/MusicSync.PcServer.Tests',
+              'tests/MusicSync.AndroidApp.Tests',
+              'tests/MusicSync.Repository.Tests')) {
+            dotnet test $project -c Release
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+
+      - name: dotnet publish (win-x64, self-contained)
+        shell: pwsh
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          dotnet publish src/MusicSync.PcServer/MusicSync.PcServer.csproj `
+            -c Release -r win-x64 --self-contained `
+            -p:Version=$env:VERSION `
+            -o out/PcServer
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
+      - name: Spakuj PcServer-win-x64.zip
+        shell: pwsh
+        run: |
+          Copy-Item LICENSE, THIRD_PARTY_NOTICES.md out/PcServer/
+          # Sekrety lokalne nie mogą trafić do paczki (w czystym checkoutcie ich nie ma - to tylko bezpiecznik).
+          $leaked = Get-ChildItem out/PcServer -Recurse -Include appsettings.Local.json, secrets.json, *.keystore, *.jks
+          if ($leaked) { Write-Error "W paczce są pliki z sekretami: $($leaked.FullName -join ', ')"; exit 1 }
+          New-Item -ItemType Directory -Force dist | Out-Null
+          Compress-Archive -Path out/PcServer/* -DestinationPath dist/PcServer-win-x64.zip
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: server
+          path: dist/PcServer-win-x64.zip
+          if-no-files-found: error
+
+  android:
+    name: Aplikacja Android (podpisane APK)
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: microsoft
+          java-version: '21'
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          global-json-file: global.json
+          workloads: maui-android
+
+      - name: Odtwórz keystore z sekretów
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          for name in ANDROID_KEYSTORE_BASE64 ANDROID_KEYSTORE_PASSWORD ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD; do
+            if [[ -z "${!name:-}" ]]; then
+              echo "::error::Brak sekretu $name. Instrukcja na początku pliku .github/workflows/release.yml."
+              exit 1
+            fi
+          done
+          # W $RUNNER_TEMP (poza repozytorium), żeby keystore nie trafił do żadnego artefaktu.
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/musicsync-release.keystore"
+
+      - name: dotnet publish (APK, Release, podpis)
+        shell: bash
+        env:
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          DISPLAY_VERSION: ${{ needs.version.outputs.display }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          # Hasła przekazujemy jako env:NAZWA - nie pojawiają się w wierszu poleceń ani w logu MSBuild.
+          dotnet publish src/MusicSync.AndroidApp/MusicSync.AndroidApp.csproj \
+            -f net10.0-android -c Release \
+            -p:AndroidPackageFormat=apk \
+            -p:AndroidKeyStore=true \
+            -p:AndroidSigningKeyStore="$RUNNER_TEMP/musicsync-release.keystore" \
+            -p:AndroidSigningKeyAlias="$ANDROID_KEY_ALIAS" \
+            -p:AndroidSigningStorePass=env:ANDROID_KEYSTORE_PASSWORD \
+            -p:AndroidSigningKeyPass=env:ANDROID_KEY_PASSWORD \
+            -p:ApplicationDisplayVersion="$DISPLAY_VERSION" \
+            -p:ApplicationVersion="$VERSION_CODE" \
+            -o out/android
+          signed=$(find out/android -name '*-Signed.apk' | head -n 1)
+          if [[ -z "$signed" ]]; then
+            echo "::error::Nie znaleziono podpisanego APK w out/android."
+            exit 1
+          fi
+          mkdir -p dist
+          cp "$signed" dist/MusicSync.apk
+
+      - name: Sprawdź podpis APK
+        shell: bash
+        run: |
+          set -euo pipefail
+          apksigner=$(ls -d "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -n 1)
+          "$apksigner" verify --print-certs dist/MusicSync.apk
+
+      - name: Usuń keystore
+        if: always()
+        shell: bash
+        run: rm -f "$RUNNER_TEMP/musicsync-release.keystore"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: android
+          path: dist/MusicSync.apk
+          if-no-files-found: error
+
+  release:
+    name: GitHub Release
+    needs: [version, server, android]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Sumy kontrolne
+        shell: bash
+        working-directory: dist
+        run: sha256sum PcServer-win-x64.zip MusicSync.apk > SHA256SUMS.txt
+
+      - name: Utwórz wydanie
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          flags=(--repo "$GITHUB_REPOSITORY" --title "MusicSync $TAG" --generate-notes --verify-tag)
+          if [[ "$PRERELEASE" == "true" ]]; then flags+=(--prerelease); fi
+          gh release create "$TAG" \
+            dist/PcServer-win-x64.zip dist/MusicSync.apk dist/SHA256SUMS.txt \
+            "${flags[@]}"
