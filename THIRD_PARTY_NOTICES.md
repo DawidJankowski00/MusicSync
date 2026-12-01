@@ -1,0 +1,79 @@
+# THIRD_PARTY_NOTICES
+
+Wykaz zewnętrznych narzędzi, środowisk uruchomieniowych i bibliotek używanych przez MusicSync,
+wraz z licencjami i linkami do oficjalnych źródeł. Własny kod projektu jest objęty licencją MIT
+(patrz [LICENSE](LICENSE)).
+
+Stan na 2026-12-01. Wersje pakietów NuGet odpowiadają odwołaniom w plikach `.csproj`.
+
+## 1. Frameworki i środowiska uruchomieniowe
+
+| Zasób | Rola w projekcie | Licencja | Oficjalne źródło |
+| :--- | :--- | :--- | :--- |
+| **.NET 10 / ASP.NET Core** | Framework serwera API na PC | MIT | https://github.com/dotnet/aspnetcore |
+| **.NET 10 / .NET Runtime** | Wspólny runtime i biblioteki bazowe | MIT | https://github.com/dotnet/runtime |
+| **.NET MAUI** | Framework aplikacji mobilnej na Androida | MIT | https://github.com/dotnet/maui |
+| **Python 3** | Środowisko uruchomieniowe narzędzi CLI (spotDL, Zotify) | PSF License (PSF-2.0) | https://www.python.org/ · https://docs.python.org/3/license.html |
+
+## 2. Narzędzia CLI używane przez serwer PC
+
+Serwer nie dołącza binariów do repozytorium — pobiera je lub korzysta z instalacji na PC
+(`ToolBootstrapper`, `appsettings.Local.json`).
+
+| Zasób | Rola w projekcie | Licencja | Oficjalne źródło |
+| :--- | :--- | :--- | :--- |
+| **spotDL** | Silnik 1: metadane Spotify, dopasowanie i tagowanie ID3 | MIT | https://github.com/spotDL/spotify-downloader |
+| **yt-dlp** | Zależność Silnika 1: pobieranie strumieni audio | Unlicense | https://github.com/yt-dlp/yt-dlp |
+| **FFmpeg** | Konwersja audio (MP3/M4A) i osadzanie okładek — szczegóły i wymagania w sekcji 5 | GPL v2+ (kompilacja BtbN „gpl”); inne kompilacje mogą być LGPL v2.1+ | https://ffmpeg.org/ · kompilacje Windows: https://github.com/BtbN/FFmpeg-Builds |
+| **librespot** | Bazowy protokół open source używany przez narzędzia Silnika 2 | MIT | https://github.com/librespot-org/librespot |
+| **Zotify** | Silnik 2: pobieranie z konta Spotify przez CLI (integracja: MS-14) | Zlib | https://github.com/zotify-dev/zotify |
+
+## 3. Aplikacje i usługi opcjonalne
+
+Nie są częścią repozytorium ani paczek Release; użytkownik instaluje je samodzielnie.
+
+| Zasób | Rola w projekcie | Licencja | Oficjalne źródło |
+| :--- | :--- | :--- | :--- |
+| **Tailscale** *(opcjonalnie)* | Bezpieczny tunel VPN między telefonem a domowym PC poza Wi-Fi | BSD-3-Clause (klient) / usługa freemium | https://tailscale.com/ |
+| **VLC for Android** *(odtwarzacz OSS)* | Odtwarzanie pobranych plików offline + Android Auto | GPL v2+ | https://code.videolan.org/videolan/vlc-android |
+| **Auxio** *(alternatywny odtwarzacz OSS)* | Minimalistyczny odtwarzacz offline + Android Auto | GPL v3 | https://github.com/OxygenCobalt/Auxio |
+
+## 4. Pakiety NuGet
+
+Tabela obejmuje bezpośrednie odwołania (`PackageReference`) z plików `.csproj`. Zależności
+przechodnie mają własne licencje zgodne z pakietami nadrzędnymi; pełną listę można odtworzyć
+poleceniem `dotnet list package --include-transitive` w katalogu rozwiązania.
+
+| Pakiet | Wersja | Projekty | Licencja | Oficjalne źródło |
+| :--- | :--- | :--- | :--- | :--- |
+| **Microsoft.Maui.Controls** | `$(MauiVersion)` (workload .NET 10) | `MusicSync.AndroidApp` | MIT | https://github.com/dotnet/maui |
+| **Microsoft.Extensions.Logging.Debug** | 10.0.0 | `MusicSync.AndroidApp` | MIT | https://github.com/dotnet/runtime |
+| **Microsoft.AspNetCore.Mvc.Testing** | 10.0.0 | `MusicSync.PcServer.Tests` | MIT | https://github.com/dotnet/aspnetcore |
+| **Microsoft.NET.Test.Sdk** | 17.14.1 | wszystkie projekty testowe | MIT | https://github.com/microsoft/vstest |
+| **coverlet.collector** | 6.0.4 | wszystkie projekty testowe | MIT | https://github.com/coverlet-coverage/coverlet |
+| **xunit** | 2.9.3 | wszystkie projekty testowe | Apache-2.0 | https://github.com/xunit/xunit |
+| **xunit.runner.visualstudio** | 3.1.4 | wszystkie projekty testowe | Apache-2.0 | https://github.com/xunit/visualstudio.xunit |
+
+Projekty testowe: `MusicSync.AndroidApp.Tests`, `MusicSync.PcServer.Tests`,
+`MusicSync.Repository.Tests`, `MusicSync.Shared.Tests`.
+
+## 5. FFmpeg — wymagania licencyjne
+
+- `ToolBootstrapper` pobiera kompilację **`ffmpeg-master-latest-win64-gpl.zip`** z
+  [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds). Wariant „gpl” jest objęty licencją
+  **GPL v2+** (zawiera komponenty GPL, m.in. kodowanie x264), a nie LGPL.
+- FFmpeg **nie jest przechowywany w repozytorium** i nie jest dołączany do paczki serwera
+  (`PcServer-win-x64.zip` zawiera wyłącznie kod projektu); serwer pobiera go przy pierwszym
+  uruchomieniu na komputerze użytkownika.
+- Jeżeli w przyszłości binarium FFmpeg zostanie dołączone do paczki Release, obowiązkowo trzeba
+  dołączyć **pełny tekst licencji GPL v2** oraz **link do źródeł FFmpeg**
+  (https://ffmpeg.org/download.html, https://git.ffmpeg.org/ffmpeg.git) i źródeł kompilacji
+  (https://github.com/BtbN/FFmpeg-Builds), zgodnie z wymaganiami GPL.
+- Tekst licencji GPL v2: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+
+## 6. Uwagi
+
+- Projekt jest prywatny; narzędzia pobierające strumienie z serwisów streamingowych mogą naruszać
+  ich regulaminy — używaj zgodnie z prawem i na własną odpowiedzialność (plan, sekcja bezpieczeństwa).
+- Link do repozytorium Zotify i jego wersję potwierdza autor MS-14 przy implementacji Silnika 2;
+  jeśli projekt zmieni adres, zaktualizuj wpis w sekcji 2.
