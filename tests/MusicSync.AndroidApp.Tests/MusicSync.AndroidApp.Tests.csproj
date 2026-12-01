@@ -18,6 +18,10 @@
 
   <ItemGroup>
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\ShareLink*.cs" Link="Services\%(Filename)%(Extension)" />
+    <!-- MediaStoreSaver.cs kompiluje część czystą (MediaStoreNames) także w testach; kod Androida jest pod #if ANDROID. -->
+    <Compile Include="..\..\src\MusicSync.AndroidApp\Platforms\Android\MediaStoreSaver.cs" Link="Platforms\Android\MediaStoreSaver.cs" />
+    <!-- Manifest sprawdzany testem: brak MANAGE_EXTERNAL_STORAGE i zapisu po staremu. -->
+    <None Include="..\..\src\MusicSync.AndroidApp\Platforms\Android\AndroidManifest.xml" Link="AndroidManifest.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
