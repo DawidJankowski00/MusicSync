@@ -272,6 +272,151 @@ public sealed class SyncApiClientTests
         Assert.Equal(SyncApiErrorKind.NetworkError, netEx.Kind);
     }
 
+    [Fact]
+    public async Task DownloadFileAsync_with_write_only_FileStream_prefix_downloads_from_zero_and_passes_sha256()
+    {
+        var jobId = Guid.NewGuid();
+        var fullPayload = new byte[200_000];
+        Random.Shared.NextBytes(fullPayload);
+        var fullSha = Convert.ToHexStringLower(SHA256.HashData(fullPayload));
+        const int prefixLength = 50_000;
+
+        var tempDir = Path.Combine(Path.GetTempPath(), "musicsync-syncapi-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDir);
+        try
+        {
+            var partPath = Path.Combine(tempDir, "BigTrack.mp3.part");
+            await File.WriteAllBytesAsync(partPath, fullPayload[..prefixLength]);
+
+            var handler = new RecordingHttpMessageHandler(req =>
+            {
+                if (req.Headers.Range is not null)
+                {
+                    var resp = new HttpResponseMessage(HttpStatusCode.PartialContent)
+                    {
+                        Content = new ByteArrayContent(fullPayload[prefixLength..])
+                    };
+                    resp.Content.Headers.ContentRange = new ContentRangeHeaderValue(prefixLength, fullPayload.Length - 1, fullPayload.Length);
+                    return resp;
+                }
+
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new ByteArrayContent(fullPayload)
+                };
+            });
+
+            var client = CreateClient(handler);
+            string actualSha;
+            await using (var writeOnlyStream = new FileStream(partPath, FileMode.Open, FileAccess.Write))
+            {
+                actualSha = await client.DownloadFileAsync(jobId, "BigTrack.mp3", writeOnlyStream, fullSha);
+            }
+
+            var request = Assert.Single(handler.Requests);
+            Assert.Null(request.RangeHeader);
+            Assert.Equal(fullSha, actualSha);
+            Assert.Equal(fullPayload, await File.ReadAllBytesAsync(partPath));
+        }
+        finally
+        {
+            if (Directory.Exists(tempDir))
+            {
+                Directory.Delete(tempDir, recursive: true);
+            }
+        }
+    }
+
+    [Fact]
+    public async Task DownloadFileAsync_retries_from_zero_when_server_returns_416_with_different_length()
+    {
+        var jobId = Guid.NewGuid();
+        var fullPayload = Encoding.UTF8.GetBytes("20-byte-server-file!");
+        var fullSha = Convert.ToHexStringLower(SHA256.HashData(fullPayload));
+        var attempt = 0;
+
+        var handler = new RecordingHttpMessageHandler(req =>
+        {
+            attempt++;
+            if (attempt == 1)
+            {
+                Assert.Equal("bytes=50-", req.Headers.Range?.ToString());
+                var resp416 = new HttpResponseMessage(HttpStatusCode.RequestedRangeNotSatisfiable)
+                {
+                    Content = new ByteArrayContent([])
+                };
+                resp416.Content.Headers.ContentRange = new ContentRangeHeaderValue(fullPayload.Length);
+                return resp416;
+            }
+
+            Assert.Null(req.Headers.Range);
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new ByteArrayContent(fullPayload)
+            };
+        });
+
+        var client = CreateClient(handler);
+        using var destination = new MemoryStream();
+        await destination.WriteAsync(new byte[50]);
+
+        var actualSha = await client.DownloadFileAsync(jobId, "Track.mp3", destination, fullSha);
+
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.Equal("bytes=50-", handler.Requests[0].RangeHeader);
+        Assert.Null(handler.Requests[1].RangeHeader);
+        Assert.Equal(fullSha, actualSha);
+        Assert.Equal(fullPayload, destination.ToArray());
+    }
+
+    [Fact]
+    public async Task DownloadFileAsync_wraps_mid_stream_IOException_as_SyncApiException_NetworkError()
+    {
+        var jobId = Guid.NewGuid();
+        var handler = new RecordingHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StreamContent(new MidStreamFailingStream(Encoding.UTF8.GetBytes("partial-10")))
+        });
+
+        var client = CreateClient(handler);
+        using var destination = new MemoryStream();
+
+        var ex = await Assert.ThrowsAsync<SyncApiException>(() =>
+            client.DownloadFileAsync(jobId, "Track.mp3", destination));
+
+        Assert.Equal(SyncApiErrorKind.NetworkError, ex.Kind);
+        Assert.IsType<IOException>(ex.InnerException);
+    }
+
+    private sealed class MidStreamFailingStream(byte[] firstChunk) : Stream
+    {
+        private bool _sentFirst;
+
+        public override bool CanRead => true;
+        public override bool CanSeek => false;
+        public override bool CanWrite => false;
+        public override long Length => throw new NotSupportedException();
+        public override long Position { get => throw new NotSupportedException(); set => throw new NotSupportedException(); }
+
+        public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+        {
+            if (!_sentFirst)
+            {
+                _sentFirst = true;
+                firstChunk.CopyTo(buffer);
+                return ValueTask.FromResult(firstChunk.Length);
+            }
+
+            throw new IOException("Wi-Fi dropped");
+        }
+
+        public override int Read(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+        public override void Flush() { }
+        public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
+        public override void SetLength(long value) => throw new NotSupportedException();
+        public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
     private static SyncApiClient CreateClient(HttpMessageHandler handler) =>
         new(new HttpClient(handler), new SyncApiClientOptions
         {
