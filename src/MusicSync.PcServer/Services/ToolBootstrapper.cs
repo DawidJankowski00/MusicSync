@@ -1,0 +1,450 @@
+using System.ComponentModel;
+using System.IO.Compression;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+
+namespace MusicSync.PcServer.Services;
+
+/// <summary>
+/// Wykrywa narzędzia CLI (yt-dlp, FFmpeg, spotDL), pobiera brakujące binaria z weryfikacją SHA-256
+/// i uruchamia ich aktualizacje.
+/// </summary>
+public sealed class ToolBootstrapper
+{
+    private static readonly string[] YtDlpLocalCandidates = ["yt-dlp.exe", "yt-dlp"];
+    private static readonly string[] YtDlpPathNames = ["yt-dlp.exe", "yt-dlp"];
+    private static readonly string[] YtDlpVersionArgs = ["--version"];
+
+    private static readonly string[] FfmpegLocalCandidates =
+    [
+        "ffmpeg.exe",
+        Path.Combine("ffmpeg", "bin", "ffmpeg.exe"),
+        Path.Combine("ffmpeg", "ffmpeg.exe"),
+        "ffmpeg",
+        Path.Combine("ffmpeg", "bin", "ffmpeg")
+    ];
+    private static readonly string[] FfmpegPathNames = ["ffmpeg.exe", "ffmpeg"];
+    // FFmpeg zwraca kod wyjścia 1 dla "--version"; wymagana jest pojedyncza kreska "-version".
+    private static readonly string[] FfmpegVersionArgs = ["-version"];
+
+    private static readonly string[] SpotDlLocalCandidates = ["spotdl.exe", "spotdl"];
+    private static readonly string[] SpotDlPathNames = ["spotdl.exe", "spotdl"];
+    private static readonly string[] SpotDlVersionArgs = ["--version"];
+
+    private static readonly string[] PipPathNames = ["pip.exe", "pip", "pip3.exe", "pip3"];
+
+    private static readonly HashSet<string> AllowedFfmpegArchiveBinaries = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ffmpeg.exe",
+        "ffprobe.exe",
+        "ffmpeg",
+        "ffprobe"
+    };
+
+    private const string MissingSpotDlMessage =
+        "spotDL nie został znaleziony w tools/ ani w PATH. Zainstaluj Python 3.10+ oraz uruchom: pip install spotdl";
+
+    private readonly HttpClient _httpClient;
+    private readonly ToolBootstrapperOptions _options;
+    private readonly IToolProcessRunner _processRunner;
+    private readonly ILogger<ToolBootstrapper> _logger;
+
+    public ToolBootstrapper(
+        HttpClient httpClient,
+        ToolBootstrapperOptions options,
+        IToolProcessRunner? processRunner = null,
+        ILogger<ToolBootstrapper>? logger = null)
+    {
+        _httpClient = httpClient ?? throw new ArgumentNullException(nameof(httpClient));
+        _options = options ?? throw new ArgumentNullException(nameof(options));
+        _processRunner = processRunner ?? new SystemToolProcessRunner();
+        _logger = logger ?? NullLogger<ToolBootstrapper>.Instance;
+    }
+
+    public async Task<ToolBootstrapReport> DetectAsync(CancellationToken cancellationToken = default)
+    {
+        var ytDlp = await DetectToolAsync(
+            "yt-dlp",
+            YtDlpLocalCandidates,
+            YtDlpPathNames,
+            YtDlpVersionArgs,
+            missingMessage: "yt-dlp nie został znaleziony w tools/ ani w PATH.",
+            cancellationToken).ConfigureAwait(false);
+
+        var ffmpeg = await DetectToolAsync(
+            "ffmpeg",
+            FfmpegLocalCandidates,
+            FfmpegPathNames,
+            FfmpegVersionArgs,
+            missingMessage: "FFmpeg nie został znaleziony w tools/ ani w PATH.",
+            cancellationToken).ConfigureAwait(false);
+
+        var spotDl = await DetectToolAsync(
+            "spotdl",
+            SpotDlLocalCandidates,
+            SpotDlPathNames,
+            SpotDlVersionArgs,
+            missingMessage: MissingSpotDlMessage,
+            cancellationToken).ConfigureAwait(false);
+
+        return new ToolBootstrapReport(ytDlp, ffmpeg, spotDl);
+    }
+
+    public async Task<ToolBootstrapReport> EnsureToolsAsync(CancellationToken cancellationToken = default)
+    {
+        Directory.CreateDirectory(_options.ToolsDirectory);
+
+        var detected = await DetectAsync(cancellationToken).ConfigureAwait(false);
+        var ytDlp = detected.YtDlp;
+        var ffmpeg = detected.Ffmpeg;
+        var spotDl = detected.SpotDl;
+
+        if (!ytDlp.IsAvailable)
+        {
+            ytDlp = await DownloadYtDlpAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (!ffmpeg.IsAvailable)
+        {
+            ffmpeg = await DownloadFfmpegAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (!spotDl.IsAvailable)
+        {
+            _logger.LogWarning("{Message}", MissingSpotDlMessage);
+        }
+
+        return new ToolBootstrapReport(ytDlp, ffmpeg, spotDl);
+    }
+
+    public async Task<ToolUpdateReport> UpdateToolsAsync(CancellationToken cancellationToken = default)
+    {
+        var detected = await DetectAsync(cancellationToken).ConfigureAwait(false);
+
+        var ytDlpExecutable = detected.YtDlp.IsAvailable && !string.IsNullOrWhiteSpace(detected.YtDlp.ExecutablePath)
+            ? detected.YtDlp.ExecutablePath
+            : "yt-dlp";
+
+        var ytDlpResult = await RunUpdateCommandAsync(
+            "yt-dlp",
+            ytDlpExecutable,
+            ["-U"],
+            missingHint: "yt-dlp nie jest dostępny w tools/ ani w PATH.",
+            cancellationToken).ConfigureAwait(false);
+
+        var pipExecutable = FindExecutableInPath(PipPathNames) ?? "pip";
+        var spotDlResult = await RunUpdateCommandAsync(
+            "spotdl",
+            pipExecutable,
+            ["install", "-U", "spotdl"],
+            missingHint: "Nie znaleziono pip w PATH; zainstaluj Python 3.10+ i zaktualizuj spotDL ręcznie (pip install -U spotdl).",
+            cancellationToken).ConfigureAwait(false);
+
+        return new ToolUpdateReport(ytDlpResult, spotDlResult);
+    }
+
+    private async Task<ToolInfo> DetectToolAsync(
+        string toolName,
+        IReadOnlyList<string> localCandidates,
+        IReadOnlyList<string> pathFileNames,
+        IReadOnlyList<string> versionArgs,
+        string missingMessage,
+        CancellationToken cancellationToken)
+    {
+        foreach (var relativeCandidate in localCandidates)
+        {
+            var fullPath = Path.Combine(_options.ToolsDirectory, relativeCandidate);
+            var probed = await ProbeExecutableAsync(toolName, fullPath, versionArgs, ToolSource.LocalTools, cancellationToken)
+                .ConfigureAwait(false);
+            if (probed is not null)
+            {
+                return probed;
+            }
+        }
+
+        if (_options.SearchPath)
+        {
+            foreach (var dir in GetPathDirectories())
+            {
+                foreach (var fileName in pathFileNames)
+                {
+                    var candidate = Path.Combine(dir, fileName);
+                    var probed = await ProbeExecutableAsync(toolName, candidate, versionArgs, ToolSource.SystemPath, cancellationToken)
+                        .ConfigureAwait(false);
+                    if (probed is not null)
+                    {
+                        return probed;
+                    }
+                }
+            }
+        }
+
+        return new ToolInfo(toolName, IsAvailable: false, ExecutablePath: null, Version: null, ToolSource.None, missingMessage);
+    }
+
+    private async Task<ToolInfo?> ProbeExecutableAsync(
+        string toolName,
+        string executablePath,
+        IReadOnlyList<string> versionArgs,
+        ToolSource source,
+        CancellationToken cancellationToken)
+    {
+        if (!File.Exists(executablePath))
+        {
+            return null;
+        }
+
+        try
+        {
+            var output = await _processRunner.RunAsync(executablePath, versionArgs, workingDirectory: null, cancellationToken)
+                .ConfigureAwait(false);
+
+            if (output.ExitCode != 0)
+            {
+                _logger.LogDebug("Probing {Tool} at {Path} exited with {ExitCode}.", toolName, executablePath, output.ExitCode);
+                return null;
+            }
+
+            var version = ExtractFirstLine(output.StandardOutput) ?? ExtractFirstLine(output.StandardError);
+            return new ToolInfo(toolName, IsAvailable: true, Path.GetFullPath(executablePath), version, source);
+        }
+        catch (Exception ex) when (ex is Win32Exception or FileNotFoundException or UnauthorizedAccessException)
+        {
+            _logger.LogDebug(ex, "Probing {Tool} at {Path} failed.", toolName, executablePath);
+            return null;
+        }
+    }
+
+    private async Task<ToolInfo> DownloadYtDlpAsync(CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Pobieranie yt-dlp z {Url}...", _options.YtDlpDownloadUrl);
+
+        var checksums = await DownloadStringAsync(_options.YtDlpChecksumsUrl, cancellationToken).ConfigureAwait(false);
+        var expectedSha = ToolChecksumVerifier.ParseExpectedSha256(checksums, _options.YtDlpAssetName);
+
+        var tempPath = Path.Combine(_options.ToolsDirectory, $"yt-dlp.{Guid.NewGuid():N}.tmp");
+        var finalPath = Path.GetFullPath(Path.Combine(_options.ToolsDirectory, "yt-dlp.exe"));
+
+        try
+        {
+            await DownloadToFileAsync(_options.YtDlpDownloadUrl, tempPath, cancellationToken).ConfigureAwait(false);
+            await ToolChecksumVerifier.VerifyFileAsync(tempPath, expectedSha, _options.YtDlpAssetName, cancellationToken)
+                .ConfigureAwait(false);
+
+            File.Move(tempPath, finalPath, overwrite: true);
+        }
+        finally
+        {
+            DeleteIfExists(tempPath);
+        }
+
+        var probed = await ProbeExecutableAsync("yt-dlp", finalPath, YtDlpVersionArgs, ToolSource.Downloaded, cancellationToken)
+            .ConfigureAwait(false);
+
+        return probed ?? new ToolInfo("yt-dlp", IsAvailable: true, finalPath, Version: null, ToolSource.Downloaded);
+    }
+
+    private async Task<ToolInfo> DownloadFfmpegAsync(CancellationToken cancellationToken)
+    {
+        _logger.LogInformation("Pobieranie FFmpeg z {Url}...", _options.FfmpegDownloadUrl);
+
+        var checksums = await DownloadStringAsync(_options.FfmpegChecksumsUrl, cancellationToken).ConfigureAwait(false);
+        var expectedSha = ToolChecksumVerifier.ParseExpectedSha256(checksums, _options.FfmpegAssetName);
+
+        var tempZipPath = Path.Combine(_options.ToolsDirectory, $"ffmpeg.{Guid.NewGuid():N}.tmp.zip");
+        var binDir = Path.GetFullPath(Path.Combine(_options.ToolsDirectory, "ffmpeg", "bin"));
+        var binDirPrefix = binDir.EndsWith(Path.DirectorySeparatorChar)
+            ? binDir
+            : binDir + Path.DirectorySeparatorChar;
+
+        string? extractedFfmpegPath = null;
+
+        try
+        {
+            await DownloadToFileAsync(_options.FfmpegDownloadUrl, tempZipPath, cancellationToken).ConfigureAwait(false);
+            await ToolChecksumVerifier.VerifyFileAsync(tempZipPath, expectedSha, _options.FfmpegAssetName, cancellationToken)
+                .ConfigureAwait(false);
+
+            Directory.CreateDirectory(binDir);
+
+            using var archive = ZipFile.OpenRead(tempZipPath);
+            foreach (var entry in archive.Entries)
+            {
+                if (string.IsNullOrEmpty(entry.Name))
+                {
+                    continue;
+                }
+
+                if (!AllowedFfmpegArchiveBinaries.Contains(entry.Name))
+                {
+                    continue;
+                }
+
+                var destinationPath = Path.GetFullPath(Path.Combine(binDir, entry.Name));
+                if (!destinationPath.StartsWith(binDirPrefix, StringComparison.OrdinalIgnoreCase))
+                {
+                    throw new InvalidDataException($"Archive entry '{entry.FullName}' escapes target directory.");
+                }
+
+                entry.ExtractToFile(destinationPath, overwrite: true);
+
+                if (string.Equals(entry.Name, "ffmpeg.exe", StringComparison.OrdinalIgnoreCase) ||
+                    (extractedFfmpegPath is null && string.Equals(entry.Name, "ffmpeg", StringComparison.OrdinalIgnoreCase)))
+                {
+                    extractedFfmpegPath = destinationPath;
+                }
+            }
+        }
+        finally
+        {
+            DeleteIfExists(tempZipPath);
+        }
+
+        if (extractedFfmpegPath is null)
+        {
+            throw new InvalidDataException($"Archive '{_options.FfmpegAssetName}' did not contain an ffmpeg executable.");
+        }
+
+        var probed = await ProbeExecutableAsync("ffmpeg", extractedFfmpegPath, FfmpegVersionArgs, ToolSource.Downloaded, cancellationToken)
+            .ConfigureAwait(false);
+
+        return probed ?? new ToolInfo("ffmpeg", IsAvailable: true, extractedFfmpegPath, Version: null, ToolSource.Downloaded);
+    }
+
+    private async Task<ToolCommandResult> RunUpdateCommandAsync(
+        string toolName,
+        string executable,
+        IReadOnlyList<string> arguments,
+        string missingHint,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            var result = await _processRunner.RunAsync(executable, arguments, workingDirectory: null, cancellationToken)
+                .ConfigureAwait(false);
+
+            var combinedOutput = CombineOutput(result.StandardOutput, result.StandardError);
+            if (result.ExitCode == 0)
+            {
+                return new ToolCommandResult(toolName, Succeeded: true, result.ExitCode, combinedOutput);
+            }
+
+            var errorMessage = string.IsNullOrWhiteSpace(result.StandardError)
+                ? $"Polecenie aktualizacji {toolName} zakończyło się kodem {result.ExitCode}."
+                : result.StandardError.Trim();
+
+            return new ToolCommandResult(toolName, Succeeded: false, result.ExitCode, combinedOutput, errorMessage);
+        }
+        catch (Exception ex) when (ex is Win32Exception or FileNotFoundException)
+        {
+            _logger.LogWarning(ex, "Nie udało się uruchomić aktualizacji narzędzia {Tool}.", toolName);
+            return new ToolCommandResult(toolName, Succeeded: false, ExitCode: -1, Output: string.Empty, ErrorMessage: missingHint);
+        }
+    }
+
+    private async Task<string> DownloadStringAsync(string url, CancellationToken cancellationToken)
+    {
+        using var response = await _httpClient.GetAsync(url, cancellationToken).ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+        return await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+    }
+
+    private async Task DownloadToFileAsync(string url, string destinationPath, CancellationToken cancellationToken)
+    {
+        using var response = await _httpClient.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken)
+            .ConfigureAwait(false);
+        response.EnsureSuccessStatusCode();
+
+        await using var sourceStream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+        await using var fileStream = File.Create(destinationPath);
+        await sourceStream.CopyToAsync(fileStream, cancellationToken).ConfigureAwait(false);
+    }
+
+    private string? FindExecutableInPath(IReadOnlyList<string> fileNames)
+    {
+        if (!_options.SearchPath)
+        {
+            return null;
+        }
+
+        foreach (var dir in GetPathDirectories())
+        {
+            foreach (var fileName in fileNames)
+            {
+                var candidate = Path.Combine(dir, fileName);
+                if (File.Exists(candidate))
+                {
+                    return Path.GetFullPath(candidate);
+                }
+            }
+        }
+
+        return null;
+    }
+
+    private IEnumerable<string> GetPathDirectories()
+    {
+        if (_options.PathDirectories is not null)
+        {
+            return _options.PathDirectories.Where(d => !string.IsNullOrWhiteSpace(d));
+        }
+
+        var pathEnv = Environment.GetEnvironmentVariable("PATH");
+        if (string.IsNullOrWhiteSpace(pathEnv))
+        {
+            return [];
+        }
+
+        return pathEnv.Split(Path.PathSeparator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+    }
+
+    private static string? ExtractFirstLine(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            return null;
+        }
+
+        using var reader = new StringReader(text);
+        while (reader.ReadLine() is { } line)
+        {
+            var trimmed = line.Trim();
+            if (trimmed.Length > 0)
+            {
+                return trimmed;
+            }
+        }
+
+        return null;
+    }
+
+    private static string CombineOutput(string stdout, string stderr)
+    {
+        if (string.IsNullOrWhiteSpace(stdout))
+        {
+            return stderr.Trim();
+        }
+
+        if (string.IsNullOrWhiteSpace(stderr))
+        {
+            return stdout.Trim();
+        }
+
+        return $"{stdout.Trim()}{Environment.NewLine}{stderr.Trim()}";
+    }
+
+    private static void DeleteIfExists(string path)
+    {
+        try
+        {
+            if (File.Exists(path))
+            {
+                File.Delete(path);
+            }
+        }
+        catch
+        {
+            // Sprzątanie pliku tymczasowego nie powinno przesłaniać pierwotnego błędu.
+        }
+    }
+}
