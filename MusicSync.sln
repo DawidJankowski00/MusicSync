@@ -19,6 +19,8 @@ Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MusicSync.PcServer.Tests", 
 EndProject
 Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MusicSync.Repository.Tests", "tests\MusicSync.Repository.Tests\MusicSync.Repository.Tests.csproj", "{B0E36DA1-9D07-483D-90B6-56821ACF7FD4}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "MusicSync.AndroidApp.Tests", "tests\MusicSync.AndroidApp.Tests\MusicSync.AndroidApp.Tests.csproj", "{5C9DD078-C180-41AF-9CA8-E266C7B505AA}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -101,6 +103,18 @@ Global
 		{B0E36DA1-9D07-483D-90B6-56821ACF7FD4}.Release|x64.Build.0 = Release|Any CPU
 		{B0E36DA1-9D07-483D-90B6-56821ACF7FD4}.Release|x86.ActiveCfg = Release|Any CPU
 		{B0E36DA1-9D07-483D-90B6-56821ACF7FD4}.Release|x86.Build.0 = Release|Any CPU
+		{5C9DD078-C180-41AF-9CA8-E266C7B505AA}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5C9DD078-C180-41AF-9CA8-E266C7B505AA}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5C9DD078-C180-41AF-9CA8-E266C7B505AA}.Debug|x64.ActiveCfg = Debug|Any CPU
+		{5C9DD078-C180-41AF-9CA8-E266C7B505AA}.Debug|x64.Build.0 = Debug|Any CPU
+		{5C9DD078-C180-41AF-9CA8-E266C7B505AA}.Debug|x86.ActiveCfg = Debug|Any CPU
+		{5C9DD078-C180-41AF-9CA8-E266C7B505AA}.Debug|x86.Build.0 = Debug|Any CPU
+		{5C9DD078-C180-41AF-9CA8-E266C7B505AA}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5C9DD078-C180-41AF-9CA8-E266C7B505AA}.Release|Any CPU.Build.0 = Release|Any CPU
+		{5C9DD078-C180-41AF-9CA8-E266C7B505AA}.Release|x64.ActiveCfg = Release|Any CPU
+		{5C9DD078-C180-41AF-9CA8-E266C7B505AA}.Release|x64.Build.0 = Release|Any CPU
+		{5C9DD078-C180-41AF-9CA8-E266C7B505AA}.Release|x86.ActiveCfg = Release|Any CPU
+		{5C9DD078-C180-41AF-9CA8-E266C7B505AA}.Release|x86.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -112,5 +126,6 @@ Global
 		{056C27EF-5082-41EC-B4E8-F1A3DA8A6304} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{B1F535EB-E936-4BE0-A770-C97F1E212670} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 		{B0E36DA1-9D07-483D-90B6-56821ACF7FD4} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
+		{5C9DD078-C180-41AF-9CA8-E266C7B505AA} = {0AB3BF05-4346-4AA6-1389-037BE0695223}
 	EndGlobalSection
 EndGlobal
