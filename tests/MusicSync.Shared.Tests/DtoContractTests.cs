@@ -43,6 +43,30 @@ public sealed class DtoContractTests
         Assert.Null(request.FolderName);
     }
 
+    [Theory]
+    [InlineData("{}")]
+    [InlineData("""{"engine":"spotDl","audioFormat":"mp3"}""")]
+    [InlineData("""{"url":"https://open.spotify.com/album/1","audioFormat":"mp3"}""")]
+    [InlineData("""{"url":"https://open.spotify.com/album/1","engine":"spotDl"}""")]
+    [InlineData("""{"url":null,"engine":"spotDl","audioFormat":"mp3"}""")]
+    public void CreateJobRequest_rejects_missing_or_null_required_fields(string json)
+    {
+        // Wspólne opcje są ostre: brak url/engine/audioFormat lub null w polu nie-nullowalnym to JsonException,
+        // a nie żądanie z pustymi polami i domyślnym silnikiem.
+        Assert.Throws<JsonException>(
+            () => JsonSerializer.Deserialize<CreateJobRequest>(json, MusicSyncJson.Options));
+    }
+
+    [Fact]
+    public void JobStatusResponse_rejects_null_file_list()
+    {
+        var json =
+            $$"""{"jobId":"{{JobId.ToString("D", CultureInfo.InvariantCulture)}}","status":"completed","totalFiles":0,"readyFiles":0,"lastMessage":"OK","files":null}""";
+
+        Assert.Throws<JsonException>(
+            () => JsonSerializer.Deserialize<JobStatusResponse>(json, MusicSyncJson.Options));
+    }
+
     [Fact]
     public void CreateJobRequest_reads_PascalCase_names()
     {
@@ -106,10 +130,10 @@ public sealed class DtoContractTests
     [Fact]
     public void JobStatusResponse_keeps_polish_last_message()
     {
-        // System.Text.Json domyślnie eskape'uje znaki spoza ASCII (\u00F3), ale wartość musi wrócić bez zmian.
-        var response = new JobStatusResponse(JobId, JobStatus.Running, 3, 1, "Pobieranie: 1 z 3 gotowych", []);
+        // System.Text.Json domyślnie eskape'uje znaki spoza ASCII (\u00F3, \u017C), ale wartość musi wrócić bez zmian.
+        var response = new JobStatusResponse(JobId, JobStatus.Running, 3, 1, "Pobieranie: 1 z 3 utworów, żółć", []);
 
-        Assert.Equal("Pobieranie: 1 z 3 gotowych", RoundTrip(response).LastMessage);
+        Assert.Equal("Pobieranie: 1 z 3 utworów, żółć", RoundTrip(response).LastMessage);
     }
 
     [Fact]

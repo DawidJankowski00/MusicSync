@@ -1,4 +1,5 @@
 using System.Text.Json;
+using System.Text.Json.Serialization;
 
 namespace MusicSync.Shared.Tests;
 
@@ -66,6 +67,38 @@ public sealed class JsonOptionsTests
     public void Enum_rejects_unknown_name()
     {
         Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<JobStatus>("\"broken\"", MusicSyncJson.Options));
+    }
+
+    [Theory]
+    [InlineData("\"spotDl, spotifyDirect\"")]
+    [InlineData("\"spotDl ,spotifyDirect\"")]
+    [InlineData("\" spotDl\"")]
+    [InlineData("\"spotDl \"")]
+    public void Enum_rejects_lists_and_whitespace_with_and_without_shared_options(string json)
+    {
+        // Wbudowany JsonStringEnumConverter skleja "spotDl, spotifyDirect" w SpotifyDirect (0|1) –
+        // kontrakt musi odrzucić taki tekst po obu ścieżkach.
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<DownloadEngine>(json, MusicSyncJson.Options));
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<DownloadEngine>(json));
+    }
+
+    [Theory]
+    [InlineData("\"queued, running\"")]
+    [InlineData("\" queued\"")]
+    public void JobStatus_rejects_lists_and_whitespace_with_shared_options(string json)
+    {
+        Assert.Throws<JsonException>(() => JsonSerializer.Deserialize<JobStatus>(json, MusicSyncJson.Options));
+    }
+
+    [Fact]
+    public void Shared_options_are_read_only()
+    {
+        // Zamrożone opcje chronią kontrakt przed modyfikacją w kodzie startowym konsumenta.
+        // Test używa świeżej kopii, bo JsonSerializer sam zamraża opcje przy pierwszym użyciu.
+        var options = MusicSyncJson.CreateReadOnlyOptions();
+
+        Assert.Throws<InvalidOperationException>(
+            () => options.Converters.Add(new JsonStringEnumConverter()));
     }
 
     [Fact]
