@@ -24,7 +24,7 @@ Serwer nie dołącza binariów do repozytorium — pobiera je lub korzysta z ins
 | :--- | :--- | :--- | :--- |
 | **spotDL** | Silnik 1: metadane Spotify, dopasowanie i tagowanie ID3 | MIT | https://github.com/spotDL/spotify-downloader |
 | **yt-dlp** | Zależność Silnika 1: pobieranie strumieni audio | Unlicense | https://github.com/yt-dlp/yt-dlp |
-| **FFmpeg** | Konwersja audio (MP3/M4A) i osadzanie okładek — szczegóły i wymagania w sekcji 5 | GPL v2+ (kompilacja BtbN „gpl”); inne kompilacje mogą być LGPL v2.1+ | https://ffmpeg.org/ · kompilacje Windows: https://github.com/BtbN/FFmpeg-Builds |
+| **FFmpeg** | Konwersja audio (MP3/M4A) i osadzanie okładek — szczegóły i wymagania w sekcji 5 | **GPL v3+** (kompilacja „gpl” z BtbN: `--enable-gpl --enable-version3`, archiwum zawiera `COPYING.GPLv3`); wariant „lgpl” z BtbN to LGPL v3 | https://ffmpeg.org/ · kompilacje Windows: https://github.com/FFmpeg-Builds/FFmpeg-Builds |
 | **librespot** | Bazowy protokół open source używany przez narzędzia Silnika 2 | MIT | https://github.com/librespot-org/librespot |
 | **Zotify** | Silnik 2: pobieranie z konta Spotify przez CLI (integracja: MS-14) | Zlib | https://github.com/zotify-dev/zotify |
 
@@ -60,16 +60,20 @@ Projekty testowe: `MusicSync.AndroidApp.Tests`, `MusicSync.PcServer.Tests`,
 ## 5. FFmpeg — wymagania licencyjne
 
 - `ToolBootstrapper` pobiera kompilację **`ffmpeg-master-latest-win64-gpl.zip`** z
-  [BtbN/FFmpeg-Builds](https://github.com/BtbN/FFmpeg-Builds). Wariant „gpl” jest objęty licencją
-  **GPL v2+** (zawiera komponenty GPL, m.in. kodowanie x264), a nie LGPL.
+  [FFmpeg-Builds/FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) (dawne
+  `BtbN/FFmpeg-Builds`, które dziś przekierowuje na nowy adres). Wariant „gpl” jest budowany z
+  `--enable-gpl --enable-version3` i zawiera `COPYING.GPLv3`, więc jest objęty licencją **GPL v3+**,
+  a nie LGPL. Wariant „lgpl” z tego samego repozytorium (`--enable-version3`, `COPYING.LGPLv3`)
+  to **LGPL v3**, nie LGPL v2.1. Konfiguracja wariantów:
+  https://github.com/FFmpeg-Builds/FFmpeg-Builds/blob/master/variants/defaults-gpl.sh
 - FFmpeg **nie jest przechowywany w repozytorium** i nie jest dołączany do paczki serwera
   (`PcServer-win-x64.zip` zawiera wyłącznie kod projektu); serwer pobiera go przy pierwszym
   uruchomieniu na komputerze użytkownika.
 - Jeżeli w przyszłości binarium FFmpeg zostanie dołączone do paczki Release, obowiązkowo trzeba
-  dołączyć **pełny tekst licencji GPL v2** oraz **link do źródeł FFmpeg**
-  (https://ffmpeg.org/download.html, https://git.ffmpeg.org/ffmpeg.git) i źródeł kompilacji
-  (https://github.com/BtbN/FFmpeg-Builds), zgodnie z wymaganiami GPL.
-- Tekst licencji GPL v2: https://www.gnu.org/licenses/old-licenses/gpl-2.0.html
+  dołączyć **pełny tekst licencji GPL v3**, plik `COPYING.GPLv3` z pobranego archiwum oraz
+  **link do źródeł FFmpeg** (https://ffmpeg.org/download.html, https://git.ffmpeg.org/ffmpeg.git)
+  i źródeł kompilacji (https://github.com/FFmpeg-Builds/FFmpeg-Builds), zgodnie z wymaganiami GPL.
+- Tekst licencji GPL v3: https://www.gnu.org/licenses/gpl-3.0.html
 
 ## 6. Uwagi
 
@@ -77,3 +81,6 @@ Projekty testowe: `MusicSync.AndroidApp.Tests`, `MusicSync.PcServer.Tests`,
   ich regulaminy — używaj zgodnie z prawem i na własną odpowiedzialność (plan, sekcja bezpieczeństwa).
 - Link do repozytorium Zotify i jego wersję potwierdza autor MS-14 przy implementacji Silnika 2;
   jeśli projekt zmieni adres, zaktualizuj wpis w sekcji 2.
+- Adresy pobierania w `ToolBootstrapperOptions` (MS-04) używają starego adresu
+  `BtbN/FFmpeg-Builds`, który dziś przekierowuje na `FFmpeg-Builds/FFmpeg-Builds`. Działa, ale
+  aktualizacja tych adresów w kodzie serwera to osobna zmiana poza zakresem tego dokumentu.
