@@ -42,6 +42,7 @@ public sealed class GitignoreTests : IDisposable
     [InlineData("src/MusicSync.PcServer/appsettings.Local.json")]
     [InlineData("src/MusicSync.PcServer/secrets.json")]
     // Narzędzia pobierane automatycznie
+    [InlineData("tools/yt-dlp.exe")]
     [InlineData("src/MusicSync.PcServer/tools/yt-dlp.exe")]
     [InlineData("src/MusicSync.PcServer/tools/ffmpeg/bin/ffmpeg.exe")]
     // Foldery robocze i multimedia
@@ -68,6 +69,7 @@ public sealed class GitignoreTests : IDisposable
     [InlineData("src/MusicSync.PcServer/appsettings.json")]
     [InlineData("src/MusicSync.PcServer/appsettings.Development.json")]
     [InlineData("src/MusicSync.PcServer/Services/ToolBootstrapper.cs")]
+    [InlineData("tests/MusicSync.PcServer.Tests/Tools/ToolBootstrapperTests.cs")]
     [InlineData("src/MusicSync.AndroidApp/Platforms/Android/MediaStoreSaver.cs")]
     [InlineData(".github/workflows/release.yml")]
     [InlineData("docs/ARCHITECTURE.md")]
@@ -75,6 +77,28 @@ public sealed class GitignoreTests : IDisposable
     {
         CreateFile(path);
         Assert.False(IsIgnored(path), $"{path} must stay tracked");
+    }
+
+    [Fact]
+    public void Keeps_test_Tools_directory_when_core_ignorecase_is_true()
+    {
+        const string testFile = "tests/MusicSync.PcServer.Tests/Tools/ToolBootstrapperTests.cs";
+        const string binaryToolFile = "src/MusicSync.PcServer/tools/yt-dlp.exe";
+
+        CreateFile(testFile);
+        CreateFile(binaryToolFile);
+
+        var (testExitCode, testOutput) = RunGit(
+            "-c", "core.ignorecase=true",
+            "-c", $"core.excludesFile={_emptyExcludes}",
+            "check-ignore", "-q", "--", testFile);
+        Assert.True(testExitCode == 1, $"Expected {testFile} not to be ignored (exit={testExitCode}): {testOutput}");
+
+        var (binExitCode, binOutput) = RunGit(
+            "-c", "core.ignorecase=true",
+            "-c", $"core.excludesFile={_emptyExcludes}",
+            "check-ignore", "-q", "--", binaryToolFile);
+        Assert.True(binExitCode == 0, $"Expected {binaryToolFile} to be ignored (exit={binExitCode}): {binOutput}");
     }
 
     private void CreateFile(string relativePath)

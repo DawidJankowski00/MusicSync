@@ -491,6 +491,7 @@ $RECYCLE.BIN/
 
 # Pobierane automatycznie narzędzia binarne
 **/tools/
+!tests/**/Tools/
 
 # Foldery robocze i pliki multimedialne
 **/downloads/
