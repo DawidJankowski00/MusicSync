@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MusicSync.AndroidApp.ViewModels"
+             x:Class="MusicSync.AndroidApp.Views.SettingsPage"
+             x:DataType="vm:SettingsViewModel"
+             Title="Ustawienia">
+
+    <ScrollView>
+        <VerticalStackLayout Padding="20" Spacing="12">
+
+            <Label Text="Serwer PC"
+                   Style="{StaticResource Headline}"
+                   SemanticProperties.HeadingLevel="Level1" />
+
+            <Label Text="Adres serwera (LAN lub Tailscale)" />
+            <Entry Text="{Binding ServerUrl}"
+                   Placeholder="http://192.168.1.10:5000"
+                   Keyboard="Url"
+                   SemanticProperties.Hint="Adres serwera MusicSync na komputerze PC" />
+
+            <Label Text="Klucz X-Api-Key" />
+            <Entry Text="{Binding ApiKey}"
+                   Placeholder="klucz z appsettings.Local.json serwera PC"
+                   IsPassword="True"
+                   SemanticProperties.Hint="Klucz API wymagany przez serwer PC" />
+
+            <VerticalStackLayout Spacing="8" Margin="0,8,0,0">
+                <Button Text="Zapisz"
+                        Clicked="OnSaveClicked"
+                        IsEnabled="{Binding IsNotBusy}" />
+                <Button Text="Testuj połączenie"
+                        Clicked="OnTestConnectionClicked"
+                        IsEnabled="{Binding IsNotBusy}" />
+                <Button Text="Aktualizuj narzędzia na PC"
+                        Clicked="OnUpdateToolsClicked"
+                        IsEnabled="{Binding IsNotBusy}" />
+            </VerticalStackLayout>
+
+            <ActivityIndicator IsRunning="{Binding IsBusy}"
+                               IsVisible="{Binding IsBusy}"
+                               HorizontalOptions="Center" />
+
+            <Label Text="{Binding StatusMessage}"
+                   LineBreakMode="WordWrap"
+                   SemanticProperties.HeadingLevel="Level2" />
+
+            <Label Text="{Binding HealthDetails}"
+                   LineBreakMode="WordWrap" />
+
+        </VerticalStackLayout>
+    </ScrollView>
+
+</ContentPage>

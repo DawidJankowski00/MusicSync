@@ -1,0 +1,365 @@
+using MusicSync.AndroidApp.Services;
+using MusicSync.AndroidApp.ViewModels;
+using MusicSync.Shared;
+
+namespace MusicSync.AndroidApp.Tests;
+
+public sealed class SettingsViewModelTests
+{
+    private const string ValidUrl = "http://192.168.1.10:5000";
+    private const string ApiKey = "secret-api-key-123";
+
+    [Fact]
+    public async Task LoadAsync_fills_fields_from_store()
+    {
+        var store = new FakeSettingsStore { Stored = new SettingsValues(ValidUrl, ApiKey) };
+        var viewModel = CreateViewModel(store);
+
+        await viewModel.LoadAsync();
+
+        Assert.Equal(ValidUrl, viewModel.ServerUrl);
+        Assert.Equal(ApiKey, viewModel.ApiKey);
+        Assert.Equal(string.Empty, viewModel.StatusMessage);
+        Assert.Equal(1, store.LoadCalls);
+    }
+
+    [Fact]
+    public async Task LoadAsync_shows_a_hint_when_nothing_is_saved()
+    {
+        var store = new FakeSettingsStore { Stored = new SettingsValues(string.Empty, string.Empty) };
+        var viewModel = CreateViewModel(store);
+
+        await viewModel.LoadAsync();
+
+        Assert.Contains("Skonfiguruj adres serwera PC", viewModel.StatusMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task LoadAsync_does_not_overwrite_fields_edited_after_the_first_load()
+    {
+        var store = new FakeSettingsStore { Stored = new SettingsValues(ValidUrl, ApiKey) };
+        var viewModel = CreateViewModel(store);
+        await viewModel.LoadAsync();
+
+        viewModel.ServerUrl = "http://192.168.1.20:5000";
+        await viewModel.LoadAsync();
+
+        Assert.Equal("http://192.168.1.20:5000", viewModel.ServerUrl);
+        Assert.Equal(1, store.LoadCalls);
+    }
+
+    [Fact]
+    public async Task LoadAsync_reports_store_failure()
+    {
+        var store = new FakeSettingsStore { LoadException = new InvalidOperationException("brak miejsca") };
+        var viewModel = CreateViewModel(store);
+
+        await viewModel.LoadAsync();
+
+        Assert.Contains("Nie udało się wczytać ustawień", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("brak miejsca", viewModel.StatusMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SaveAsync_normalizes_the_url_and_saves_the_trimmed_key()
+    {
+        var store = new FakeSettingsStore();
+        var viewModel = CreateViewModel(store);
+        viewModel.ServerUrl = "  http://192.168.1.10:5000/  ";
+        viewModel.ApiKey = $"  {ApiKey}  ";
+
+        var saved = await viewModel.SaveAsync();
+
+        Assert.True(saved);
+        Assert.Equal(new SettingsValues(ValidUrl, ApiKey), store.Saved);
+        Assert.Equal(ValidUrl, viewModel.ServerUrl);
+        Assert.Equal(ApiKey, viewModel.ApiKey);
+        Assert.Equal("Zapisano ustawienia.", viewModel.StatusMessage);
+        Assert.False(viewModel.IsBusy);
+    }
+
+    [Fact]
+    public async Task SaveAsync_rejects_an_invalid_url_and_saves_nothing()
+    {
+        var store = new FakeSettingsStore();
+        var viewModel = CreateViewModel(store);
+        viewModel.ServerUrl = "192.168.1.10:5000";
+        viewModel.ApiKey = ApiKey;
+
+        var saved = await viewModel.SaveAsync();
+
+        Assert.False(saved);
+        Assert.Null(store.Saved);
+        Assert.Contains("poprawny adres", viewModel.StatusMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SaveAsync_rejects_an_empty_api_key()
+    {
+        var store = new FakeSettingsStore();
+        var viewModel = CreateViewModel(store);
+        viewModel.ServerUrl = ValidUrl;
+        viewModel.ApiKey = "   ";
+
+        var saved = await viewModel.SaveAsync();
+
+        Assert.False(saved);
+        Assert.Null(store.Saved);
+        Assert.Contains("klucz X-Api-Key", viewModel.StatusMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task SaveAsync_reports_store_failure_and_resets_busy()
+    {
+        var store = new FakeSettingsStore { SaveException = new IOException("dysk pełny") };
+        var viewModel = CreateViewModel(store);
+        viewModel.ServerUrl = ValidUrl;
+        viewModel.ApiKey = ApiKey;
+
+        var saved = await viewModel.SaveAsync();
+
+        Assert.False(saved);
+        Assert.Contains("Nie udało się zapisać ustawień", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.False(viewModel.IsBusy);
+    }
+
+    [Fact]
+    public async Task TestConnectionAsync_configures_the_client_and_shows_server_and_engines()
+    {
+        var client = new FakeSyncApiClient
+        {
+            Health = new HealthResponse("1.2.3", SpotDlAvailable: true, SpotifyDirectAvailable: false)
+        };
+        var viewModel = CreateViewModel(client: client);
+        viewModel.ServerUrl = "http://192.168.1.10:5000/";
+        viewModel.ApiKey = $" {ApiKey} ";
+
+        await viewModel.TestConnectionAsync();
+
+        Assert.Equal((ValidUrl, ApiKey), client.LastConfigure);
+        Assert.Contains("1.2.3", viewModel.HealthDetails, StringComparison.Ordinal);
+        Assert.Contains("spotDL: dostępny", viewModel.HealthDetails, StringComparison.Ordinal);
+        Assert.Contains("Spotify Direct: niedostępny", viewModel.HealthDetails, StringComparison.Ordinal);
+        Assert.Equal("Połączenie z serwerem PC działa.", viewModel.StatusMessage);
+        Assert.False(viewModel.IsBusy);
+    }
+
+    [Fact]
+    public async Task TestConnectionAsync_rejects_an_invalid_url_without_calling_the_server()
+    {
+        var client = new FakeSyncApiClient();
+        var viewModel = CreateViewModel(client: client);
+        viewModel.ServerUrl = "ftp://192.168.1.10";
+
+        await viewModel.TestConnectionAsync();
+
+        Assert.Equal(0, client.HealthCalls);
+        Assert.Contains("poprawny adres", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Empty(viewModel.HealthDetails);
+    }
+
+    [Fact]
+    public async Task TestConnectionAsync_shows_the_network_error_and_resets_busy()
+    {
+        var client = new FakeSyncApiClient
+        {
+            HealthException = new SyncApiException(
+                SyncApiErrorKind.NetworkError,
+                "Nie można połączyć się z serwerem PC.")
+        };
+        var viewModel = CreateViewModel(client: client);
+        viewModel.ServerUrl = ValidUrl;
+
+        await viewModel.TestConnectionAsync();
+
+        Assert.Equal("Nie można połączyć się z serwerem PC.", viewModel.StatusMessage);
+        Assert.False(viewModel.IsBusy);
+    }
+
+    [Fact]
+    public async Task TestConnectionAsync_ignores_a_second_call_while_one_is_running()
+    {
+        var pending = new TaskCompletionSource<HealthResponse>();
+        var client = new FakeSyncApiClient { HealthFactory = _ => pending.Task };
+        var viewModel = CreateViewModel(client: client);
+        viewModel.ServerUrl = ValidUrl;
+
+        var first = viewModel.TestConnectionAsync();
+        Assert.True(viewModel.IsBusy);
+
+        var second = viewModel.TestConnectionAsync();
+        Assert.Equal(1, client.HealthCalls);
+
+        pending.SetResult(new HealthResponse("1.0.0", SpotDlAvailable: true, SpotifyDirectAvailable: true));
+        await Task.WhenAll(first, second);
+
+        Assert.False(viewModel.IsBusy);
+        Assert.Contains("Spotify Direct: dostępny", viewModel.HealthDetails, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UpdateToolsAsync_sends_the_current_settings_and_shows_the_report()
+    {
+        var client = new FakeSyncApiClient { UpdateToolsReport = "{\"ytDlp\":\"2026.01.01\"}" };
+        var viewModel = CreateViewModel(client: client);
+        viewModel.ServerUrl = ValidUrl;
+        viewModel.ApiKey = ApiKey;
+
+        await viewModel.UpdateToolsAsync();
+
+        Assert.Equal(1, client.UpdateToolsCalls);
+        Assert.Equal((ValidUrl, ApiKey), client.LastConfigure);
+        Assert.Contains("ytDlp", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.False(viewModel.IsBusy);
+    }
+
+    [Fact]
+    public async Task UpdateToolsAsync_requires_an_api_key()
+    {
+        var client = new FakeSyncApiClient();
+        var viewModel = CreateViewModel(client: client);
+        viewModel.ServerUrl = ValidUrl;
+        viewModel.ApiKey = " ";
+
+        await viewModel.UpdateToolsAsync();
+
+        Assert.Equal(0, client.UpdateToolsCalls);
+        Assert.Contains("klucz X-Api-Key", viewModel.StatusMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UpdateToolsAsync_shows_the_unauthorized_message()
+    {
+        var client = new FakeSyncApiClient
+        {
+            UpdateToolsException = new SyncApiException(
+                SyncApiErrorKind.Unauthorized,
+                "Odmowa dostępu (401): nieprawidłowy lub brakujący klucz X-Api-Key.")
+        };
+        var viewModel = CreateViewModel(client: client);
+        viewModel.ServerUrl = ValidUrl;
+        viewModel.ApiKey = ApiKey;
+
+        await viewModel.UpdateToolsAsync();
+
+        Assert.Equal(
+            "Odmowa dostępu (401): nieprawidłowy lub brakujący klucz X-Api-Key.",
+            viewModel.StatusMessage);
+        Assert.False(viewModel.IsBusy);
+    }
+
+    [Fact]
+    public async Task Status_and_busy_changes_raise_PropertyChanged()
+    {
+        var client = new FakeSyncApiClient
+        {
+            Health = new HealthResponse("1.0.0", SpotDlAvailable: true, SpotifyDirectAvailable: true)
+        };
+        var viewModel = CreateViewModel(client: client);
+        viewModel.ServerUrl = ValidUrl;
+
+        var changed = new List<string?>();
+        viewModel.PropertyChanged += (_, args) => changed.Add(args.PropertyName);
+        await viewModel.TestConnectionAsync();
+
+        Assert.Contains(nameof(SettingsViewModel.StatusMessage), changed);
+        Assert.Contains(nameof(SettingsViewModel.IsBusy), changed);
+        Assert.Contains(nameof(SettingsViewModel.IsNotBusy), changed);
+        Assert.Contains(nameof(SettingsViewModel.HealthDetails), changed);
+    }
+
+    private static SettingsViewModel CreateViewModel(
+        FakeSettingsStore? store = null,
+        FakeSyncApiClient? client = null) =>
+        new(store ?? new FakeSettingsStore(), client ?? new FakeSyncApiClient());
+
+    private sealed class FakeSettingsStore : ISettingsStore
+    {
+        public SettingsValues Stored { get; set; } = new(string.Empty, string.Empty);
+
+        public SettingsValues? Saved { get; private set; }
+
+        public int LoadCalls { get; private set; }
+
+        public Exception? LoadException { get; set; }
+
+        public Exception? SaveException { get; set; }
+
+        public Task<SettingsValues> LoadAsync(CancellationToken cancellationToken = default)
+        {
+            LoadCalls++;
+            return LoadException is null
+                ? Task.FromResult(Stored)
+                : Task.FromException<SettingsValues>(LoadException);
+        }
+
+        public Task SaveAsync(SettingsValues values, CancellationToken cancellationToken = default)
+        {
+            if (SaveException is not null)
+            {
+                return Task.FromException(SaveException);
+            }
+
+            Saved = values;
+            return Task.CompletedTask;
+        }
+    }
+
+    private sealed class FakeSyncApiClient : ISyncApiClient
+    {
+        public HealthResponse Health { get; set; } = new("1.0.0", SpotDlAvailable: true, SpotifyDirectAvailable: false);
+
+        public Func<CancellationToken, Task<HealthResponse>>? HealthFactory { get; set; }
+
+        public Exception? HealthException { get; set; }
+
+        public string UpdateToolsReport { get; set; } = "OK";
+
+        public Exception? UpdateToolsException { get; set; }
+
+        public int HealthCalls { get; private set; }
+
+        public int UpdateToolsCalls { get; private set; }
+
+        public (string BaseUrl, string ApiKey)? LastConfigure { get; private set; }
+
+        public void Configure(string baseUrl, string apiKey) => LastConfigure = (baseUrl, apiKey);
+
+        public Task<HealthResponse> GetHealthAsync(CancellationToken cancellationToken = default)
+        {
+            HealthCalls++;
+            if (HealthException is not null)
+            {
+                return Task.FromException<HealthResponse>(HealthException);
+            }
+
+            return HealthFactory?.Invoke(cancellationToken) ?? Task.FromResult(Health);
+        }
+
+        public Task<string> UpdateToolsAsync(CancellationToken cancellationToken = default)
+        {
+            UpdateToolsCalls++;
+            return UpdateToolsException is null
+                ? Task.FromResult(UpdateToolsReport)
+                : Task.FromException<string>(UpdateToolsException);
+        }
+
+        public Task<Guid> CreateJobAsync(CreateJobRequest request, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<JobStatusResponse> GetJobStatusAsync(Guid jobId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task DeleteJobAsync(Guid jobId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<string> DownloadFileAsync(
+            Guid jobId,
+            string fileName,
+            Stream destination,
+            string? expectedSha256 = null,
+            IProgress<long>? bytesDownloadedProgress = null,
+            CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+}

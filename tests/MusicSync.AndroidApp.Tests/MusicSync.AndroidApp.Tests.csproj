@@ -23,6 +23,8 @@
   <ItemGroup>
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\ShareLink*.cs" Link="Services\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\SyncApiClient.cs" Link="Services\SyncApiClient.cs" />
+    <!-- View-modele ustawień są bez MAUI (część MAUI pod #if ANDROID), więc testują się w net10.0. -->
+    <Compile Include="..\..\src\MusicSync.AndroidApp\ViewModels\Settings*.cs" Link="ViewModels\%(Filename)%(Extension)" />
   </ItemGroup>
 
 </Project>
