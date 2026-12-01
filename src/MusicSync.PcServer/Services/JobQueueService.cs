@@ -1,0 +1,180 @@
+using System.Threading.Channels;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Logging;
+using Microsoft.Extensions.Logging.Abstractions;
+using MusicSync.PcServer.Providers;
+using MusicSync.Shared;
+
+namespace MusicSync.PcServer.Services;
+
+/// <summary>
+/// Kolejkuje zadania pobierania w <see cref="Channel{T}"/> i wykonuje je sekwencyjnie w tle przez <see cref="IDownloadProvider"/>.
+/// </summary>
+public sealed class JobQueueService : BackgroundService
+{
+    private readonly JobStateStore _stateStore;
+    private readonly IServiceProvider _serviceProvider;
+    private readonly JobQueueOptions _options;
+    private readonly ILogger<JobQueueService> _logger;
+    private readonly Channel<Guid> _channel;
+
+    public JobQueueService(
+        JobStateStore stateStore,
+        IServiceProvider serviceProvider,
+        JobQueueOptions options,
+        ILogger<JobQueueService>? logger = null)
+    {
+        _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
+        _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
+        _options = options ?? throw new ArgumentNullException(nameof(options));
+        _logger = logger ?? NullLogger<JobQueueService>.Instance;
+
+        var capacity = Math.Max(1, _options.QueueCapacity);
+        _channel = Channel.CreateBounded<Guid>(new BoundedChannelOptions(capacity)
+        {
+            SingleReader = true,
+            SingleWriter = false,
+            FullMode = BoundedChannelFullMode.Wait
+        });
+    }
+
+    public async Task<Guid> EnqueueAsync(CreateJobRequest request, CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.Url);
+        ArgumentException.ThrowIfNullOrWhiteSpace(request.AudioFormat);
+
+        var jobId = Guid.NewGuid();
+        var workingDirectory = Path.GetFullPath(Path.Combine(_options.DownloadsDirectory, jobId.ToString("N")));
+
+        _stateStore.CreateQueued(jobId, request, workingDirectory);
+
+        try
+        {
+            await _channel.Writer.WriteAsync(jobId, cancellationToken).ConfigureAwait(false);
+            return jobId;
+        }
+        catch
+        {
+            _stateStore.TryRemove(jobId, out _);
+            throw;
+        }
+    }
+
+    public JobStatusResponse? GetJob(Guid jobId) =>
+        _stateStore.TryGetStatus(jobId, out var status) ? status : null;
+
+    public string? GetJobWorkingDirectory(Guid jobId) =>
+        _stateStore.GetWorkingDirectory(jobId);
+
+    public bool DeleteJob(Guid jobId)
+    {
+        if (!_stateStore.TryRemove(jobId, out var workingDirectory))
+        {
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(workingDirectory) && Directory.Exists(workingDirectory))
+        {
+            Directory.Delete(workingDirectory, recursive: true);
+        }
+
+        return true;
+    }
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
+    {
+        await foreach (var jobId in _channel.Reader.ReadAllAsync(stoppingToken).ConfigureAwait(false))
+        {
+            await ProcessJobAsync(jobId, stoppingToken).ConfigureAwait(false);
+        }
+    }
+
+    private async Task ProcessJobAsync(Guid jobId, CancellationToken stoppingToken)
+    {
+        if (!_stateStore.TryGetRequest(jobId, out var request, out var workingDirectory) ||
+            request is null ||
+            workingDirectory is null)
+        {
+            return;
+        }
+
+        _stateStore.MarkRunning(jobId, $"Uruchamianie silnika {request.Engine}...");
+
+        try
+        {
+            Directory.CreateDirectory(workingDirectory);
+
+            var provider = _serviceProvider.GetKeyedService<IDownloadProvider>(request.Engine);
+            if (provider is null)
+            {
+                _stateStore.Complete(
+                    jobId,
+                    JobStatus.Failed,
+                    totalFiles: 0,
+                    $"Silnik pobierania '{request.Engine}' nie jest zarejestrowany.",
+                    files: []);
+                return;
+            }
+
+            // Synchroniczny adapter IProgress zapobiega wyścigom z System.Progress<T> po Complete().
+            var progress = new SynchronousProgress(p => _stateStore.UpdateProgress(jobId, p));
+
+            var result = await provider.DownloadAsync(
+                    request.Url,
+                    workingDirectory,
+                    request.AudioFormat,
+                    progress,
+                    stoppingToken)
+                .ConfigureAwait(false);
+
+            var files = await JobFileScanner.ScanAsync(workingDirectory, stoppingToken).ConfigureAwait(false);
+            var terminalStatus = MapOutcome(result.Outcome);
+
+            _stateStore.Complete(jobId, terminalStatus, result.TotalFiles, result.LastMessage, files);
+        }
+        catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
+        {
+            var files = await ScanBestEffortAsync(workingDirectory).ConfigureAwait(false);
+            _stateStore.Complete(
+                jobId,
+                JobStatus.Failed,
+                files.Count,
+                "Zadanie zostało anulowane podczas zamykania serwera.",
+                files);
+            throw;
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Zadanie {JobId} ({Engine}) zakończyło się nieobsłużonym błędem.", jobId, request.Engine);
+            var files = await ScanBestEffortAsync(workingDirectory).ConfigureAwait(false);
+            _stateStore.Complete(jobId, JobStatus.Failed, files.Count, ex.Message, files);
+        }
+    }
+
+    private static JobStatus MapOutcome(DownloadOutcome outcome) => outcome switch
+    {
+        DownloadOutcome.Completed => JobStatus.Completed,
+        DownloadOutcome.PartiallyCompleted => JobStatus.PartiallyCompleted,
+        DownloadOutcome.Failed => JobStatus.Failed,
+        _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unsupported download outcome.")
+    };
+
+    private static async Task<List<TrackFileDto>> ScanBestEffortAsync(string workingDirectory)
+    {
+        try
+        {
+            return await JobFileScanner.ScanAsync(workingDirectory, CancellationToken.None).ConfigureAwait(false);
+        }
+        catch
+        {
+            return [];
+        }
+    }
+
+    private sealed class SynchronousProgress(Action<DownloadProgress> onReport) : IProgress<DownloadProgress>
+    {
+        public void Report(DownloadProgress value) => onReport(value);
+    }
+}
