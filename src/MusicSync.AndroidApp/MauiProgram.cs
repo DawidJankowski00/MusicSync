@@ -33,11 +33,14 @@ public static class MauiProgram
 #if ANDROID
 		builder.Services.AddSingleton<ITrackLibrary>(_ =>
 			new MediaStoreTrackLibrary(Android.App.Application.Context.ContentResolver!));
+		builder.Services.AddSingleton<ISyncForegroundService>(_ =>
+			new AndroidSyncForegroundService(Android.App.Application.Context));
 #endif
 		builder.Services.AddSingleton(services => new SyncOrchestrator(
 			services.GetRequiredService<ISyncApiClient>(),
 			services.GetRequiredService<ITrackLibrary>(),
-			services.GetRequiredService<SyncOrchestratorOptions>()));
+			services.GetRequiredService<SyncOrchestratorOptions>(),
+			foregroundService: services.GetService<ISyncForegroundService>()));
 		builder.Services.AddSingleton<MainViewModel>();
 		builder.Services.AddSingleton<MainPage>();
 

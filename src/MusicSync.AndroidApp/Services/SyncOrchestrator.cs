@@ -91,21 +91,27 @@ public sealed class SyncOrchestrator
     private readonly ITrackLibrary _library;
     private readonly SyncOrchestratorOptions _options;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
+    private readonly ISyncForegroundService _foregroundService;
     private readonly Lock _gate = new();
+    private readonly Lock _foregroundLock = new();
     private readonly List<JobState> _jobs = [];
     private Task? _loop;
     private int _loopGeneration;
+    private bool _foregroundActive;
+    private SyncNotificationState? _lastForegroundState;
 
     public SyncOrchestrator(
         ISyncApiClient client,
         ITrackLibrary library,
         SyncOrchestratorOptions options,
-        Func<TimeSpan, CancellationToken, Task>? delay = null)
+        Func<TimeSpan, CancellationToken, Task>? delay = null,
+        ISyncForegroundService? foregroundService = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _library = library ?? throw new ArgumentNullException(nameof(library));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _delay = delay ?? Task.Delay;
+        _foregroundService = foregroundService ?? NullSyncForegroundService.Instance;
     }
 
     /// <summary>Zmiana listy lub stanu któregoś zadania (wywoływane z wątku tła).</summary>
@@ -154,6 +160,7 @@ public sealed class SyncOrchestrator
             _jobs.Insert(0, job);
         }
 
+        SyncForeground();
         OnChanged();
         return job.ToSnapshot();
     }
@@ -223,6 +230,8 @@ public sealed class SyncOrchestrator
                     _loop = null;
                 }
             }
+
+            SyncForeground();
         }
     }
 
@@ -430,7 +439,61 @@ public sealed class SyncOrchestrator
             change(job);
         }
 
+        SyncForeground();
         OnChanged();
+    }
+
+    private void SyncForeground()
+    {
+        lock (_foregroundLock)
+        {
+            SyncNotificationState? nextState;
+            var shouldStop = false;
+
+            lock (_gate)
+            {
+                var snapshots = _jobs.Select(job => job.ToSnapshot()).ToList();
+                nextState = SyncNotificationFormatter.Format(snapshots);
+                if (nextState is null)
+                {
+                    if (!_foregroundActive)
+                    {
+                        return;
+                    }
+
+                    _foregroundActive = false;
+                    _lastForegroundState = null;
+                    shouldStop = true;
+                }
+                else
+                {
+                    if (_foregroundActive && Equals(_lastForegroundState, nextState))
+                    {
+                        return;
+                    }
+
+                    _foregroundActive = true;
+                    _lastForegroundState = nextState;
+                }
+            }
+
+            try
+            {
+                if (shouldStop)
+                {
+                    _foregroundService.Stop();
+                }
+                else if (nextState is not null)
+                {
+                    _foregroundService.StartOrUpdate(nextState);
+                }
+            }
+            catch (Exception ex)
+            {
+                // Awaria powiadomienia lub ForegroundService (np. ograniczenia OEM) nie przerywa pobierania.
+                System.Diagnostics.Debug.WriteLine($"SyncForegroundService error: {ex.Message}");
+            }
+        }
     }
 
     private void OnChanged() => Changed?.Invoke(this, EventArgs.Empty);
