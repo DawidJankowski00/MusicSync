@@ -111,9 +111,9 @@ public sealed class SyncApiClientTests
     [Fact]
     public async Task UpdateToolsAsync_sends_POST_with_X_Api_Key_and_returns_body()
     {
-        var handler = new RecordingHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        var handler = new RecordingHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.Accepted)
         {
-            Content = new StringContent("yt-dlp updated", Encoding.UTF8, "text/plain")
+            Content = new StringContent("""{"state":"running"}""", Encoding.UTF8, "application/json")
         });
 
         var client = CreateClient(handler);
@@ -123,7 +123,25 @@ public sealed class SyncApiClientTests
         Assert.Equal(HttpMethod.Post, request.Method);
         Assert.Equal("http://100.64.0.10:5000/api/tools/update", request.Uri);
         Assert.Equal(ApiKey, request.Headers[SyncApiClient.ApiKeyHeaderName]);
-        Assert.Equal("yt-dlp updated", message);
+        Assert.Equal("""{"state":"running"}""", message);
+    }
+
+    [Fact]
+    public async Task GetToolsUpdateStatusAsync_sends_GET_with_X_Api_Key_and_returns_body()
+    {
+        var handler = new RecordingHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.OK)
+        {
+            Content = new StringContent("""{"state":"completed","succeeded":true}""", Encoding.UTF8, "application/json")
+        });
+
+        var client = CreateClient(handler);
+        var status = await client.GetToolsUpdateStatusAsync();
+
+        var request = Assert.Single(handler.Requests);
+        Assert.Equal(HttpMethod.Get, request.Method);
+        Assert.Equal("http://100.64.0.10:5000/api/tools/update/status", request.Uri);
+        Assert.Equal(ApiKey, request.Headers[SyncApiClient.ApiKeyHeaderName]);
+        Assert.Equal("""{"state":"completed","succeeded":true}""", status);
     }
 
     [Fact]

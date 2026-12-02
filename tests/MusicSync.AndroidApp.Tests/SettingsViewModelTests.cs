@@ -284,16 +284,155 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
-    public void Tools_update_client_allows_several_minutes()
+    public void Tools_update_client_uses_short_timeout_for_async_polling()
     {
         using var health = SettingsHttpClients.CreateForHealth();
         using var update = SettingsHttpClients.CreateForToolsUpdate();
 
-        Assert.Equal(TimeSpan.FromMinutes(10), update.Timeout);
-        Assert.True(
-            update.Timeout >= TimeSpan.FromMinutes(5),
-            $"Limit czasu aktualizacji narzędzi ({update.Timeout}) jest za krótki dla pip/yt-dlp.");
+        Assert.Equal(TimeSpan.FromSeconds(30), update.Timeout);
+        Assert.True(update.Timeout <= TimeSpan.FromSeconds(30));
         Assert.True(health.Timeout <= TimeSpan.FromSeconds(30));
+    }
+
+    [Fact]
+    public async Task UpdateToolsAsync_polls_status_until_completed_and_shows_success_without_blocking_http()
+    {
+        var statuses = new Queue<string>(
+        [
+            """{"state":"running","succeeded":null}""",
+            """{"state":"running","succeeded":null}""",
+            """{"state":"completed","succeeded":true,"ytDlp":{"toolName":"yt-dlp","succeeded":true,"exitCode":0,"output":"Updated"},"spotDl":{"toolName":"spotdl","succeeded":true,"exitCode":0,"output":"Updated"},"errorMessage":null}"""
+        ]);
+        var delays = new List<TimeSpan>();
+        var client = new FakeSyncApiClient
+        {
+            UpdateToolsReport = """{"state":"running","succeeded":null}""",
+            UpdateStatusFactory = _ => Task.FromResult(statuses.Dequeue())
+        };
+        var viewModel = new SettingsViewModel(
+            new FakeSettingsStore(),
+            client,
+            toolUpdatePollInterval: TimeSpan.FromMilliseconds(250),
+            maxToolUpdatePolls: 5,
+            delayAsync: (delay, _) =>
+            {
+                delays.Add(delay);
+                return Task.CompletedTask;
+            });
+        viewModel.ServerUrl = ValidUrl;
+        viewModel.ApiKey = ApiKey;
+
+        await viewModel.UpdateToolsAsync();
+
+        Assert.Equal(1, client.UpdateToolsCalls);
+        Assert.Equal(3, client.UpdateStatusCalls);
+        Assert.Equal(3, delays.Count);
+        Assert.All(delays, d => Assert.Equal(TimeSpan.FromMilliseconds(250), d));
+        Assert.Equal("Narzędzia na PC zaktualizowane (yt-dlp i spotDL).", viewModel.StatusMessage);
+        Assert.False(viewModel.IsBusy);
+    }
+
+    [Fact]
+    public async Task UpdateToolsAsync_polls_status_and_reports_short_failure_without_raw_json()
+    {
+        var client = new FakeSyncApiClient
+        {
+            UpdateToolsReport = """{"state":"running"}""",
+            UpdateStatusFactory = _ => Task.FromResult(
+                """{"state":"completed","succeeded":false,"ytDlp":{"toolName":"yt-dlp","succeeded":true,"exitCode":0,"output":"ok"},"spotDl":{"toolName":"spotdl","succeeded":false,"exitCode":1,"output":"pip raw noise","errorMessage":"Nie znaleziono pip w PATH."},"errorMessage":"spotDL: Nie znaleziono pip w PATH."}""")
+        };
+        var viewModel = new SettingsViewModel(
+            new FakeSettingsStore(),
+            client,
+            toolUpdatePollInterval: TimeSpan.FromMilliseconds(10),
+            maxToolUpdatePolls: 5,
+            delayAsync: (_, _) => Task.CompletedTask);
+        viewModel.ServerUrl = ValidUrl;
+        viewModel.ApiKey = ApiKey;
+
+        await viewModel.UpdateToolsAsync();
+
+        Assert.Equal(1, client.UpdateStatusCalls);
+        Assert.Contains("Aktualizacja nie powiodła się", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("spotDL", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("Nie znaleziono pip w PATH.", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("{", viewModel.StatusMessage);
+        Assert.DoesNotContain("pip raw noise", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.False(viewModel.IsBusy);
+    }
+
+    [Fact]
+    public async Task UpdateToolsAsync_reports_background_continuation_when_polling_loses_network_or_is_canceled()
+    {
+        var netClient = new FakeSyncApiClient
+        {
+            UpdateToolsReport = """{"state":"running"}""",
+            UpdateStatusFactory = _ => Task.FromException<string>(new SyncApiException(
+                SyncApiErrorKind.NetworkError,
+                "Connection reset"))
+        };
+        var netVm = new SettingsViewModel(
+            new FakeSettingsStore(),
+            netClient,
+            toolUpdatePollInterval: TimeSpan.Zero,
+            delayAsync: (_, _) => Task.CompletedTask);
+        netVm.ServerUrl = ValidUrl;
+        netVm.ApiKey = ApiKey;
+
+        await netVm.UpdateToolsAsync();
+
+        Assert.Contains("nadal działa na PC", netVm.StatusMessage, StringComparison.Ordinal);
+        Assert.False(netVm.IsBusy);
+
+        using var cts = new CancellationTokenSource();
+        var cancelClient = new FakeSyncApiClient
+        {
+            UpdateToolsReport = """{"state":"running"}""",
+            UpdateStatusFactory = _ =>
+            {
+                cts.Cancel();
+                return Task.FromCanceled<string>(cts.Token);
+            }
+        };
+        var cancelVm = new SettingsViewModel(
+            new FakeSettingsStore(),
+            cancelClient,
+            toolUpdatePollInterval: TimeSpan.Zero,
+            delayAsync: (_, _) => Task.CompletedTask);
+        cancelVm.ServerUrl = ValidUrl;
+        cancelVm.ApiKey = ApiKey;
+
+        await cancelVm.UpdateToolsAsync(cts.Token);
+
+        Assert.Contains("nadal działa na PC", cancelVm.StatusMessage, StringComparison.Ordinal);
+        Assert.False(cancelVm.IsBusy);
+    }
+
+    [Fact]
+    public async Task RefreshToolUpdateStatusAsync_shows_idle_running_and_completed_states()
+    {
+        var responses = new Queue<string>(
+        [
+            """{"state":"idle","succeeded":null}""",
+            """{"state":"running","succeeded":null}""",
+            """{"state":"completed","succeeded":true,"ytDlp":{"succeeded":true},"spotDl":{"succeeded":true}}"""
+        ]);
+        var client = new FakeSyncApiClient
+        {
+            UpdateStatusFactory = _ => Task.FromResult(responses.Dequeue())
+        };
+        var viewModel = CreateViewModel(client: client);
+        viewModel.ServerUrl = ValidUrl;
+        viewModel.ApiKey = ApiKey;
+
+        await viewModel.RefreshToolUpdateStatusAsync();
+        Assert.Contains("Brak aktywnej aktualizacji", viewModel.StatusMessage, StringComparison.Ordinal);
+
+        await viewModel.RefreshToolUpdateStatusAsync();
+        Assert.Contains("w toku na PC", viewModel.StatusMessage, StringComparison.Ordinal);
+
+        await viewModel.RefreshToolUpdateStatusAsync();
+        Assert.Equal("Narzędzia na PC zaktualizowane (yt-dlp i spotDL).", viewModel.StatusMessage);
     }
 
     [Fact]
@@ -398,11 +537,15 @@ public sealed class SettingsViewModelTests
 
         public string UpdateToolsReport { get; set; } = "OK";
 
+        public Func<CancellationToken, Task<string>>? UpdateStatusFactory { get; set; }
+
         public Exception? UpdateToolsException { get; set; }
 
         public int HealthCalls { get; private set; }
 
         public int UpdateToolsCalls { get; private set; }
+
+        public int UpdateStatusCalls { get; private set; }
 
         public (string BaseUrl, string ApiKey)? LastConfigure { get; private set; }
 
@@ -425,6 +568,13 @@ public sealed class SettingsViewModelTests
             return UpdateToolsException is null
                 ? Task.FromResult(UpdateToolsReport)
                 : Task.FromException<string>(UpdateToolsException);
+        }
+
+        public Task<string> GetToolsUpdateStatusAsync(CancellationToken cancellationToken = default)
+        {
+            UpdateStatusCalls++;
+            return UpdateStatusFactory?.Invoke(cancellationToken)
+                ?? Task.FromResult("""{"state":"idle","succeeded":null}""");
         }
 
         public Task<Guid> CreateJobAsync(CreateJobRequest request, CancellationToken cancellationToken = default) =>

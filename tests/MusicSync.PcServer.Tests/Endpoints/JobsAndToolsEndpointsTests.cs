@@ -222,10 +222,36 @@ public sealed class JobsAndToolsEndpointsTests : IAsyncLifetime
 
         using var authClient = CreateAuthorizedClient(factory);
         using var authResp = await authClient.PostAsync("/api/tools/update", content: null);
-        Assert.Equal(HttpStatusCode.OK, authResp.StatusCode);
+        Assert.Equal(HttpStatusCode.Accepted, authResp.StatusCode);
+        Assert.Equal("/api/tools/update/status", authResp.Headers.Location?.OriginalString);
 
-        using var doc = JsonDocument.Parse(await authResp.Content.ReadAsStringAsync());
-        Assert.True(doc.RootElement.GetProperty("succeeded").GetBoolean());
+        using var postDoc = JsonDocument.Parse(await authResp.Content.ReadAsStringAsync());
+        Assert.Equal("running", postDoc.RootElement.GetProperty("state").GetString());
+
+        var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
+        JsonDocument? completedDoc = null;
+        while (DateTime.UtcNow < deadline)
+        {
+            using var statusResp = await authClient.GetAsync("/api/tools/update/status");
+            Assert.Equal(HttpStatusCode.OK, statusResp.StatusCode);
+            var candidate = JsonDocument.Parse(await statusResp.Content.ReadAsStringAsync());
+            if (candidate.RootElement.GetProperty("state").GetString() == "completed")
+            {
+                completedDoc = candidate;
+                break;
+            }
+
+            candidate.Dispose();
+            await Task.Delay(20);
+        }
+
+        Assert.NotNull(completedDoc);
+        using (completedDoc)
+        {
+            Assert.True(completedDoc.RootElement.GetProperty("succeeded").GetBoolean());
+            Assert.True(completedDoc.RootElement.GetProperty("ytDlp").GetProperty("succeeded").GetBoolean());
+            Assert.True(completedDoc.RootElement.GetProperty("spotDl").GetProperty("succeeded").GetBoolean());
+        }
 
         Assert.Contains(runner.Invocations, call => call.Arguments.SequenceEqual(["-U"]));
         Assert.Contains(runner.Invocations, call => call.Arguments.SequenceEqual(["install", "-U", "spotdl"]));
