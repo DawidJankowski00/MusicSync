@@ -1,0 +1,77 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:vm="clr-namespace:MusicSync.AndroidApp.ViewModels"
+             x:Class="MusicSync.AndroidApp.Views.MainPage"
+             x:DataType="vm:MainViewModel"
+             Title="MusicSync">
+
+    <Grid RowDefinitions="Auto,*" Padding="20" RowSpacing="12">
+
+        <VerticalStackLayout Grid.Row="0" Spacing="10">
+
+            <Label Text="Link Spotify (playlista, album, utwór)" />
+            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                <Entry Grid.Column="0"
+                       Text="{Binding Url}"
+                       Placeholder="https://open.spotify.com/playlist/..."
+                       Keyboard="Url"
+                       SemanticProperties.Hint="Link Spotify do pobrania na PC" />
+                <Button Grid.Column="1"
+                        Text="Wklej"
+                        Clicked="OnPasteClicked"
+                        SemanticProperties.Hint="Wkleja link Spotify ze schowka" />
+            </Grid>
+
+            <Grid ColumnDefinitions="*,Auto">
+                <Label Grid.Column="0"
+                       Text="Spotify Direct zamiast spotDL"
+                       VerticalOptions="Center" />
+                <Switch Grid.Column="1"
+                        IsToggled="{Binding UseSpotifyDirect}"
+                        IsEnabled="{Binding IsSpotifyDirectAvailable}"
+                        SemanticProperties.Hint="Wybór silnika; niedostępny, gdy serwer PC go nie oferuje" />
+            </Grid>
+
+            <Label Text="Folder w Music/MusicSync (opcjonalnie)" />
+            <Entry Text="{Binding FolderName}"
+                   Placeholder="np. Road Trip"
+                   SemanticProperties.Hint="Nazwa podfolderu na telefonie" />
+
+            <Button Text="Pobierz na telefon"
+                    Clicked="OnSubmitClicked"
+                    IsEnabled="{Binding CanSubmit}" />
+
+            <Label Text="{Binding StatusMessage}"
+                   LineBreakMode="WordWrap" />
+
+        </VerticalStackLayout>
+
+        <CollectionView Grid.Row="1"
+                        ItemsSource="{Binding Jobs}"
+                        SelectionMode="None">
+            <CollectionView.EmptyView>
+                <Label Text="Brak zadań. Udostępnij link ze Spotify albo wklej go powyżej."
+                       HorizontalTextAlignment="Center"
+                       Margin="0,20" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:MainJobItem">
+                    <VerticalStackLayout Padding="0,8" Spacing="4">
+                        <Label Text="{Binding Title}"
+                               FontAttributes="Bold"
+                               LineBreakMode="TailTruncation" />
+                        <Label Text="{Binding Subtitle}" FontSize="13" />
+                        <ProgressBar Progress="{Binding Progress}" />
+                        <Label Text="{Binding LastMessage}"
+                               FontSize="12"
+                               LineBreakMode="TailTruncation"
+                               MaxLines="2" />
+                    </VerticalStackLayout>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+    </Grid>
+
+</ContentPage>
