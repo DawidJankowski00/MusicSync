@@ -38,6 +38,8 @@ builder.Services.AddSingleton(sp => new ToolBootstrapper(
     sp.GetRequiredService<IOptions<ToolBootstrapperOptions>>().Value,
     sp.GetRequiredService<IToolProcessRunner>(),
     sp.GetRequiredService<ILogger<ToolBootstrapper>>()));
+builder.Services.AddSingleton<ToolUpdateService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<ToolUpdateService>());
 builder.Services.AddSingleton<IEngineAvailabilityProbe, ToolEngineAvailabilityProbe>();
 builder.Services.AddMusicSyncJobQueue();
 

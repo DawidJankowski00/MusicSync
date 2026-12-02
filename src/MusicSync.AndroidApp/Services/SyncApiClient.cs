@@ -68,6 +68,8 @@ public interface ISyncApiClient
     Task<JobStatusResponse> GetJobStatusAsync(Guid jobId, CancellationToken cancellationToken = default);
     Task DeleteJobAsync(Guid jobId, CancellationToken cancellationToken = default);
     Task<string> UpdateToolsAsync(CancellationToken cancellationToken = default);
+    Task<string> GetToolsUpdateStatusAsync(CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("GetToolsUpdateStatusAsync is not implemented.");
     Task<string> DownloadFileAsync(
         Guid jobId,
         string fileName,
@@ -198,6 +200,17 @@ public sealed class SyncApiClient : ISyncApiClient
 
         var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         return string.IsNullOrWhiteSpace(body) ? "OK" : body.Trim();
+    }
+
+    public async Task<string> GetToolsUpdateStatusAsync(CancellationToken cancellationToken = default)
+    {
+        using var request = CreateRequest(HttpMethod.Get, "api/tools/update/status", includeApiKey: true);
+        using var response = await SendAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken)
+            .ConfigureAwait(false);
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+
+        var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+        return string.IsNullOrWhiteSpace(body) ? "{}" : body.Trim();
     }
 
     public async Task<string> DownloadFileAsync(
