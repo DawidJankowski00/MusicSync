@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using MusicSync.PcServer.Auth;
+using MusicSync.PcServer.Endpoints;
 using MusicSync.PcServer.Endpoints.Health;
 using MusicSync.PcServer.Services;
 using MusicSync.Shared;
@@ -35,6 +36,11 @@ builder.Services.AddSingleton(sp => new ToolBootstrapper(
     sp.GetRequiredService<IToolProcessRunner>(),
     sp.GetRequiredService<ILogger<ToolBootstrapper>>()));
 builder.Services.AddSingleton<IEngineAvailabilityProbe, ToolEngineAvailabilityProbe>();
+builder.Services.AddMusicSyncJobQueue();
+builder.Services.AddSingleton(sp => new JobQueueOptions
+{
+    DownloadsDirectory = sp.GetRequiredService<IOptions<ServerOptions>>().Value.WorkDirectory
+});
 
 // Ten sam kontrakt JSON co w aplikacji mobilnej: camelCase, enumy jako tekst, ostre pola wymagane.
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -54,5 +60,7 @@ var app = builder.Build();
 
 app.UseMiddleware<ApiKeyMiddleware>();
 app.MapHealthEndpoints();
+app.MapJobsEndpoints();
+app.MapToolsEndpoints();
 
 app.Run();
