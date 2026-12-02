@@ -4,11 +4,17 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:local="clr-namespace:MusicSync.AndroidApp"
+    xmlns:views="clr-namespace:MusicSync.AndroidApp.Views"
     Title="MusicSync.AndroidApp">
 
     <ShellContent
         Title="Home"
         ContentTemplate="{DataTemplate local:MainPage}"
         Route="MainPage" />
+
+    <ShellContent
+        Title="Ustawienia"
+        ContentTemplate="{DataTemplate views:SettingsPage}"
+        Route="Settings" />
 
 </Shell>

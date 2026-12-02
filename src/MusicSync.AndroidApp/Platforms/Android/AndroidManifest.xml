@@ -1,6 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-	<application android:allowBackup="true" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:supportsRtl="true"></application>
+	<!--
+		Aplikacja łączy się z własnym serwerem PC w sieci LAN lub przez Tailscale po HTTP (MVP bez TLS);
+		klucz X-Api-Key idzie wtedy jawnie w sieci lokalnej (Tailscale szyfruje ruch, domowe Wi-Fi nie) —
+		do opisania w SETUP_XIAOMI (MS-18).
+		allowBackup=false: klucz z SecureStorage jest zaszyfrowany kluczem keystore urządzenia, więc kopia
+		odtworzona na innym telefonie i tak go nie odszyfruje; użytkownik wpisuje klucz ponownie.
+	-->
+	<application android:allowBackup="false" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:supportsRtl="true" android:usesCleartextTraffic="true"></application>
 	<!--
 		Zapis do Music/MusicSync odbywa się przez MediaStore (Android 10+), więc aplikacja nie potrzebuje
 		MANAGE_EXTERNAL_STORAGE ani WRITE_EXTERNAL_STORAGE.
