@@ -25,6 +25,8 @@
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\SyncApiClient.cs" Link="Services\SyncApiClient.cs" />
     <!-- View-modele ustawień są bez MAUI (część MAUI pod #if ANDROID), więc testują się w net10.0. -->
     <Compile Include="..\..\src\MusicSync.AndroidApp\ViewModels\Settings*.cs" Link="ViewModels\%(Filename)%(Extension)" />
+    <!-- Manifest sprawdzany testem: czysty HTTP do serwera PC w LAN/Tailscale musi być dozwolony. -->
+    <None Include="..\..\src\MusicSync.AndroidApp\Platforms\Android\AndroidManifest.xml" Link="AndroidManifest.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>
