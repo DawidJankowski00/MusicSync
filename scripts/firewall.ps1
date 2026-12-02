@@ -104,10 +104,17 @@ if (-not $WhatIfPreference) {
     $portFilter = $rule | Get-NetFirewallPortFilter
     $state = if ($rule.Enabled -eq 'True') { 'włączona' } else { 'wyłączona' }
     Write-Host "Dodano regułę '$RuleName': TCP $($portFilter.LocalPort), profil $($rule.Profile), $state."
+}
 
-    $privateProfiles = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue |
-        Where-Object { $_.NetworkCategory -eq 'Private' })
-    if ($privateProfiles.Count -eq 0) {
-        Write-Warning 'Żadna aktywna sieć nie ma profilu Prywatnego, więc reguła nie zadziała. Sprawdź Get-NetConnectionProfile i ustaw domową sieć jako prywatną: Set-NetConnectionProfile -InterfaceAlias "<nazwa>" -NetworkCategory Private.'
-    }
+# Także w podglądzie (-WhatIf): reguła działa tylko w sieciach z profilem Prywatnym, a Windows
+# często oznacza domowe Wi-Fi jako Publiczne - wtedy telefon się nie połączy mimo reguły.
+$profiles = @(Get-NetConnectionProfile -ErrorAction SilentlyContinue)
+foreach ($networkProfile in $profiles) {
+    Write-Host "Sieć '$($networkProfile.InterfaceAlias)': profil $($networkProfile.NetworkCategory)."
+}
+
+$publicProfiles = @($profiles | Where-Object { $_.NetworkCategory -eq 'Public' })
+if ($publicProfiles.Count -gt 0 -or $profiles.Count -eq 0) {
+    $alias = if ($publicProfiles.Count -gt 0) { $publicProfiles[0].InterfaceAlias } else { '<nazwa>' }
+    Write-Warning "Reguła działa tylko w profilu Prywatnym; sieć z profilem Publicznym nie przepuści telefonu. Jeśli to Twoja domowa sieć, ustaw ją jako prywatną (jako administrator): Set-NetConnectionProfile -InterfaceAlias `"$alias`" -NetworkCategory Private"
 }

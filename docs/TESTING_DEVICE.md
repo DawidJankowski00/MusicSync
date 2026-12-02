@@ -11,7 +11,7 @@ także na ekranie Android Auto.
 ## 1. Wymagania
 
 - Windows 10/11 z uruchomionym serwerem `MusicSync.PcServer` i ustawionym `Server:Port`
-  w `src/MusicSync.PcServer/appsettings.Local.json` (przykład w README serwera: `5222`).
+  w `src/MusicSync.PcServer/appsettings.Local.json` (przykład w [README](../README.md): `5222`).
   Bez `Server:Port` serwer słucha tylko `localhost` i telefon się nie połączy.
 - Telefon z Androidem 10+ (aplikacja MusicSync zainstalowana z APK).
 - Telefon i PC w tej samej sieci Wi-Fi. Do testu poza domem: Tailscale na obu urządzeniach.
@@ -38,6 +38,13 @@ powershell -ExecutionPolicy Bypass -File scripts/firewall.ps1 -Remove
 
 - `-Port` musi być równy `Server:Port` z `appsettings.Local.json`.
 - Skrypt jest idempotentny: przed dodaniem usuwa starą regułę o tej samej nazwie.
+- Skrypt (także z `-WhatIf`) wypisuje profil każdej aktywnej sieci i ostrzega, gdy któraś jest
+  **Publiczna** — Windows często tak oznacza domowe Wi-Fi i wtedy reguła nie działa.
+- Przy pierwszym uruchomieniu serwera Windows może zapytać o dostęp do sieci dla
+  `MusicSync.PcServer.exe`. „Zezwól” tworzy osobną regułę dla **tej jednej ścieżki** exe (zwykle
+  w profilu Publicznym, dla wszystkich portów) — każdy nowy folder buildu dostaje kolejną. Lepiej
+  wybrać „Anuluj” i korzystać z reguły skryptu w sieci Prywatnej. Stare reguły tego typu widać w
+  `Get-NetFirewallRule -DisplayName "*MusicSync.PcServer*"`.
 - Sprawdzenie: `Get-NetFirewallRule -DisplayName "MusicSync PC API (TCP)"`.
 - Reguła działa tylko w sieci **Prywatnej**. Sprawdź profil domowego Wi-Fi:
 
@@ -119,12 +126,13 @@ Każdy punkt zapisz jako OK albo błąd z krótkim opisem. Numeracja przyda się
 
 - [ ] Telefon: udostępnij playlistę ze Spotify do MusicSync (Share) albo wklej link i wybierz
       **Pobierz na telefon**.
-- [ ] Folder: np. `Test AA` (puste = `Music/MusicSync`).
+- [ ] Folder: np. `Test AA` (puste = `Music/MusicSync/Playlista`).
 - [ ] Telefon pokazuje fazy: „PC pobiera”, potem „Przesyłanie na telefon”, „Gotowe”.
 - [ ] PC: w logu serwera widać postęp spotDL; `spotDlAvailable` było `true`.
 - [ ] Telefon: pliki są w `Music/MusicSync/Test AA` (menedżer plików lub biblioteka odtwarzacza),
       z tytułem i wykonawcą.
-- [ ] Ekran nie gaśnie w trakcie transferu (KeepScreenOn; aplikacja musi być otwarta — MVP).
+- [ ] Przy aktywnych zadaniach widać powiadomienie o postępie (ForegroundService, MS-16); po
+      zgaszeniu ekranu lub przejściu do innej aplikacji transfer trwa dalej.
 - [ ] Drugie zlecenie tej samej playlisty: „Zapisano 0, już było N (z N)” (deduplikacja).
 
 ### D. Odtwarzacz offline (bez sieci)
@@ -150,6 +158,7 @@ nie zadziałał, i treść błędu.
 
 | Data | Telefon / HyperOS | Sieć | Auto / Android Auto | Odtwarzacz | Wynik | Uwagi |
 |------|-------------------|------|---------------------|------------|-------|-------|
+| 2026-12-02 | POCO X8 Pro Max, HyperOS 3 (Android 16) | LAN (Wi-Fi 192.168.1.x) | nie testowano | `musicplayer.playmusic.audioplayer` | OK: A, C, D | A: „Testuj połączenie” OK; `/api/health` z telefonu (nc przez adb) → 200, `spotDlAvailable: true`. Ruch przeszedł przez regułę „Zezwól” utworzoną przez Windows dla ścieżki exe (Wi-Fi PC w profilu **Publicznym**), nie przez regułę skryptu (profil Prywatny) — patrz część 2. C: playlista 3 utworów → `Music/MusicSync/tmp1`, w MediaStore poprawne tytuł/wykonawca/album/długość; katalog zadania na PC usunięty po przesłaniu; drugie zlecenie bez duplikatów (nadal 3 pliki). D: odtwarzanie w trybie samolotowym OK, okładka widoczna. |
 |      |                   | LAN  |                     | VLC        |       |       |
 |      |                   | Tailscale |                | VLC        |       |       |
 |      |                   | LAN  |                     | Auxio      |       |       |
@@ -162,15 +171,17 @@ nie zadziałał, i treść błędu.
 | Działa LAN, nie działa Tailscale | Tailscale aktywny na obu urządzeniach, to samo konto; profil adaptera Tailscale (część 2); `tailscale ip -4` zgodne z adresem w Ustawieniach. |
 | 401 / „klucz nieprawidłowy” | Klucz z `Server:ApiKey` w `appsettings.Local.json` (bez spacji); zapisany w Ustawieniach. |
 | `spotDlAvailable: false` | Brak `spotdl`, `yt-dlp` lub FFmpeg na PC; „Aktualizuj narzędzia na PC” w Ustawieniach albo README serwera. |
-| Telefon przerywa transfer w tle | Autostart i bateria „Bez ograniczeń” (część 4); na razie trzymaj aplikację otwartą (brak ForegroundService — MS-16). |
+| Telefon przerywa transfer w tle | Autostart i bateria „Bez ograniczeń” (część 4); zgoda na powiadomienia (bez niej Android 13+ ukrywa powiadomienie usługi). Przerwane pobieranie jest ponawiane od miejsca przerwania (MS-15). |
+| Telefon nie łączy się, choć reguła istnieje | `Get-NetConnectionProfile`: Wi-Fi w profilu `Public` — ustaw `Private` (część 2). |
 | Android Auto nie pokazuje odtwarzacza | Odtwarzacz musi wspierać AA (VLC/Auxio/Musicolet); zainstaluj i uruchom go raz na telefonie; w AA wybierz ikonę odtwarzacza. |
 | Odtwarzacz nie widzi plików | Dodaj folder `Music/MusicSync` do biblioteki odtwarzacza i odśwież skan. |
 
 ## 8. Znane ograniczenia (MVP)
 
-- Aplikacja musi być otwarta w trakcie transferu — brak ForegroundService (MS-16); ekran nie
-  gaśnie tylko wtedy, gdy są aktywne zadania.
-- Brak automatycznego ponawiania nieudanych plików (MS-15).
+- Transfer w tle trzyma usługa pierwszoplanowa (MS-16), ale HyperOS może ją mimo to ubić bez
+  Autostartu i baterii „Bez ograniczeń” (część 4).
+- Plik jest ponawiany do 5 razy (wznowienie przez `Range`, MS-15); plik, który mimo to się nie
+  pobierze, zostaje na PC, a serwer sprząta go sam po 24 h (`JobCleanup`).
 - HTTP bez TLS: klucz jawnie w LAN; Tailscale szyfruje. Nie przekierowuj portu `5222` na routerze.
 - Android Auto pokazuje to, co odtwarzacz zgłosi jako swoją bibliotekę — folder trzeba dodać
   w odtwarzaczu.
