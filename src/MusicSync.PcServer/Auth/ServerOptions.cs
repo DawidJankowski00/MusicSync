@@ -26,8 +26,10 @@ public sealed class ServerOptions
     public int EngineProbeTimeoutSeconds { get; set; } = 10;
 
     /// <summary>
-    /// Czy lokalna konfiguracja silnika Spotify Direct zawiera dane sesji. Na razie czytane z konfiguracji;
-    /// pełne wykrywanie pliku sesji przyniesie MS-14.
+    /// Przestarzała flaga z etapu MS-02 — nieużywana produkcyjnie w <c>/api/health</c>
+    /// (zastąpiona przez wykrywanie <c>SpotifyDirect:ExecutablePath</c> i <c>SpotifyDirect:CredentialsPath</c>
+    /// w <c>appsettings.Local.json</c> przez <see cref="Providers.SpotifyDirectAvailability"/>).
+    /// Pozostawiona wyłącznie dla kompatybilności starszych testów 3-argumentowego konstruktora sondy.
     /// </summary>
     public bool SpotifyDirectConfigured { get; set; }
 }

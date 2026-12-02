@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using MusicSync.PcServer.Auth;
 using MusicSync.PcServer.Endpoints;
 using MusicSync.PcServer.Endpoints.Health;
+using MusicSync.PcServer.Providers;
 using MusicSync.PcServer.Services;
 using MusicSync.Shared;
 
@@ -27,6 +28,8 @@ builder.Services
 builder.Services
     .AddOptions<ToolBootstrapperOptions>()
     .Bind(builder.Configuration.GetSection("Tools"));
+
+builder.Services.AddSpotifyDirect(builder.Configuration);
 
 builder.Services.AddHttpClient();
 builder.Services.AddSingleton<IToolProcessRunner, SystemToolProcessRunner>();
