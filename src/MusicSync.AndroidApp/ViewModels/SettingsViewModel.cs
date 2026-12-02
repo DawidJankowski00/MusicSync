@@ -40,7 +40,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         ISyncApiClient client,
         ISyncApiClient? updateClient = null,
         TimeSpan? toolUpdatePollInterval = null,
-        int maxToolUpdatePolls = 300,
+        int maxToolUpdatePolls = 5,
         Func<TimeSpan, CancellationToken, Task>? delayAsync = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
@@ -96,33 +96,41 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>
-    /// Wczytuje zapisane ustawienia. Kolejne wywołania (np. powrót na ekran) nie nadpisują tego,
-    /// co użytkownik właśnie wpisał.
+    /// Wczytuje zapisane ustawienia przy pierwszym otwarciu ekranu, a przy każdym wejściu sprawdza
+    /// bieżący stan aktualizacji narzędzi na PC (jeśli serwer i klucz są ustawione), nie nadpisując
+    /// pól edytowanych przez użytkownika.
     /// </summary>
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
-        if (_isLoaded)
+        if (!_isLoaded)
         {
-            return;
+            try
+            {
+                var values = await _store.LoadAsync(cancellationToken);
+                ServerUrl = values.ServerUrl;
+                ApiKey = values.ApiKey;
+                _isLoaded = true;
+                StatusMessage = string.IsNullOrWhiteSpace(values.ServerUrl)
+                    ? "Skonfiguruj adres serwera PC, żeby połączyć się z komputerem."
+                    : string.Empty;
+            }
+            catch (OperationCanceledException)
+            {
+                StatusMessage = "Przerwano wczytywanie ustawień.";
+                return;
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Nie udało się wczytać ustawień: {ex.Message}";
+                return;
+            }
         }
 
-        try
+        if (!IsBusy
+            && SettingsUrlValidator.TryNormalizeServerUrl(ServerUrl, out var normalized, out _)
+            && !string.IsNullOrWhiteSpace(ApiKey))
         {
-            var values = await _store.LoadAsync(cancellationToken);
-            ServerUrl = values.ServerUrl;
-            ApiKey = values.ApiKey;
-            _isLoaded = true;
-            StatusMessage = string.IsNullOrWhiteSpace(values.ServerUrl)
-                ? "Skonfiguruj adres serwera PC, żeby połączyć się z komputerem."
-                : string.Empty;
-        }
-        catch (OperationCanceledException)
-        {
-            StatusMessage = "Przerwano wczytywanie ustawień.";
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = $"Nie udało się wczytać ustawień: {ex.Message}";
+            await RefreshToolUpdateStatusQuietlyAsync(normalized, ApiKey.Trim(), cancellationToken);
         }
     }
 
@@ -377,7 +385,36 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             }
         }
 
-        StatusMessage = "Aktualizacja narzędzi nadal trwa na PC. Sprawdź status za chwilę.";
+        StatusMessage = "Aktualizacja narzędzi nadal trwa na PC. Wróć do Ustawień za chwilę, żeby zobaczyć wynik.";
+    }
+
+    private async Task RefreshToolUpdateStatusQuietlyAsync(
+        string serverUrl,
+        string apiKey,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            _updateClient.Configure(serverUrl, apiKey);
+            var json = await _updateClient.GetToolsUpdateStatusAsync(cancellationToken);
+            if (!TryDeserializeToolStatus(json, out var status) || status is null)
+            {
+                return;
+            }
+
+            if (string.Equals(status.State, "running", StringComparison.OrdinalIgnoreCase))
+            {
+                StatusMessage = "Aktualizacja narzędzi w toku na PC...";
+            }
+            else if (string.Equals(status.State, "completed", StringComparison.OrdinalIgnoreCase))
+            {
+                StatusMessage = FormatToolUpdateStatus(status);
+            }
+        }
+        catch
+        {
+            // Błąd sieci, anulowanie lub odrzucony klucz podczas otwierania Ustawień nie mogą blokować edycji konfiguracji.
+        }
     }
 
     private bool TryNormalizeUrl(out string normalized)

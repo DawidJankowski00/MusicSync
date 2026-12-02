@@ -436,6 +436,91 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
+    public async Task LoadAsync_refreshes_tool_update_status_on_reentry_without_overwriting_edited_fields()
+    {
+        var store = new FakeSettingsStore { Stored = new SettingsValues(ValidUrl, ApiKey) };
+        var statuses = new Queue<string>(
+        [
+            """{"state":"idle","succeeded":null}""",
+            """{"state":"running","succeeded":null}""",
+            """{"state":"completed","succeeded":true,"ytDlp":{"succeeded":true},"spotDl":{"succeeded":true}}"""
+        ]);
+        var client = new FakeSyncApiClient
+        {
+            UpdateStatusFactory = _ => Task.FromResult(statuses.Dequeue())
+        };
+        var viewModel = CreateViewModel(store, client);
+
+        await viewModel.LoadAsync();
+        Assert.Equal(string.Empty, viewModel.StatusMessage);
+        Assert.Equal(1, store.LoadCalls);
+
+        viewModel.ServerUrl = "http://192.168.1.25:5000";
+
+        await viewModel.LoadAsync();
+        Assert.Equal("http://192.168.1.25:5000", viewModel.ServerUrl);
+        Assert.Equal(1, store.LoadCalls);
+        Assert.Equal("Aktualizacja narzędzi w toku na PC...", viewModel.StatusMessage);
+
+        await viewModel.LoadAsync();
+        Assert.Equal("Narzędzia na PC zaktualizowane (yt-dlp i spotDL).", viewModel.StatusMessage);
+        Assert.Equal(3, client.UpdateStatusCalls);
+    }
+
+    [Fact]
+    public async Task LoadAsync_ignores_status_endpoint_errors_when_server_is_unreachable()
+    {
+        var store = new FakeSettingsStore { Stored = new SettingsValues(ValidUrl, ApiKey) };
+        var client = new FakeSyncApiClient
+        {
+            UpdateStatusFactory = _ => Task.FromException<string>(
+                new SyncApiException(SyncApiErrorKind.NetworkError, "Connection refused"))
+        };
+        var viewModel = CreateViewModel(store, client);
+
+        await viewModel.LoadAsync();
+
+        Assert.Equal(ValidUrl, viewModel.ServerUrl);
+        Assert.Equal(ApiKey, viewModel.ApiKey);
+        Assert.Equal(string.Empty, viewModel.StatusMessage);
+        Assert.Equal(1, client.UpdateStatusCalls);
+    }
+
+    [Fact]
+    public async Task UpdateToolsAsync_unlocks_IsBusy_after_short_polling_window_and_shows_return_hint()
+    {
+        var statusCall = 0;
+        var client = new FakeSyncApiClient
+        {
+            UpdateToolsReport = """{"state":"running"}""",
+            UpdateStatusFactory = _ =>
+            {
+                statusCall++;
+                return Task.FromResult(statusCall <= 5
+                    ? """{"state":"running"}"""
+                    : """{"state":"completed","succeeded":true,"ytDlp":{"succeeded":true},"spotDl":{"succeeded":true}}""");
+            }
+        };
+        var store = new FakeSettingsStore { Stored = new SettingsValues(ValidUrl, ApiKey) };
+        var viewModel = new SettingsViewModel(
+            store,
+            client,
+            toolUpdatePollInterval: TimeSpan.Zero,
+            delayAsync: (_, _) => Task.CompletedTask);
+        await viewModel.LoadAsync();
+        statusCall = 0;
+
+        await viewModel.UpdateToolsAsync();
+
+        Assert.False(viewModel.IsBusy);
+        Assert.Equal(5, statusCall);
+        Assert.Contains("Wróć do Ustawień za chwilę", viewModel.StatusMessage, StringComparison.Ordinal);
+
+        await viewModel.LoadAsync();
+        Assert.Equal("Narzędzia na PC zaktualizowane (yt-dlp i spotDL).", viewModel.StatusMessage);
+    }
+
+    [Fact]
     public async Task UpdateToolsAsync_requires_an_api_key()
     {
         var client = new FakeSyncApiClient();

@@ -88,33 +88,28 @@ public sealed class ToolUpdateBackgroundTests : IDisposable
         };
 
         await using var factory = new ToolUpdateServerFactory(ToolsDir, WorkDir, runner);
-        using var client = CreateAuthorizedClient(factory);
 
-        // 1. Zlecamy aktualizację — odpowiedź 202 wraca od razu, zanim yt-dlp się zakończy.
-        using (var postResp = await client.PostAsync("/api/tools/update", content: null))
+        // 1. Zlecamy aktualizację z krótkim limitem czasu klienta — odpowiedź 202 wraca od razu, zanim yt-dlp skończy,
+        //    a następnie zrywamy/zamykamy połączenie klienta podczas gdy yt-dlp nadal jest zablokowany w tle.
+        using (var postClient = CreateAuthorizedClient(factory))
+        using (var postCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300)))
         {
+            using var postResp = await postClient.PostAsync("/api/tools/update", content: null, postCts.Token);
             Assert.Equal(HttpStatusCode.Accepted, postResp.StatusCode);
             using var postDoc = JsonDocument.Parse(await postResp.Content.ReadAsStringAsync());
             Assert.Equal("running", postDoc.RootElement.GetProperty("state").GetString());
+
+            await ytDlpStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            postCts.Cancel();
         }
 
-        await ytDlpStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
-
-        // 2. Klient zrywa połączenie (anuluje żądanie statusu w trakcie pracy yt-dlp) — proces w tle NIE może zostać przerwany.
-        using (var abortedClient = CreateAuthorizedClient(factory))
-        using (var abortCts = new CancellationTokenSource())
-        {
-            abortCts.Cancel();
-            await Assert.ThrowsAnyAsync<OperationCanceledException>(
-                () => abortedClient.GetAsync("/api/tools/update/status", abortCts.Token));
-        }
-
-        // Odblokowujemy yt-dlp oraz pip i sprawdzamy, że oba dokończyły się bez anulowania.
+        // 2. Odblokowujemy yt-dlp oraz pip po zamknięciu połączenia klienta — oba muszą dokończyć się bez anulowania.
         releaseYtDlp.TrySetResult();
         await pipStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
         releasePip.TrySetResult();
 
-        var completedDoc = await WaitForCompletedStatusAsync(client);
+        using var statusClient = CreateAuthorizedClient(factory);
+        var completedDoc = await WaitForCompletedStatusAsync(statusClient);
         using (completedDoc)
         {
             Assert.True(completedDoc.RootElement.GetProperty("succeeded").GetBoolean());
