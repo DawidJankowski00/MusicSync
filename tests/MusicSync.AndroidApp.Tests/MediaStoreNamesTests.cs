@@ -63,6 +63,30 @@ public sealed class MediaStoreNamesTests
         Assert.Equal(MediaStoreNames.MaxFolderNameLength, folder.Length);
     }
 
+    [Fact]
+    public void Folder_name_does_not_end_with_a_space_or_dot_after_truncation()
+    {
+        // 79 znaków, kropka na granicy limitu 80 i dalszy tekst - obcięcie nie może zostawić kropki na końcu.
+        var input = new string('a', MediaStoreNames.MaxFolderNameLength - 1) + ". tail";
+
+        var folder = MediaStoreNames.SanitizeFolderName(input);
+
+        Assert.Equal(new string('a', MediaStoreNames.MaxFolderNameLength - 1), folder);
+        Assert.DoesNotContain(folder[^1], new[] { ' ', '.', '_' });
+    }
+
+    [Fact]
+    public void File_name_does_not_end_with_a_dot_before_the_extension_after_truncation()
+    {
+        // 115 znaków + ". tail": obcięcie bazy do limitu kończy się kropką; kropka musi zniknąć, a ".mp3" zostać.
+        var input = new string('a', 115) + ". tail" + ".mp3";
+
+        var fileName = MediaStoreNames.SanitizeFileName(input);
+
+        Assert.Equal(new string('a', 115) + ".mp3", fileName);
+        Assert.DoesNotContain("..", fileName);
+    }
+
     [Theory]
     [InlineData("Artist - Song.mp3", "Artist - Song.mp3")]
     [InlineData("Artist - Song.MP3", "Artist - Song.MP3")]

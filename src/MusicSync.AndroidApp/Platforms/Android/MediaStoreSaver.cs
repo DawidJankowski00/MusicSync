@@ -111,7 +111,15 @@ public static class MediaStoreNames
             return fallback;
         }
 
-        return result.Length > maxLength ? TrimWithoutSplittingSurrogatePair(result, maxLength) : result;
+        if (result.Length <= maxLength)
+        {
+            return result;
+        }
+
+        // Po obcięciu nazwa nie może kończyć się spacją, kropką ani podkreśleniem: MediaStore to
+        // przyjmie, ale odtwarzacze pokazują to dziwnie, a karty FAT/exFAT nie lubią końcowej kropki.
+        var truncated = TrimWithoutSplittingSurrogatePair(result, maxLength).TrimEnd(' ', '.', '_');
+        return truncated.Length == 0 ? fallback : truncated;
     }
 
     private static string TrimWithoutSplittingSurrogatePair(string value, int maxLength)
@@ -133,7 +141,7 @@ public static class MediaStoreNames
 /// <param name="Skipped">Czy zapis pominięto, bo utwór o tej samej nazwie i rozmiarze już był w bibliotece.</param>
 /// <param name="Uri">Adres content:// nowego rekordu (null przy pominięciu).</param>
 /// <param name="RelativePath">Docelowy RELATIVE_PATH (np. <c>Music/MusicSync/Chill/</c>).</param>
-/// <param name="FileName">Bezpieczna nazwa pliku.</param>
+/// <param name="FileName">Rzeczywista nazwa pliku w MediaStore — może mieć sufiks „ (1)”, gdy w folderze jest wpis spoza bieżącej instalacji aplikacji.</param>
 /// <param name="Size">Rozmiar w bajtach, jeśli znany (null, gdy strumień nie obsługiwał Length).</param>
 public sealed record MediaStoreSaveResult(
     bool Saved,
@@ -149,6 +157,15 @@ public sealed record MediaStoreSaveResult(
 /// odtwarzacze nie zobaczyły pliku w trakcie zapisu, a po skończeniu zapis jest zatwierdzany i plik
 /// natychmiast pojawia się w bazie multimediów, odtwarzaczach offline i Android Auto.
 /// </summary>
+/// <remarks>
+/// Deduplikacja widzi wyłącznie wpisy utworzone przez bieżącą instalację aplikacji. Bez uprawnienia
+/// do odczytu biblioteki (<c>READ_MEDIA_AUDIO</c> na Androidzie 13+ / <c>READ_EXTERNAL_STORAGE</c> do
+/// API 32) MediaStore nie pokazuje wpisów innych instalacji — np. po odinstalowaniu i ponownym
+/// zainstalowaniu APK z GitHub Releases. W takim wypadku MediaStore może dopisać do nazwy „ (1)”;
+/// <see cref="MediaStoreSaveResult.FileName"/> zwraca wtedy nazwę rzeczywistą, a nie życzeniową.
+/// Świadoma decyzja: nie prosimy o uprawnienia do czytania całej biblioteki, bo aplikacja ma ich nie
+/// potrzebować (plan: brak dostępu do całej pamięci).
+/// </remarks>
 public sealed class MediaStoreSaver
 {
     private readonly ContentResolver _resolver;
@@ -160,7 +177,8 @@ public sealed class MediaStoreSaver
 
     /// <summary>
     /// Zapisuje strumień do MediaStore. Gdy w folderze jest już plik o tej samej nazwie i rozmiarze,
-    /// zapis jest pomijany (deduplikacja). Plik o tej samej nazwie, ale innym rozmiarze, jest zastępowany.
+    /// zapis jest pomijany (deduplikacja). Plik o tej samej nazwie, ale innym rozmiarze, jest zastępowany
+    /// dopiero po udanym zapisie nowej wersji — przerwany transfer nie usuwa działającej kopii.
     /// </summary>
     public async Task<MediaStoreSaveResult> SaveAsync(
         Stream content,
@@ -183,14 +201,10 @@ public sealed class MediaStoreSaver
             return new MediaStoreSaveResult(false, true, null, relativePath, safeFileName, size);
         }
 
-        // Ten sam utwór w innej wersji (np. ponowne pobranie): usuń stary wpis, żeby nie było duplikatów w odtwarzaczach.
-        foreach (var row in existing)
-        {
-            TryDeleteRow(collection, row.Id);
-        }
-
+        // Nowa wersja powstaje pod nazwą tymczasową i jako IS_PENDING=1: odtwarzacze jej nie widzą,
+        // a stary wpis zostaje w bibliotece aż do udanego zapisu (brak okna bez działającej kopii).
         var values = new ContentValues();
-        values.Put(MediaStore.Audio.Media.InterfaceConsts.DisplayName, safeFileName);
+        values.Put(MediaStore.Audio.Media.InterfaceConsts.DisplayName, CreatePendingFileName());
         values.Put(MediaStore.Audio.Media.InterfaceConsts.MimeType, mimeType);
         values.Put(MediaStore.Audio.Media.InterfaceConsts.RelativePath, relativePath);
         values.Put(MediaStore.Audio.Media.InterfaceConsts.IsMusic, 1);
@@ -208,19 +222,63 @@ public sealed class MediaStoreSaver
                 output.Flush();
             }
 
+            // Stara wersja znika dopiero teraz - po skopiowaniu całego strumienia.
+            foreach (var row in existing)
+            {
+                TryDeleteRow(collection, row.Id);
+            }
+
             var completed = new ContentValues();
+            completed.Put(MediaStore.Audio.Media.InterfaceConsts.DisplayName, safeFileName);
             completed.Put(MediaStore.Audio.Media.InterfaceConsts.IsPending, 0);
-            _resolver.Update(uri, completed, null, null);
+            if (_resolver.Update(uri, completed, null, null) == 0)
+            {
+                throw new IOException($"MediaStore nie zatwierdził pliku {relativePath}{safeFileName}.");
+            }
         }
         catch
         {
-            // Przerwany zapis nie może zostawić wpisu IS_PENDING w bibliotece użytkownika.
+            // Nieudany zapis: usuwamy tylko nowy wpis; ewentualna stara wersja zostaje w bibliotece.
             TryDeleteUri(uri);
             throw;
         }
 
-        return new MediaStoreSaveResult(true, false, uri, relativePath, safeFileName, expectedSize);
+        var (actualFileName, actualSize) = ReadBack(uri, safeFileName, expectedSize);
+        return new MediaStoreSaveResult(true, false, uri, relativePath, actualFileName, actualSize);
     }
+
+    /// <summary>
+    /// MediaStore nadaje nowemu plikowi własną nazwę, gdy w folderze jest już plik o tej samej nazwie
+    /// (np. „ (1)”, gdy stary wpis pochodzi z poprzedniej instalacji aplikacji). Zwracamy tę rzeczywistą
+    /// nazwę i rozmiar, żeby log i dalsze kroki nie opierały się na nazwie życzeniowej.
+    /// </summary>
+    private (string FileName, long? Size) ReadBack(Android.Net.Uri uri, string fallbackName, long? expectedSize)
+    {
+        try
+        {
+            var projection = new[]
+            {
+                MediaStore.Audio.Media.InterfaceConsts.DisplayName,
+                MediaStore.Audio.Media.InterfaceConsts.Size
+            };
+
+            using var cursor = _resolver.Query(uri, projection, null, null, null);
+            if (cursor is not null && cursor.MoveToFirst())
+            {
+                var name = cursor.IsNull(0) ? fallbackName : cursor.GetString(0) ?? fallbackName;
+                var size = cursor.IsNull(1) ? expectedSize : cursor.GetLong(1);
+                return (name, size);
+            }
+        }
+        catch (Exception)
+        {
+            // Odczyt nazwy jest tylko informacją zwrotną - zapis już się udał.
+        }
+
+        return (fallbackName, expectedSize);
+    }
+
+    private static string CreatePendingFileName() => $"ms-{Guid.NewGuid():N}.part";
 
     private List<(long Id, long Size)> FindExisting(Android.Net.Uri collection, string relativePath, string fileName)
     {
