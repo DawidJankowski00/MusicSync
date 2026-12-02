@@ -25,7 +25,9 @@
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\SyncApiClient.cs" Link="Services\SyncApiClient.cs" />
     <!-- View-modele ustawień są bez MAUI (część MAUI pod #if ANDROID), więc testują się w net10.0. -->
     <Compile Include="..\..\src\MusicSync.AndroidApp\ViewModels\Settings*.cs" Link="ViewModels\%(Filename)%(Extension)" />
-    <!-- Manifest sprawdzany testem: czysty HTTP do serwera PC w LAN/Tailscale musi być dozwolony. -->
+    <!-- MediaStoreSaver.cs kompiluje część czystą (MediaStoreNames) także w testach; kod Androida jest pod #if ANDROID. -->
+    <Compile Include="..\..\src\MusicSync.AndroidApp\Platforms\Android\MediaStoreSaver.cs" Link="Platforms\Android\MediaStoreSaver.cs" />
+    <!-- Manifest sprawdzany testem: brak MANAGE_EXTERNAL_STORAGE, dozwolony czysty HTTP do serwera PC. -->
     <None Include="..\..\src\MusicSync.AndroidApp\Platforms\Android\AndroidManifest.xml" Link="AndroidManifest.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 

@@ -41,8 +41,8 @@ public sealed class ApiKeyIntegrationTests
 
         using var response = await client.SendAsync(request);
 
-        // /api/jobs pojawi się w MS-06; teraz ważne, że żądanie przechodzi middleware i trafia do routingu.
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        // POST /api/jobs został już podpięty w MS-06, więc GET /api/jobs przechodzi middleware i trafia do routingu (405).
+        Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
     }
 
     [Fact]
@@ -79,8 +79,8 @@ public sealed class ApiKeyIntegrationTests
 
             using var response = await client.SendAsync(request);
 
-            // Klucz z pliku lokalnego przeszedł middleware (żądanie trafia do routingu, /api/jobs jeszcze nie istnieje).
-            Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+            // Klucz z pliku lokalnego przeszedł middleware (POST /api/jobs istnieje, więc GET zwraca 405 MethodNotAllowed).
+            Assert.Equal(HttpStatusCode.MethodNotAllowed, response.StatusCode);
         }
         finally
         {

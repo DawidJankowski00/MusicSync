@@ -1,6 +1,8 @@
 using Microsoft.Extensions.Options;
 using MusicSync.PcServer.Auth;
+using MusicSync.PcServer.Endpoints;
 using MusicSync.PcServer.Endpoints.Health;
+using MusicSync.PcServer.Providers;
 using MusicSync.PcServer.Services;
 using MusicSync.Shared;
 
@@ -27,6 +29,8 @@ builder.Services
     .AddOptions<ToolBootstrapperOptions>()
     .Bind(builder.Configuration.GetSection("Tools"));
 
+builder.Services.AddSpotifyDirect(builder.Configuration);
+
 builder.Services.AddHttpClient();
 builder.Services.AddSingleton<IToolProcessRunner, SystemToolProcessRunner>();
 builder.Services.AddSingleton(sp => new ToolBootstrapper(
@@ -35,6 +39,23 @@ builder.Services.AddSingleton(sp => new ToolBootstrapper(
     sp.GetRequiredService<IToolProcessRunner>(),
     sp.GetRequiredService<ILogger<ToolBootstrapper>>()));
 builder.Services.AddSingleton<IEngineAvailabilityProbe, ToolEngineAvailabilityProbe>();
+builder.Services.AddMusicSyncJobQueue();
+
+// Silnik 1 (spotDL) jest domyślnym silnikiem serwera: obsługuje zadania z "engine": "spotDl".
+// Sekcja SpotDl w appsettings(.Local).json może nadpisać program i FFmpeg; bez niej używane są
+// spotdl/FFmpeg z katalogu tools/ (jeśli tam są), a w przeciwnym razie z PATH.
+builder.Services.AddKeyedSingleton<IDownloadProvider>(DownloadEngine.SpotDl, (sp, _) =>
+{
+    var section = sp.GetRequiredService<IConfiguration>().GetSection("SpotDl");
+    var options = section.Get<SpotDlProviderOptions>() ?? new SpotDlProviderOptions();
+    var toolsDirectory = sp.GetRequiredService<IOptions<ToolBootstrapperOptions>>().Value.ToolsDirectory;
+    ApplyLocalToolDefaults(options, section, toolsDirectory);
+    return new SpotDlProvider(options, new ProcessRunner(), sp.GetRequiredService<ILogger<SpotDlProvider>>());
+});
+builder.Services.AddSingleton(sp => new JobQueueOptions
+{
+    DownloadsDirectory = sp.GetRequiredService<IOptions<ServerOptions>>().Value.WorkDirectory
+});
 
 // Ten sam kontrakt JSON co w aplikacji mobilnej: camelCase, enumy jako tekst, ostre pola wymagane.
 builder.Services.ConfigureHttpJsonOptions(options =>
@@ -54,5 +75,32 @@ var app = builder.Build();
 
 app.UseMiddleware<ApiKeyMiddleware>();
 app.MapHealthEndpoints();
+app.MapJobsEndpoints();
+app.MapToolsEndpoints();
 
 app.Run();
+
+// Te same lokalizacje w tools/, w których ToolBootstrapper wykrywa narzędzia (GET /api/health),
+// żeby serwer zgłaszający spotDL jako dostępny uruchamiał właśnie te programy.
+static void ApplyLocalToolDefaults(SpotDlProviderOptions options, IConfigurationSection section, string toolsDirectory)
+{
+    if (string.IsNullOrWhiteSpace(section[nameof(SpotDlProviderOptions.ExecutablePath)]) &&
+        FirstExisting(toolsDirectory, "spotdl.exe", "spotdl") is { } spotDl)
+    {
+        options.ExecutablePath = spotDl;
+    }
+
+    if (string.IsNullOrWhiteSpace(options.FfmpegPath))
+    {
+        options.FfmpegPath = FirstExisting(
+            toolsDirectory,
+            "ffmpeg.exe",
+            Path.Combine("ffmpeg", "bin", "ffmpeg.exe"),
+            Path.Combine("ffmpeg", "ffmpeg.exe"),
+            "ffmpeg",
+            Path.Combine("ffmpeg", "bin", "ffmpeg"));
+    }
+}
+
+static string? FirstExisting(string directory, params string[] relativePaths) =>
+    relativePaths.Select(relative => Path.Combine(directory, relative)).FirstOrDefault(File.Exists);

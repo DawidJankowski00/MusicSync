@@ -1,14 +1,32 @@
 namespace MusicSync.AndroidApp.Tests;
 
 /// <summary>
-/// Manifest Androida musi pozwalać na czysty HTTP do serwera PC w sieci LAN lub przez Tailscale
-/// (MVP nie ma TLS) i musi mieć uprawnienie INTERNET. Bez tego „Testuj połączenie” i późniejsza
-/// synchronizacja nie dojdą do serwera, choć adres i klucz są poprawne.
+/// Manifest Androida: zapis idzie przez MediaStore (bez szerokiego dostępu do pamięci), a aplikacja
+/// musi łączyć się z własnym serwerem PC po czystym HTTP w sieci LAN lub przez Tailscale (MVP bez TLS).
+/// Bez <c>usesCleartextTraffic</c> „Testuj połączenie” i późniejsza synchronizacja nie dojdą do serwera,
+/// choć adres i klucz są poprawne.
 /// </summary>
-public class AndroidManifestTests
+public sealed class AndroidManifestTests
 {
-    private static string ReadManifest() =>
-        File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "AndroidManifest.xml"));
+    private static readonly string ManifestPath =
+        Path.Combine(AppContext.BaseDirectory, "AndroidManifest.xml");
+
+    private static string ReadManifest() => File.ReadAllText(ManifestPath);
+
+    [Fact]
+    public void Manifest_exists_next_to_the_test_binary()
+    {
+        Assert.True(File.Exists(ManifestPath), $"Brak {ManifestPath} - sprawdź CopyToOutputDirectory w csproj testów.");
+    }
+
+    [Theory]
+    [InlineData("android.permission.MANAGE_EXTERNAL_STORAGE")]
+    [InlineData("android.permission.WRITE_EXTERNAL_STORAGE")]
+    [InlineData("android.permission.READ_EXTERNAL_STORAGE")]
+    public void Manifest_does_not_request_broad_storage_permissions(string permission)
+    {
+        Assert.DoesNotContain(permission, ReadManifest(), StringComparison.Ordinal);
+    }
 
     [Fact]
     public void Allows_cleartext_http_to_the_local_pc_server()
