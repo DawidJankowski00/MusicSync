@@ -1,0 +1,47 @@
+# Przykładowe żądania serwera MusicSync (Visual Studio / VS Code REST Client / JetBrains HTTP Client).
+# Ustaw @apiKey na wartość Server:ApiKey z appsettings.Local.json, a @playlistUrl na swoją playlistę
+# Spotify (do sprawdzenia przebiegu wystarczy publiczna playlista z 3 utworami).
+# Instrukcja uruchomienia: README.md w tym folderze.
+
+@host = http://localhost:5222
+@apiKey = wpisz-klucz-z-appsettings.Local.json
+@playlistUrl = https://open.spotify.com/playlist/WSTAW_ID_PLAYLISTY
+
+### 1. Stan serwera i silników (bez klucza API); "spotDlAvailable": true oznacza gotowe spotdl, yt-dlp i FFmpeg
+GET {{host}}/api/health
+Accept: application/json
+
+### 2. Zlecenie playlisty silnikiem spotDL (odpowiedź 202 z "jobId")
+# @name createJob
+POST {{host}}/api/jobs
+X-Api-Key: {{apiKey}}
+Content-Type: application/json
+
+{
+  "url": "{{playlistUrl}}",
+  "engine": "spotDl",
+  "audioFormat": "mp3",
+  "folderName": "Test E2E"
+}
+
+### 3. Postęp zadania - powtarzaj, aż "status" będzie "completed" (albo "partiallyCompleted"/"failed")
+@jobId = {{createJob.response.body.$.jobId}}
+GET {{host}}/api/jobs/{{jobId}}
+X-Api-Key: {{apiKey}}
+Accept: application/json
+
+### 4. Pobranie gotowego pliku: wpisz "fileName" z listy "files" z kroku 3 (spacje jako %20)
+@fileName = Artist%20-%20Title.mp3
+GET {{host}}/api/jobs/{{jobId}}/files/{{fileName}}
+X-Api-Key: {{apiKey}}
+
+### 5. Usunięcie zadania i jego plików z serwera (204)
+DELETE {{host}}/api/jobs/{{jobId}}
+X-Api-Key: {{apiKey}}
+
+### 6. Aktualizacja narzędzi (yt-dlp -U, pip install -U spotdl)
+POST {{host}}/api/tools/update
+X-Api-Key: {{apiKey}}
+
+### Bez klucza API -> 401
+GET {{host}}/api/jobs/{{jobId}}
