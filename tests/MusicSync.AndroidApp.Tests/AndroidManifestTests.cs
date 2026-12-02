@@ -39,4 +39,12 @@ public sealed class AndroidManifestTests
     {
         Assert.Contains("android.permission.INTERNET", ReadManifest());
     }
+
+    [Fact]
+    public void Does_not_back_up_the_secure_storage_key()
+    {
+        // Klucz w SecureStorage jest zaszyfrowany keystore'em urządzenia; kopia na innym telefonie
+        // i tak by go nie odszyfrowała, więc Auto Backup jest wyłączony (użytkownik wpisze klucz ponownie).
+        Assert.Contains("android:allowBackup=\"false\"", ReadManifest());
+    }
 }

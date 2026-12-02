@@ -10,7 +10,10 @@ public partial class SettingsPage : ContentPage
     public SettingsPage()
     {
         InitializeComponent();
-        _viewModel = new SettingsViewModel(new MauiSettingsStore(), new SyncApiClient(new HttpClient()));
+        _viewModel = new SettingsViewModel(
+            new MauiSettingsStore(),
+            new SyncApiClient(SettingsHttpClients.CreateForHealth()),
+            new SyncApiClient(SettingsHttpClients.CreateForToolsUpdate()));
         BindingContext = _viewModel;
     }
 

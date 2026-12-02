@@ -1,5 +1,6 @@
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using System.Text.Json;
 using MusicSync.AndroidApp.Services;
 using MusicSync.Shared;
 
@@ -14,6 +15,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 {
     private readonly ISettingsStore _store;
     private readonly ISyncApiClient _client;
+    private readonly ISyncApiClient _updateClient;
 
     private string _serverUrl = string.Empty;
     private string _apiKey = string.Empty;
@@ -22,10 +24,17 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private bool _isBusy;
     private bool _isLoaded;
 
-    public SettingsViewModel(ISettingsStore store, ISyncApiClient client)
+    /// <param name="store">Magazyn ustawień (adres w Preferences, klucz w SecureStorage).</param>
+    /// <param name="client">Klient do testu połączenia (krótki limit czasu).</param>
+    /// <param name="updateClient">
+    /// Klient do aktualizacji narzędzi — serwer uruchamia pip/yt-dlp w żądaniu, więc potrzebuje
+    /// własnego, kilkuminutowego limitu czasu. Gdy pominięty, używany jest <paramref name="client"/>.
+    /// </param>
+    public SettingsViewModel(ISettingsStore store, ISyncApiClient client, ISyncApiClient? updateClient = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _client = client ?? throw new ArgumentNullException(nameof(client));
+        _updateClient = updateClient ?? client;
     }
 
     public string ServerUrl
@@ -196,7 +205,10 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     /// <summary>
     /// Zleca serwerowi PC aktualizację narzędzi (yt-dlp i spotDL) przez <c>POST /api/tools/update</c>.
-    /// Endpoint wymaga klucza, dlatego pusty klucz jest odrzucany przed wysłaniem żądania.
+    /// Endpoint wymaga klucza, dlatego pusty klucz jest odrzucany przed wysłaniem żądania. Żądanie
+    /// idzie przez klienta z długim limitem czasu (<see cref="SettingsHttpClients.ToolsUpdateTimeout"/>),
+    /// bo serwer uruchamia pip/yt-dlp synchronicznie. Wynik jest skracany do komunikatu: sukces albo
+    /// które narzędzie zawiodło i dlaczego — bez surowego JSON i całego wyjścia narzędzi.
     /// </summary>
     public async Task UpdateToolsAsync(CancellationToken cancellationToken = default)
     {
@@ -219,14 +231,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
         ServerUrl = normalized;
         IsBusy = true;
-        StatusMessage = "Zlecam aktualizację narzędzi na serwerze PC...";
+        StatusMessage = "Aktualizacja narzędzi na PC może potrwać kilka minut...";
         try
         {
-            _client.Configure(normalized, apiKey);
-            var report = await _client.UpdateToolsAsync(cancellationToken);
-            StatusMessage = string.IsNullOrWhiteSpace(report)
-                ? "Serwer PC zaktualizował narzędzia."
-                : $"Serwer PC: {report}";
+            _updateClient.Configure(normalized, apiKey);
+            var report = await _updateClient.UpdateToolsAsync(cancellationToken);
+            StatusMessage = FormatToolUpdateReport(report);
         }
         catch (OperationCanceledException)
         {
@@ -264,6 +274,76 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             $"Serwer w wersji {health.ServerVersion}.",
             $"spotDL: {(health.SpotDlAvailable ? "dostępny" : "niedostępny")}.",
             $"Spotify Direct: {(health.SpotifyDirectAvailable ? "dostępny" : "niedostępny")}.");
+
+    /// <summary>
+    /// Zamienia raport JSON z <c>POST /api/tools/update</c> na krótki komunikat dla telefonu.
+    /// Surowy JSON (z całym wyjściem pip/yt-dlp) nie jest pokazywany — użytkownik ma wiedzieć,
+    /// czy aktualizacja się udała, a jeśli nie, które narzędzie zawiodło i dlaczego.
+    /// </summary>
+    private static string FormatToolUpdateReport(string? report)
+    {
+        if (string.IsNullOrWhiteSpace(report) || string.Equals(report, "OK", StringComparison.Ordinal))
+        {
+            return "Serwer PC zaktualizował narzędzia.";
+        }
+
+        ToolUpdateReport? parsed;
+        try
+        {
+            parsed = JsonSerializer.Deserialize<ToolUpdateReport>(report, MusicSyncJson.Options);
+        }
+        catch (JsonException)
+        {
+            return "Serwer PC odpowiedział, ale nie udało się odczytać wyniku aktualizacji.";
+        }
+
+        if (parsed is null)
+        {
+            return "Serwer PC odpowiedział, ale nie udało się odczytać wyniku aktualizacji.";
+        }
+
+        if (parsed.Succeeded)
+        {
+            return "Narzędzia na PC zaktualizowane (yt-dlp i spotDL).";
+        }
+
+        var failures = new List<string>();
+        if (parsed.YtDlp is { Succeeded: false } ytDlp)
+        {
+            failures.Add($"yt-dlp: {DescribeFailure(ytDlp.ErrorMessage)}");
+        }
+
+        if (parsed.SpotDl is { Succeeded: false } spotDl)
+        {
+            failures.Add($"spotDL: {DescribeFailure(spotDl.ErrorMessage)}");
+        }
+
+        return failures.Count == 0
+            ? "Aktualizacja narzędzi nie powiodła się."
+            : $"Aktualizacja nie powiodła się — {string.Join("; ", failures)}.";
+    }
+
+    private static string DescribeFailure(string? errorMessage)
+    {
+        if (string.IsNullOrWhiteSpace(errorMessage))
+        {
+            return "nieznany błąd";
+        }
+
+        var trimmed = errorMessage.Trim();
+        return trimmed.Length <= 300 ? trimmed : trimmed[..300] + "…";
+    }
+
+    /// <summary>
+    /// Kształt odpowiedzi <c>POST /api/tools/update</c> (ToolUpdateReport z serwera PC). Zbędne pola
+    /// (output, exitCode) są ignorowane — na telefonie nie pokazujemy całego wyjścia narzędzi.
+    /// </summary>
+    private sealed record ToolUpdateReport(ToolCommandResultItem? YtDlp, ToolCommandResultItem? SpotDl)
+    {
+        public bool Succeeded => YtDlp is { Succeeded: true } && SpotDl is { Succeeded: true };
+    }
+
+    private sealed record ToolCommandResultItem(bool Succeeded, string? ErrorMessage);
 
     private bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {

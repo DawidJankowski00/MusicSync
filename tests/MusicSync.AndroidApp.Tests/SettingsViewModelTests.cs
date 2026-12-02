@@ -9,6 +9,12 @@ public sealed class SettingsViewModelTests
     private const string ValidUrl = "http://192.168.1.10:5000";
     private const string ApiKey = "secret-api-key-123";
 
+    private const string SuccessfulUpdateReport =
+        """{"ytDlp":{"toolName":"yt-dlp","succeeded":true,"exitCode":0,"output":"Updated","errorMessage":null},"spotDl":{"toolName":"spotdl","succeeded":true,"exitCode":0,"output":"Successfully installed","errorMessage":null},"succeeded":true}""";
+
+    private const string FailedUpdateReport =
+        """{"ytDlp":{"toolName":"yt-dlp","succeeded":true,"exitCode":0,"output":"Updated","errorMessage":null},"spotDl":{"toolName":"spotdl","succeeded":false,"exitCode":1,"output":"line1\nline2","errorMessage":"Nie znaleziono pip w PATH."},"succeeded":false}""";
+
     [Fact]
     public async Task LoadAsync_fills_fields_from_store()
     {
@@ -198,9 +204,9 @@ public sealed class SettingsViewModelTests
     }
 
     [Fact]
-    public async Task UpdateToolsAsync_sends_the_current_settings_and_shows_the_report()
+    public async Task UpdateToolsAsync_shows_a_short_success_message_for_a_successful_report()
     {
-        var client = new FakeSyncApiClient { UpdateToolsReport = "{\"ytDlp\":\"2026.01.01\"}" };
+        var client = new FakeSyncApiClient { UpdateToolsReport = SuccessfulUpdateReport };
         var viewModel = CreateViewModel(client: client);
         viewModel.ServerUrl = ValidUrl;
         viewModel.ApiKey = ApiKey;
@@ -209,8 +215,85 @@ public sealed class SettingsViewModelTests
 
         Assert.Equal(1, client.UpdateToolsCalls);
         Assert.Equal((ValidUrl, ApiKey), client.LastConfigure);
-        Assert.Contains("ytDlp", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Equal("Narzędzia na PC zaktualizowane (yt-dlp i spotDL).", viewModel.StatusMessage);
         Assert.False(viewModel.IsBusy);
+    }
+
+    [Fact]
+    public async Task UpdateToolsAsync_shows_which_tool_failed_instead_of_the_raw_json()
+    {
+        var client = new FakeSyncApiClient { UpdateToolsReport = FailedUpdateReport };
+        var viewModel = CreateViewModel(client: client);
+        viewModel.ServerUrl = ValidUrl;
+        viewModel.ApiKey = ApiKey;
+
+        await viewModel.UpdateToolsAsync();
+
+        Assert.Contains("Aktualizacja nie powiodła się", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("spotDL", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("Nie znaleziono pip w PATH.", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("{", viewModel.StatusMessage);
+        Assert.DoesNotContain("output", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("line1", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("succeeded", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.False(viewModel.IsBusy);
+    }
+
+    [Fact]
+    public async Task UpdateToolsAsync_treats_an_unreadable_report_as_a_short_error()
+    {
+        var client = new FakeSyncApiClient { UpdateToolsReport = "to nie jest JSON" };
+        var viewModel = CreateViewModel(client: client);
+        viewModel.ServerUrl = ValidUrl;
+        viewModel.ApiKey = ApiKey;
+
+        await viewModel.UpdateToolsAsync();
+
+        Assert.Contains("nie udało się odczytać wyniku", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.DoesNotContain("to nie jest JSON", viewModel.StatusMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UpdateToolsAsync_treats_the_empty_report_as_success()
+    {
+        var client = new FakeSyncApiClient { UpdateToolsReport = "OK" };
+        var viewModel = CreateViewModel(client: client);
+        viewModel.ServerUrl = ValidUrl;
+        viewModel.ApiKey = ApiKey;
+
+        await viewModel.UpdateToolsAsync();
+
+        Assert.Equal("Serwer PC zaktualizował narzędzia.", viewModel.StatusMessage);
+    }
+
+    [Fact]
+    public async Task UpdateToolsAsync_uses_the_dedicated_update_client()
+    {
+        var healthClient = new FakeSyncApiClient();
+        var updateClient = new FakeSyncApiClient { UpdateToolsReport = SuccessfulUpdateReport };
+        var viewModel = new SettingsViewModel(new FakeSettingsStore(), healthClient, updateClient);
+        viewModel.ServerUrl = ValidUrl;
+        viewModel.ApiKey = ApiKey;
+
+        await viewModel.UpdateToolsAsync();
+
+        Assert.Equal(1, updateClient.UpdateToolsCalls);
+        Assert.Equal(0, healthClient.UpdateToolsCalls);
+        Assert.Equal((ValidUrl, ApiKey), updateClient.LastConfigure);
+        Assert.Null(healthClient.LastConfigure);
+    }
+
+    [Fact]
+    public void Tools_update_client_allows_several_minutes()
+    {
+        using var health = SettingsHttpClients.CreateForHealth();
+        using var update = SettingsHttpClients.CreateForToolsUpdate();
+
+        Assert.Equal(TimeSpan.FromMinutes(10), update.Timeout);
+        Assert.True(
+            update.Timeout >= TimeSpan.FromMinutes(5),
+            $"Limit czasu aktualizacji narzędzi ({update.Timeout}) jest za krótki dla pip/yt-dlp.");
+        Assert.True(health.Timeout <= TimeSpan.FromSeconds(30));
     }
 
     [Fact]
