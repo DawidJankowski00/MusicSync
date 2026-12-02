@@ -77,6 +77,9 @@ public sealed class SyncOrchestratorOptions
 
     /// <summary>Folder na pliki tymczasowe pobierania (cache aplikacji; nie biblioteka użytkownika).</summary>
     public required string TempDirectory { get; init; }
+
+    /// <summary>Ponawianie pobierania jednego pliku po zerwanym połączeniu (wznowienie od offsetu przez Range).</summary>
+    public RetryPolicy DownloadRetry { get; init; } = new();
 }
 
 /// <summary>
@@ -91,21 +94,27 @@ public sealed class SyncOrchestrator
     private readonly ITrackLibrary _library;
     private readonly SyncOrchestratorOptions _options;
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
+    private readonly ISyncForegroundService _foregroundService;
     private readonly Lock _gate = new();
+    private readonly Lock _foregroundLock = new();
     private readonly List<JobState> _jobs = [];
     private Task? _loop;
     private int _loopGeneration;
+    private bool _foregroundActive;
+    private SyncNotificationState? _lastForegroundState;
 
     public SyncOrchestrator(
         ISyncApiClient client,
         ITrackLibrary library,
         SyncOrchestratorOptions options,
-        Func<TimeSpan, CancellationToken, Task>? delay = null)
+        Func<TimeSpan, CancellationToken, Task>? delay = null,
+        ISyncForegroundService? foregroundService = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _library = library ?? throw new ArgumentNullException(nameof(library));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _delay = delay ?? Task.Delay;
+        _foregroundService = foregroundService ?? NullSyncForegroundService.Instance;
     }
 
     /// <summary>Zmiana listy lub stanu któregoś zadania (wywoływane z wątku tła).</summary>
@@ -154,6 +163,7 @@ public sealed class SyncOrchestrator
             _jobs.Insert(0, job);
         }
 
+        SyncForeground();
         OnChanged();
         return job.ToSnapshot();
     }
@@ -223,6 +233,8 @@ public sealed class SyncOrchestrator
                     _loop = null;
                 }
             }
+
+            SyncForeground();
         }
     }
 
@@ -294,12 +306,43 @@ public sealed class SyncOrchestrator
             await TransferFileAsync(job, file, cancellationToken).ConfigureAwait(false);
         }
 
+        // Każdy plik z listy serwera jest w bibliotece (zapisany albo już był): zadanie na PC nie jest
+        // już potrzebne. Przy błędzie choć jednego pliku zostaje na PC (usunie je sprzątanie serwera).
+        bool allFilesInLibrary;
+        lock (_gate)
+        {
+            allFilesInLibrary = job.FailedFiles == 0 && status.Files.All(file => job.IsHandled(file.FileName));
+        }
+
+        var cleanupNote = allFilesInLibrary
+            ? await DeleteServerJobAsync(job.JobId, cancellationToken).ConfigureAwait(false)
+            : string.Empty;
+
         Update(job, j =>
         {
             var problems = j.FailedFiles > 0 || status.Status != JobStatus.Completed || status.Files.Count == 0;
             j.Phase = problems ? SyncJobPhase.Failed : SyncJobPhase.Completed;
-            j.LastMessage = DescribeResult(j, status);
+            j.LastMessage = DescribeResult(j, status) + cleanupNote;
         });
+    }
+
+    /// <summary>Usuwa zadanie i jego pliki z PC; zwraca dopisek do podsumowania, gdy się nie udało.</summary>
+    private async Task<string> DeleteServerJobAsync(Guid jobId, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await _client.DeleteJobAsync(jobId, cancellationToken).ConfigureAwait(false);
+            return string.Empty;
+        }
+        catch (SyncApiException ex) when (ex.Kind == SyncApiErrorKind.NotFound)
+        {
+            // Już usunięte (np. przez sprzątanie serwera) — cel osiągnięty.
+            return string.Empty;
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            return $" Pliki zostały na PC (nie udało się ich usunąć: {ex.Message}); serwer usunie je sam po czasie.";
+        }
     }
 
     private async Task TransferFileAsync(JobState job, TrackFileDto file, CancellationToken cancellationToken)
@@ -331,8 +374,7 @@ public sealed class SyncOrchestrator
                 bool saved;
                 await using (var temp = new FileStream(tempPath, FileMode.Create, FileAccess.ReadWrite, FileShare.None))
                 {
-                    await _client.DownloadFileAsync(job.JobId, file.FileName, temp, file.Sha256, null, cancellationToken)
-                        .ConfigureAwait(false);
+                    await DownloadWithRetryAsync(job, file, temp, cancellationToken).ConfigureAwait(false);
                     temp.Seek(0, SeekOrigin.Begin);
                     saved = await _library.SaveAsync(temp, job.FolderName, file.FileName, GetMimeType(file.FileName), cancellationToken)
                         .ConfigureAwait(false);
@@ -364,15 +406,57 @@ public sealed class SyncOrchestrator
         }
         catch (Exception ex)
         {
-            // Jeden uszkodzony plik nie zatrzymuje reszty playlisty; ponawianie przyniesie MS-15.
+            // Jeden uszkodzony plik nie zatrzymuje reszty playlisty (ponowienia są już za nami).
+            var error = $"{file.FileName}: {ex.Message}";
             Update(job, j =>
             {
                 j.MarkHandled(file.FileName);
                 j.FailedFiles++;
-                j.LastMessage = $"Nie udało się zapisać {file.FileName}: {ex.Message}";
+                j.FirstFileError ??= error;
+                j.LastMessage = $"Nie udało się zapisać {error}";
             });
         }
     }
+
+    /// <summary>
+    /// Pobiera plik do <paramref name="temp"/>, ponawiając przejściowe błędy z wykładniczym odstępem.
+    /// Po zerwanym połączeniu plik tymczasowy zostaje, więc kolejna próba wznawia pobieranie od jego
+    /// długości (nagłówek Range w <see cref="ISyncApiClient.DownloadFileAsync"/>). Przy niezgodnej sumie
+    /// SHA-256 plik jest czyszczony i pobierany od zera.
+    /// </summary>
+    private async Task DownloadWithRetryAsync(JobState job, TrackFileDto file, FileStream temp, CancellationToken cancellationToken)
+    {
+        var retry = _options.DownloadRetry;
+        var maxAttempts = Math.Max(1, retry.MaxAttempts);
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                await _client.DownloadFileAsync(job.JobId, file.FileName, temp, file.Sha256, null, cancellationToken)
+                    .ConfigureAwait(false);
+                return;
+            }
+            catch (Exception ex) when (RetryPolicy.IsTransient(ex) && !cancellationToken.IsCancellationRequested)
+            {
+                if (attempt >= maxAttempts)
+                {
+                    throw new FileTransferException($"nie udało się pobrać po {maxAttempts} próbach ({ex.Message})", ex);
+                }
+
+                if (ex is SyncApiException { Kind: SyncApiErrorKind.ChecksumMismatch })
+                {
+                    temp.SetLength(0);
+                }
+
+                var delay = retry.GetDelay(attempt);
+                Update(job, j => j.LastMessage =
+                    $"Przerwane pobieranie {file.FileName}, ponawiam za {delay.TotalSeconds:0.#} s (próba {attempt + 1}/{maxAttempts}).");
+                await _delay(delay, cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
+    private sealed class FileTransferException(string message, Exception innerException) : Exception(message, innerException);
 
     private static string DescribeResult(JobState job, JobStatusResponse status)
     {
@@ -390,6 +474,13 @@ public sealed class SyncOrchestrator
         }
 
         summary += $" (z {status.Files.Count}).";
+        if (job.FirstFileError is { } firstError)
+        {
+            summary += job.FailedFiles > 1
+                ? $" Pierwszy błąd: {firstError}."
+                : $" Błąd: {firstError}.";
+        }
+
         return status.Status == JobStatus.Completed
             ? summary
             : $"{summary} Serwer PC nie pobrał wszystkich utworów: {status.LastMessage}";
@@ -430,7 +521,61 @@ public sealed class SyncOrchestrator
             change(job);
         }
 
+        SyncForeground();
         OnChanged();
+    }
+
+    private void SyncForeground()
+    {
+        lock (_foregroundLock)
+        {
+            SyncNotificationState? nextState;
+            var shouldStop = false;
+
+            lock (_gate)
+            {
+                var snapshots = _jobs.Select(job => job.ToSnapshot()).ToList();
+                nextState = SyncNotificationFormatter.Format(snapshots);
+                if (nextState is null)
+                {
+                    if (!_foregroundActive)
+                    {
+                        return;
+                    }
+
+                    _foregroundActive = false;
+                    _lastForegroundState = null;
+                    shouldStop = true;
+                }
+                else
+                {
+                    if (_foregroundActive && Equals(_lastForegroundState, nextState))
+                    {
+                        return;
+                    }
+
+                    _foregroundActive = true;
+                    _lastForegroundState = nextState;
+                }
+            }
+
+            try
+            {
+                if (shouldStop)
+                {
+                    _foregroundService.Stop();
+                }
+                else if (nextState is not null)
+                {
+                    _foregroundService.StartOrUpdate(nextState);
+                }
+            }
+            catch (Exception ex)
+            {
+                // Awaria powiadomienia lub ForegroundService (np. ograniczenia OEM) nie przerywa pobierania.
+                System.Diagnostics.Debug.WriteLine($"SyncForegroundService error: {ex.Message}");
+            }
+        }
     }
 
     private void OnChanged() => Changed?.Invoke(this, EventArgs.Empty);
@@ -451,6 +596,9 @@ public sealed class SyncOrchestrator
         public int SkippedFiles { get; set; }
         public int FailedFiles { get; set; }
         public string LastMessage { get; set; } = "Zlecono zadanie na serwerze PC.";
+
+        /// <summary>Pierwszy błąd zapisu pliku — pokazywany w podsumowaniu zadania.</summary>
+        public string? FirstFileError { get; set; }
 
         public bool IsActive => Phase is SyncJobPhase.Processing or SyncJobPhase.Transferring;
 

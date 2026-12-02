@@ -16,6 +16,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private readonly ISettingsStore _store;
     private readonly ISyncApiClient _client;
     private readonly ISyncApiClient _updateClient;
+    private readonly TimeSpan _toolUpdatePollInterval;
+    private readonly int _maxToolUpdatePolls;
+    private readonly Func<TimeSpan, CancellationToken, Task> _delayAsync;
 
     private string _serverUrl = string.Empty;
     private string _apiKey = string.Empty;
@@ -27,14 +30,27 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     /// <param name="store">Magazyn ustawień (adres w Preferences, klucz w SecureStorage).</param>
     /// <param name="client">Klient do testu połączenia (krótki limit czasu).</param>
     /// <param name="updateClient">
-    /// Klient do aktualizacji narzędzi — serwer uruchamia pip/yt-dlp w żądaniu, więc potrzebuje
-    /// własnego, kilkuminutowego limitu czasu. Gdy pominięty, używany jest <paramref name="client"/>.
+    /// Klient do zlecania aktualizacji narzędzi i odpytywania jej statusu w tle. Gdy pominięty, używany jest <paramref name="client"/>.
     /// </param>
-    public SettingsViewModel(ISettingsStore store, ISyncApiClient client, ISyncApiClient? updateClient = null)
+    /// <param name="toolUpdatePollInterval">Odstęp między kolejnymi odpytaniami <c>GET /api/tools/update/status</c>.</param>
+    /// <param name="maxToolUpdatePolls">Maksymalna liczba odpytań zanim widok odda sterowanie użytkownikowi.</param>
+    /// <param name="delayAsync">Abstrakcja opóźnienia dla deterministycznych testów jednostkowych.</param>
+    public SettingsViewModel(
+        ISettingsStore store,
+        ISyncApiClient client,
+        ISyncApiClient? updateClient = null,
+        TimeSpan? toolUpdatePollInterval = null,
+        int maxToolUpdatePolls = 5,
+        Func<TimeSpan, CancellationToken, Task>? delayAsync = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _updateClient = updateClient ?? client;
+        _toolUpdatePollInterval = toolUpdatePollInterval is { } interval && interval >= TimeSpan.Zero
+            ? interval
+            : TimeSpan.FromSeconds(2);
+        _maxToolUpdatePolls = Math.Max(1, maxToolUpdatePolls);
+        _delayAsync = delayAsync ?? Task.Delay;
     }
 
     public string ServerUrl
@@ -80,33 +96,41 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>
-    /// Wczytuje zapisane ustawienia. Kolejne wywołania (np. powrót na ekran) nie nadpisują tego,
-    /// co użytkownik właśnie wpisał.
+    /// Wczytuje zapisane ustawienia przy pierwszym otwarciu ekranu, a przy każdym wejściu sprawdza
+    /// bieżący stan aktualizacji narzędzi na PC (jeśli serwer i klucz są ustawione), nie nadpisując
+    /// pól edytowanych przez użytkownika.
     /// </summary>
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
-        if (_isLoaded)
+        if (!_isLoaded)
         {
-            return;
+            try
+            {
+                var values = await _store.LoadAsync(cancellationToken);
+                ServerUrl = values.ServerUrl;
+                ApiKey = values.ApiKey;
+                _isLoaded = true;
+                StatusMessage = string.IsNullOrWhiteSpace(values.ServerUrl)
+                    ? "Skonfiguruj adres serwera PC, żeby połączyć się z komputerem."
+                    : string.Empty;
+            }
+            catch (OperationCanceledException)
+            {
+                StatusMessage = "Przerwano wczytywanie ustawień.";
+                return;
+            }
+            catch (Exception ex)
+            {
+                StatusMessage = $"Nie udało się wczytać ustawień: {ex.Message}";
+                return;
+            }
         }
 
-        try
+        if (!IsBusy
+            && SettingsUrlValidator.TryNormalizeServerUrl(ServerUrl, out var normalized, out _)
+            && !string.IsNullOrWhiteSpace(ApiKey))
         {
-            var values = await _store.LoadAsync(cancellationToken);
-            ServerUrl = values.ServerUrl;
-            ApiKey = values.ApiKey;
-            _isLoaded = true;
-            StatusMessage = string.IsNullOrWhiteSpace(values.ServerUrl)
-                ? "Skonfiguruj adres serwera PC, żeby połączyć się z komputerem."
-                : string.Empty;
-        }
-        catch (OperationCanceledException)
-        {
-            StatusMessage = "Przerwano wczytywanie ustawień.";
-        }
-        catch (Exception ex)
-        {
-            StatusMessage = $"Nie udało się wczytać ustawień: {ex.Message}";
+            await RefreshToolUpdateStatusQuietlyAsync(normalized, ApiKey.Trim(), cancellationToken);
         }
     }
 
@@ -204,43 +228,52 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Zleca serwerowi PC aktualizację narzędzi (yt-dlp i spotDL) przez <c>POST /api/tools/update</c>.
-    /// Endpoint wymaga klucza, dlatego pusty klucz jest odrzucany przed wysłaniem żądania. Żądanie
-    /// idzie przez klienta z długim limitem czasu (<see cref="SettingsHttpClients.ToolsUpdateTimeout"/>),
-    /// bo serwer uruchamia pip/yt-dlp synchronicznie. Wynik jest skracany do komunikatu: sukces albo
-    /// które narzędzie zawiodło i dlaczego — bez surowego JSON i całego wyjścia narzędzi.
+    /// Zleca serwerowi PC aktualizację narzędzi w tle (<c>POST /api/tools/update</c>) i jeśli
+    /// odpowiedź ma stan <c>running</c>, okresowo odpytuje <c>GET /api/tools/update/status</c>.
+    /// Przerwanie połączenia nie zatrzymuje aktualizacji na PC.
     /// </summary>
     public async Task UpdateToolsAsync(CancellationToken cancellationToken = default)
     {
-        if (IsBusy)
+        if (!TryBeginToolsOperation("Podaj klucz X-Api-Key, żeby zaktualizować narzędzia na PC.", out var normalized, out var apiKey))
         {
-            return;
-        }
-
-        if (!TryNormalizeUrl(out var normalized))
-        {
-            return;
-        }
-
-        var apiKey = ApiKey.Trim();
-        if (apiKey.Length == 0)
-        {
-            StatusMessage = "Podaj klucz X-Api-Key, żeby zaktualizować narzędzia na PC.";
             return;
         }
 
         ServerUrl = normalized;
         IsBusy = true;
-        StatusMessage = "Aktualizacja narzędzi na PC może potrwać kilka minut...";
+        StatusMessage = "Zlecanie aktualizacji narzędzi na PC...";
+        var pollingStarted = false;
+
         try
         {
             _updateClient.Configure(normalized, apiKey);
-            var report = await _updateClient.UpdateToolsAsync(cancellationToken);
-            StatusMessage = FormatToolUpdateReport(report);
+            var initial = await _updateClient.UpdateToolsAsync(cancellationToken);
+
+            if (!TryDeserializeToolStatus(initial, out var initialStatus))
+            {
+                StatusMessage = FormatToolUpdateReport(initial);
+                return;
+            }
+
+            if (string.Equals(initialStatus?.State, "running", StringComparison.OrdinalIgnoreCase))
+            {
+                pollingStarted = true;
+                StatusMessage = "Aktualizacja narzędzi w toku na PC...";
+                await PollToolUpdateStatusAsync(cancellationToken);
+                return;
+            }
+
+            StatusMessage = FormatParsedStatusOrReport(initialStatus, initial);
         }
         catch (OperationCanceledException)
         {
-            StatusMessage = "Przerwano aktualizację narzędzi.";
+            StatusMessage = pollingStarted
+                ? "Przerwano podgląd statusu — aktualizacja narzędzi nadal działa na PC."
+                : "Przerwano aktualizację narzędzi.";
+        }
+        catch (SyncApiException ex) when (pollingStarted && ex.Kind == SyncApiErrorKind.NetworkError)
+        {
+            StatusMessage = "Utracono połączenie podczas sprawdzania statusu — aktualizacja narzędzi nadal działa na PC.";
         }
         catch (SyncApiException ex)
         {
@@ -253,6 +286,134 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         finally
         {
             IsBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Jednorazowo pobiera bieżący status aktualizacji narzędzi z <c>GET /api/tools/update/status</c>.
+    /// </summary>
+    public async Task RefreshToolUpdateStatusAsync(CancellationToken cancellationToken = default)
+    {
+        if (!TryBeginToolsOperation("Podaj klucz X-Api-Key, żeby sprawdzić status aktualizacji na PC.", out var normalized, out var apiKey))
+        {
+            return;
+        }
+
+        ServerUrl = normalized;
+        IsBusy = true;
+        StatusMessage = "Sprawdzam status aktualizacji narzędzi na PC...";
+
+        try
+        {
+            _updateClient.Configure(normalized, apiKey);
+            var json = await _updateClient.GetToolsUpdateStatusAsync(cancellationToken);
+            if (TryDeserializeToolStatus(json, out var status))
+            {
+                StatusMessage = FormatParsedStatusOrReport(status, json);
+            }
+            else
+            {
+                StatusMessage = FormatToolUpdateReport(json);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            StatusMessage = "Przerwano sprawdzanie statusu aktualizacji narzędzi.";
+        }
+        catch (SyncApiException ex)
+        {
+            StatusMessage = ex.Message;
+        }
+        catch (Exception ex)
+        {
+            StatusMessage = $"Nieoczekiwany błąd: {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    private bool TryBeginToolsOperation(string missingKeyMessage, out string normalized, out string apiKey)
+    {
+        normalized = string.Empty;
+        apiKey = string.Empty;
+
+        if (IsBusy)
+        {
+            return false;
+        }
+
+        if (!TryNormalizeUrl(out normalized))
+        {
+            return false;
+        }
+
+        apiKey = ApiKey.Trim();
+        if (apiKey.Length == 0)
+        {
+            StatusMessage = missingKeyMessage;
+            return false;
+        }
+
+        return true;
+    }
+
+    private async Task PollToolUpdateStatusAsync(CancellationToken cancellationToken)
+    {
+        for (var poll = 0; poll < _maxToolUpdatePolls; poll++)
+        {
+            await _delayAsync(_toolUpdatePollInterval, cancellationToken);
+            var statusJson = await _updateClient.GetToolsUpdateStatusAsync(cancellationToken);
+
+            if (!TryDeserializeToolStatus(statusJson, out var status) || status is null)
+            {
+                StatusMessage = FormatToolUpdateReport(statusJson);
+                return;
+            }
+
+            if (string.Equals(status.State, "completed", StringComparison.OrdinalIgnoreCase))
+            {
+                StatusMessage = FormatToolUpdateStatus(status);
+                return;
+            }
+
+            if (string.Equals(status.State, "idle", StringComparison.OrdinalIgnoreCase))
+            {
+                StatusMessage = "Brak aktywnej aktualizacji narzędzi na PC.";
+                return;
+            }
+        }
+
+        StatusMessage = "Aktualizacja narzędzi nadal trwa na PC. Wróć do Ustawień za chwilę, żeby zobaczyć wynik.";
+    }
+
+    private async Task RefreshToolUpdateStatusQuietlyAsync(
+        string serverUrl,
+        string apiKey,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            _updateClient.Configure(serverUrl, apiKey);
+            var json = await _updateClient.GetToolsUpdateStatusAsync(cancellationToken);
+            if (!TryDeserializeToolStatus(json, out var status) || status is null)
+            {
+                return;
+            }
+
+            if (string.Equals(status.State, "running", StringComparison.OrdinalIgnoreCase))
+            {
+                StatusMessage = "Aktualizacja narzędzi w toku na PC...";
+            }
+            else if (string.Equals(status.State, "completed", StringComparison.OrdinalIgnoreCase))
+            {
+                StatusMessage = FormatToolUpdateStatus(status);
+            }
+        }
+        catch
+        {
+            // Błąd sieci, anulowanie lub odrzucony klucz podczas otwierania Ustawień nie mogą blokować edycji konfiguracji.
         }
     }
 
@@ -275,6 +436,59 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             $"spotDL: {(health.SpotDlAvailable ? "dostępny" : "niedostępny")}.",
             $"Spotify Direct: {(health.SpotifyDirectAvailable ? "dostępny" : "niedostępny")}.");
 
+    private static bool TryDeserializeToolStatus(string? payload, out ToolUpdateStatusPayload? status)
+    {
+        status = null;
+        if (string.IsNullOrWhiteSpace(payload) || string.Equals(payload, "OK", StringComparison.Ordinal))
+        {
+            return false;
+        }
+
+        try
+        {
+            var parsed = JsonSerializer.Deserialize<ToolUpdateStatusPayload>(payload, MusicSyncJson.Options);
+            if (parsed is null || string.IsNullOrWhiteSpace(parsed.State))
+            {
+                return false;
+            }
+
+            status = parsed;
+            return true;
+        }
+        catch (JsonException)
+        {
+            return false;
+        }
+    }
+
+    private static string FormatParsedStatusOrReport(ToolUpdateStatusPayload? status, string rawPayload)
+    {
+        if (status is null)
+        {
+            return FormatToolUpdateReport(rawPayload);
+        }
+
+        if (string.Equals(status.State, "idle", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Brak aktywnej aktualizacji narzędzi na PC.";
+        }
+
+        if (string.Equals(status.State, "running", StringComparison.OrdinalIgnoreCase))
+        {
+            return "Aktualizacja narzędzi w toku na PC...";
+        }
+
+        if (string.Equals(status.State, "completed", StringComparison.OrdinalIgnoreCase))
+        {
+            return FormatToolUpdateStatus(status);
+        }
+
+        return FormatToolUpdateReport(rawPayload);
+    }
+
+    private static string FormatToolUpdateStatus(ToolUpdateStatusPayload status) =>
+        FormatToolUpdateResult(status.Succeeded, status.YtDlp, status.SpotDl, status.ErrorMessage);
+
     /// <summary>
     /// Zamienia raport JSON z <c>POST /api/tools/update</c> na krótki komunikat dla telefonu.
     /// Surowy JSON (z całym wyjściem pip/yt-dlp) nie jest pokazywany — użytkownik ma wiedzieć,
@@ -287,10 +501,10 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             return "Serwer PC zaktualizował narzędzia.";
         }
 
-        ToolUpdateReport? parsed;
+        ToolUpdateStatusPayload? parsed;
         try
         {
-            parsed = JsonSerializer.Deserialize<ToolUpdateReport>(report, MusicSyncJson.Options);
+            parsed = JsonSerializer.Deserialize<ToolUpdateStatusPayload>(report, MusicSyncJson.Options);
         }
         catch (JsonException)
         {
@@ -302,25 +516,41 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             return "Serwer PC odpowiedział, ale nie udało się odczytać wyniku aktualizacji.";
         }
 
-        if (parsed.Succeeded)
+        var effectiveSucceeded = parsed.Succeeded ?? (parsed.YtDlp is { Succeeded: true } && parsed.SpotDl is { Succeeded: true });
+        return FormatToolUpdateResult(effectiveSucceeded, parsed.YtDlp, parsed.SpotDl, parsed.ErrorMessage);
+    }
+
+    private static string FormatToolUpdateResult(
+        bool? explicitSucceeded,
+        ToolCommandResultItem? ytDlpItem,
+        ToolCommandResultItem? spotDlItem,
+        string? fallbackError)
+    {
+        var toolsSucceeded = ytDlpItem is { Succeeded: true } && spotDlItem is { Succeeded: true };
+        if (explicitSucceeded == true || (explicitSucceeded is null && toolsSucceeded))
         {
             return "Narzędzia na PC zaktualizowane (yt-dlp i spotDL).";
         }
 
         var failures = new List<string>();
-        if (parsed.YtDlp is { Succeeded: false } ytDlp)
+        if (ytDlpItem is { Succeeded: false })
         {
-            failures.Add($"yt-dlp: {DescribeFailure(ytDlp.ErrorMessage)}");
+            failures.Add($"yt-dlp: {DescribeFailure(ytDlpItem.ErrorMessage)}");
         }
 
-        if (parsed.SpotDl is { Succeeded: false } spotDl)
+        if (spotDlItem is { Succeeded: false })
         {
-            failures.Add($"spotDL: {DescribeFailure(spotDl.ErrorMessage)}");
+            failures.Add($"spotDL: {DescribeFailure(spotDlItem.ErrorMessage)}");
         }
 
-        return failures.Count == 0
+        if (failures.Count > 0)
+        {
+            return $"Aktualizacja nie powiodła się — {string.Join("; ", failures)}.";
+        }
+
+        return string.IsNullOrWhiteSpace(fallbackError)
             ? "Aktualizacja narzędzi nie powiodła się."
-            : $"Aktualizacja nie powiodła się — {string.Join("; ", failures)}.";
+            : $"Aktualizacja nie powiodła się — {DescribeFailure(fallbackError)}.";
     }
 
     private static string DescribeFailure(string? errorMessage)
@@ -335,15 +565,25 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Kształt odpowiedzi <c>POST /api/tools/update</c> (ToolUpdateReport z serwera PC). Zbędne pola
-    /// (output, exitCode) są ignorowane — na telefonie nie pokazujemy całego wyjścia narzędzi.
+    /// Wspólny kształt odpowiedzi <c>GET /api/tools/update/status</c> oraz starszego raportu
+    /// <c>ToolUpdateReport</c>. Zbędne pola (<c>output</c>, <c>exitCode</c>) są ignorowane;
+    /// konstruktor bezparametrowy pozwala na bezpieczną deserializację częściowych payloadów przy
+    /// włączonym <c>RespectRequiredConstructorParameters</c>.
     /// </summary>
-    private sealed record ToolUpdateReport(ToolCommandResultItem? YtDlp, ToolCommandResultItem? SpotDl)
+    private sealed class ToolUpdateStatusPayload
     {
-        public bool Succeeded => YtDlp is { Succeeded: true } && SpotDl is { Succeeded: true };
+        public string? State { get; init; }
+        public bool? Succeeded { get; init; }
+        public ToolCommandResultItem? YtDlp { get; init; }
+        public ToolCommandResultItem? SpotDl { get; init; }
+        public string? ErrorMessage { get; init; }
     }
 
-    private sealed record ToolCommandResultItem(bool Succeeded, string? ErrorMessage);
+    private sealed class ToolCommandResultItem
+    {
+        public bool Succeeded { get; init; }
+        public string? ErrorMessage { get; init; }
+    }
 
     private bool SetProperty<T>(ref T field, T value, [CallerMemberName] string? propertyName = null)
     {

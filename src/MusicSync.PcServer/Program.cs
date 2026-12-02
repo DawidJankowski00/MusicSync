@@ -38,8 +38,12 @@ builder.Services.AddSingleton(sp => new ToolBootstrapper(
     sp.GetRequiredService<IOptions<ToolBootstrapperOptions>>().Value,
     sp.GetRequiredService<IToolProcessRunner>(),
     sp.GetRequiredService<ILogger<ToolBootstrapper>>()));
+builder.Services.AddSingleton<ToolUpdateService>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<ToolUpdateService>());
 builder.Services.AddSingleton<IEngineAvailabilityProbe, ToolEngineAvailabilityProbe>();
 builder.Services.AddMusicSyncJobQueue();
+// Bezpiecznik: zadania, których telefon nie usunął, znikają z dysku po JobCleanup:MaxAgeHours (domyślnie 24 h).
+builder.Services.AddJobCleanup(builder.Configuration);
 
 // Silnik 1 (spotDL) jest domyślnym silnikiem serwera: obsługuje zadania z "engine": "spotDl".
 // Sekcja SpotDl w appsettings(.Local).json może nadpisać program i FFmpeg; bez niej używane są

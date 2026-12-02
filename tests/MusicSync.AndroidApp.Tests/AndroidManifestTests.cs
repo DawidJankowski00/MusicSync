@@ -41,6 +41,15 @@ public sealed class AndroidManifestTests
     }
 
     [Fact]
+    public void Has_foreground_service_data_sync_and_notification_permissions()
+    {
+        var manifest = ReadManifest();
+        Assert.Contains("android.permission.FOREGROUND_SERVICE", manifest);
+        Assert.Contains("android.permission.FOREGROUND_SERVICE_DATA_SYNC", manifest);
+        Assert.Contains("android.permission.POST_NOTIFICATIONS", manifest);
+    }
+
+    [Fact]
     public void Does_not_back_up_the_secure_storage_key()
     {
         // Klucz w SecureStorage jest zaszyfrowany keystore'em urządzenia; kopia na innym telefonie

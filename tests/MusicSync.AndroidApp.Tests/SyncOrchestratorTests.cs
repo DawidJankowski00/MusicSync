@@ -158,7 +158,9 @@ public sealed class SyncOrchestratorTests : IDisposable
         Assert.Equal(SyncJobPhase.Failed, snapshot.Phase);
         Assert.Equal(2, snapshot.SavedFiles);
         Assert.Equal(1, snapshot.FailedFiles);
-        Assert.Equal("Zapisano 2, już było 0, błędy 1 (z 3).", snapshot.LastMessage);
+        Assert.Equal(
+            "Zapisano 2, już było 0, błędy 1 (z 3). Błąd: B - Broken.mp3: nie udało się pobrać po 5 próbach (SHA-256 się nie zgadza.).",
+            snapshot.LastMessage);
         Assert.False(orchestrator.HasActiveJobs);
         Assert.Empty(Directory.EnumerateFileSystemEntries(_tempDir));
     }
@@ -301,8 +303,9 @@ public sealed class SyncOrchestratorTests : IDisposable
         Assert.True(changes >= 4, $"changes: {changes}");
     }
 
+    // Bez prawdziwego czekania: odstępy ponowień pobierania (1 s, 2 s, …) nie spowalniają testów.
     private SyncOrchestrator CreateOrchestrator(Func<TimeSpan, CancellationToken, Task>? delay = null) =>
-        new(_client, _library, new SyncOrchestratorOptions { TempDirectory = _tempDir }, delay);
+        new(_client, _library, new SyncOrchestratorOptions { TempDirectory = _tempDir }, delay ?? ((_, _) => Task.CompletedTask));
 
     private TrackFileDto File(string name, string content)
     {
