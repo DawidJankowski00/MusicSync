@@ -108,9 +108,12 @@ public sealed class PlaylistAutoUpdateTests : IDisposable
         await AddPlaylistAsync('R', "Road Trip", Track("r1"));
         _server.HangHealth = true;
 
-        var outcome = await CreateRunner(TimeSpan.FromMilliseconds(50)).RunAsync();
+        var run = CreateRunner(TimeSpan.FromMilliseconds(50)).RunAsync();
+        var finished = await Task.WhenAny(run, Task.Delay(TimeSpan.FromSeconds(10)));
 
-        Assert.Equal(PlaylistAutoUpdateOutcome.PcUnavailable, outcome);
+        // Bez limitu czasu zadanie w tle wisiałoby, aż system je zabije — test ma wtedy paść, a nie wisieć.
+        Assert.Same(run, finished);
+        Assert.Equal(PlaylistAutoUpdateOutcome.PcUnavailable, await run);
     }
 
     [Fact]
@@ -206,7 +209,9 @@ public sealed class PlaylistAutoUpdateTests : IDisposable
             HealthCalls++;
             if (HangHealth)
             {
-                await Task.Delay(Timeout.Infinite, cancellationToken);
+                // Długo, ale skończenie — żeby zepsuty limit czasu nie zostawił wiszącego procesu testów.
+                await Task.Delay(TimeSpan.FromSeconds(30), cancellationToken);
+                throw new TimeoutException("PC nie odpowiedział");
             }
 
             if (HealthFailure is { } failure)
