@@ -44,6 +44,10 @@ public sealed class JobQueueService : BackgroundService
         ArgumentNullException.ThrowIfNull(request);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.Url);
         ArgumentException.ThrowIfNullOrWhiteSpace(request.AudioFormat);
+        if (request.TrackIds is { Count: 0 })
+        {
+            throw new ArgumentException("TrackIds cannot be empty; pass null to download the full URL.", nameof(request));
+        }
 
         var jobId = Guid.NewGuid();
         var workingDirectory = Path.GetFullPath(Path.Combine(_options.DownloadsDirectory, jobId.ToString("N")));
@@ -155,13 +159,39 @@ public sealed class JobQueueService : BackgroundService
             // Synchroniczny adapter IProgress zapobiega wyścigom z System.Progress<T> po Complete().
             var progress = new SynchronousProgress(p => _stateStore.UpdateProgress(jobId, p));
 
-            var result = await provider.DownloadAsync(
-                    request.Url,
-                    workingDirectory,
-                    request.AudioFormat,
-                    progress,
-                    jobCts.Token)
-                .ConfigureAwait(false);
+            DownloadResult result;
+            if (request.TrackIds is { Count: > 0 } trackIds)
+            {
+                if (provider is not ITrackSelectionDownloadProvider trackProvider)
+                {
+                    _stateStore.TryComplete(
+                        jobId,
+                        JobStatus.Failed,
+                        totalFiles: 0,
+                        $"Silnik pobierania '{request.Engine}' nie obsługuje pobierania wybranych utworów (trackIds).",
+                        files: []);
+                    return;
+                }
+
+                result = await trackProvider.DownloadTracksAsync(
+                        request.Url,
+                        trackIds,
+                        workingDirectory,
+                        request.AudioFormat,
+                        progress,
+                        jobCts.Token)
+                    .ConfigureAwait(false);
+            }
+            else
+            {
+                result = await provider.DownloadAsync(
+                        request.Url,
+                        workingDirectory,
+                        request.AudioFormat,
+                        progress,
+                        jobCts.Token)
+                    .ConfigureAwait(false);
+            }
 
             var files = await JobFileScanner.ScanAsync(workingDirectory, jobCts.Token).ConfigureAwait(false);
             var terminalStatus = MapOutcome(result.Outcome);

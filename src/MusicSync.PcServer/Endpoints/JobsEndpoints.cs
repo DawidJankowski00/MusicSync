@@ -1,3 +1,4 @@
+using System.Text.RegularExpressions;
 using MusicSync.PcServer.Services;
 using MusicSync.Shared;
 
@@ -6,8 +7,13 @@ namespace MusicSync.PcServer.Endpoints;
 /// <summary>
 /// Endpointy REST zarządzania zadaniami pobierania i strumieniowania gotowych plików audio.
 /// </summary>
-public static class JobsEndpoints
+public static partial class JobsEndpoints
 {
+    public const int MaxTrackIds = 200;
+
+    [GeneratedRegex(@"^[A-Za-z0-9]{22}$", RegexOptions.CultureInvariant)]
+    private static partial Regex SpotifyTrackIdRegex();
+
     private static readonly HashSet<string> AllowedAudioFormats = new(StringComparer.OrdinalIgnoreCase)
     {
         "mp3",
@@ -32,11 +38,17 @@ public static class JobsEndpoints
                 return Results.ValidationProblem(errors);
             }
 
+            var normalizedTrackIds = request.TrackIds?
+                .Select(id => id.Trim())
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+
             var normalized = new CreateJobRequest(
                 request.Url.Trim(),
                 request.Engine,
                 request.AudioFormat.Trim().ToLowerInvariant(),
-                string.IsNullOrWhiteSpace(request.FolderName) ? null : request.FolderName.Trim());
+                string.IsNullOrWhiteSpace(request.FolderName) ? null : request.FolderName.Trim(),
+                normalizedTrackIds);
 
             var jobId = await queue.EnqueueAsync(normalized, cancellationToken).ConfigureAwait(false);
             return Results.Accepted($"/api/jobs/{jobId:D}", new { jobId });
@@ -121,6 +133,22 @@ public static class JobsEndpoints
             !AllowedAudioFormats.Contains(request.AudioFormat.Trim()))
         {
             errors["audioFormat"] = ["Nieobsługiwany format audio (dozwolone: mp3, m4a, flac, opus, ogg, wav, aac)."];
+        }
+
+        if (request.TrackIds is { } trackIds)
+        {
+            if (trackIds.Count == 0)
+            {
+                errors["trackIds"] = ["Lista 'trackIds' nie może być pusta; pomiń pole lub przekaż null, aby pobrać całą playlistę."];
+            }
+            else if (trackIds.Count > MaxTrackIds)
+            {
+                errors["trackIds"] = [$"Lista 'trackIds' może zawierać maksymalnie {MaxTrackIds} utworów w jednym zadaniu."];
+            }
+            else if (trackIds.Any(id => string.IsNullOrWhiteSpace(id) || !SpotifyTrackIdRegex().IsMatch(id.Trim())))
+            {
+                errors["trackIds"] = ["Każdy identyfikator w 'trackIds' musi być poprawnym 22-znakowym Spotify ID (litery i cyfry)."];
+            }
         }
 
         return errors;
