@@ -176,6 +176,17 @@ public sealed class MediaStoreSaver
     }
 
     /// <summary>
+    /// Zapisuje utwór raz do wspólnej biblioteki <c>Music/MusicSync/All</c> (decyzja Q4), z tą samą
+    /// deduplikacją co <see cref="SaveAsync"/>. Playlisty odwołują się do tych plików z <c>.m3u8</c>.
+    /// </summary>
+    public Task<MediaStoreSaveResult> SaveToLibraryAsync(
+        Stream content,
+        string fileName,
+        string mimeType,
+        CancellationToken cancellationToken = default) =>
+        SaveAsync(content, Services.LibraryIndex.DefaultLibrarySubfolder, fileName, mimeType, cancellationToken);
+
+    /// <summary>
     /// Zapisuje strumień do MediaStore. Gdy w folderze jest już plik o tej samej nazwie i rozmiarze,
     /// zapis jest pomijany (deduplikacja). Plik o tej samej nazwie, ale innym rozmiarze, jest zastępowany
     /// dopiero po udanym zapisie nowej wersji — przerwany transfer nie usuwa działającej kopii.
