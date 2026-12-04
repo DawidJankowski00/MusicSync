@@ -73,7 +73,7 @@ public static partial class PlaylistSnapshotParser
                 }
 
                 name ??= NonEmptyString(song, "list_name");
-                var position = song.TryGetProperty("list_position", out var p) && p.TryGetInt32(out var pos) ? pos : int.MaxValue;
+                var position = song.TryGetProperty("list_position", out var p) && p.ValueKind == JsonValueKind.Number && p.TryGetInt32(out var pos) ? pos : int.MaxValue;
                 tracks.Add((position, index++, ParseTrack(song)));
             }
 

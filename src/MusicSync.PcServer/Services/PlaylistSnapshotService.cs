@@ -36,6 +36,9 @@ public sealed class PlaylistSnapshotService : IDisposable
     private readonly SemaphoreSlim _oneReadAtATime = new(1, 1);
     private readonly CancellationTokenSource _shutdown = new();
 
+    // Token pobrany raz: odczyt w tle nie sięga do _shutdown po Dispose (ObjectDisposedException).
+    private readonly CancellationToken _shutdownToken;
+
     public PlaylistSnapshotService(
         IPlaylistReader reader,
         PlaylistSnapshotOptions options,
@@ -46,12 +49,13 @@ public sealed class PlaylistSnapshotService : IDisposable
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _time = timeProvider ?? TimeProvider.System;
         _logger = logger ?? NullLogger<PlaylistSnapshotService>.Instance;
+        _shutdownToken = _shutdown.Token;
 
-        if (_options.ReadTimeout <= TimeSpan.Zero || _options.CacheDuration < TimeSpan.Zero ||
-            _options.FailureCacheDuration < TimeSpan.Zero)
+        if (_options.ReadTimeout <= TimeSpan.Zero || _options.CacheDuration <= TimeSpan.Zero ||
+            _options.FailureCacheDuration <= TimeSpan.Zero)
         {
             throw new ArgumentException(
-                "PlaylistSnapshot:ReadTimeoutMinutes musi być dodatnie, a CacheMinutes i FailureCacheSeconds nieujemne.",
+                "PlaylistSnapshot:ReadTimeoutMinutes, CacheMinutes i FailureCacheSeconds muszą być dodatnie (telefon odbiera wynik kolejnym zapytaniem, więc wynik i błąd muszą chwilę poczekać).",
                 nameof(options));
         }
     }
@@ -110,10 +114,10 @@ public sealed class PlaylistSnapshotService : IDisposable
         PlaylistSnapshotResult result;
         try
         {
-            await _oneReadAtATime.WaitAsync(_shutdown.Token).ConfigureAwait(false);
+            await _oneReadAtATime.WaitAsync(_shutdownToken).ConfigureAwait(false);
             try
             {
-                var snapshot = await _reader.ReadAsync(canonicalUrl, _shutdown.Token).ConfigureAwait(false);
+                var snapshot = await _reader.ReadAsync(canonicalUrl, _shutdownToken).ConfigureAwait(false);
                 result = new PlaylistSnapshotResult(PlaylistSnapshotState.Ready, snapshot);
                 _logger.LogInformation(
                     "Odczytano skład playlisty {Url}: {Count} utworów.", canonicalUrl, snapshot.Tracks.Count);
@@ -127,7 +131,7 @@ public sealed class PlaylistSnapshotService : IDisposable
         {
             result = new PlaylistSnapshotResult(PlaylistSnapshotState.Failed, Error: ex.Message);
         }
-        catch (OperationCanceledException) when (_shutdown.IsCancellationRequested)
+        catch (OperationCanceledException) when (_shutdownToken.IsCancellationRequested)
         {
             return;
         }

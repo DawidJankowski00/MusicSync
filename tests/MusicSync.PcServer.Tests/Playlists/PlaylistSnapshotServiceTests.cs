@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Logging;
 using MusicSync.PcServer.Services;
 using MusicSync.Shared;
 
@@ -112,6 +113,9 @@ public sealed class PlaylistSnapshotServiceTests
     [InlineData(0, 10, 60)]
     [InlineData(15, -1, 60)]
     [InlineData(15, 10, -1)]
+    // Zero też odpada: wynik zniknąłby od razu, a telefon pytający ponownie dostawałby 202 w kółko.
+    [InlineData(15, 0, 60)]
+    [InlineData(15, 10, 0)]
     public void Invalid_options_are_rejected(double readTimeoutMinutes, double cacheMinutes, double failureSeconds)
     {
         Assert.Throws<ArgumentException>(() => new PlaylistSnapshotService(
@@ -124,11 +128,51 @@ public sealed class PlaylistSnapshotServiceTests
             }));
     }
 
+    [Fact]
+    public async Task Dispose_right_after_start_does_not_log_an_error_from_the_background_read()
+    {
+        // Odczyt startuje w Task.Run; Dispose tuż po GetOrStart nie może wywołać ObjectDisposedException w tle.
+        var logger = new ErrorCountingLogger();
+        for (var i = 0; i < 200; i++)
+        {
+            var service = new PlaylistSnapshotService(new ControlledReader(), new PlaylistSnapshotOptions(), logger: logger);
+            service.GetOrStart(SpotdlSaveFixtures.PlaylistUrl);
+            service.Dispose();
+            await service.WhenSettledAsync(SpotdlSaveFixtures.PlaylistUrl).WaitAsync(TimeSpan.FromSeconds(5));
+        }
+
+        Assert.Equal(0, logger.Errors);
+    }
+
     private static PlaylistSnapshotService CreateService(
         ControlledReader reader,
         TimeProvider time,
         PlaylistSnapshotOptions? options = null) =>
         new(reader, options ?? new PlaylistSnapshotOptions(), time);
+
+    private sealed class ErrorCountingLogger : ILogger<PlaylistSnapshotService>
+    {
+        private int _errors;
+
+        public int Errors => Volatile.Read(ref _errors);
+
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(
+            LogLevel logLevel,
+            EventId eventId,
+            TState state,
+            Exception? exception,
+            Func<TState, Exception?, string> formatter)
+        {
+            if (logLevel >= LogLevel.Error)
+            {
+                Interlocked.Increment(ref _errors);
+            }
+        }
+    }
 
     private sealed class ManualTimeProvider(DateTimeOffset start) : TimeProvider
     {
@@ -148,6 +192,7 @@ public sealed class PlaylistSnapshotServiceTests
         public Task<PlaylistSnapshotResponse> ReadAsync(string canonicalUrl, CancellationToken cancellationToken = default)
         {
             var tcs = new TaskCompletionSource<PlaylistSnapshotResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
+            cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
             lock (_gate)
             {
                 if (!_reads.TryGetValue(canonicalUrl, out var list))

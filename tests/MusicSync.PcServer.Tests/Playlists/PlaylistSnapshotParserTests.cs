@@ -36,6 +36,25 @@ public sealed class PlaylistSnapshotParserTests
     }
 
     [Theory]
+    [InlineData("null")]
+    [InlineData("\"2\"")]
+    [InlineData("1.5")]
+    public void Parse_puts_tracks_without_numeric_list_position_after_numbered_ones(string position)
+    {
+        // spotDL: Song.list_position to Optional[int], więc w pliku może być null.
+        var json = $$"""
+            [
+                {"name":"Bez pozycji","artists":["A"],"song_id":"{{SpotdlSaveFixtures.SecondId}}","list_position":{{position}}},
+                {"name":"Pierwszy","artists":["A"],"song_id":"{{SpotdlSaveFixtures.FirstId}}","list_position":1}
+            ]
+            """;
+
+        var snapshot = PlaylistSnapshotParser.Parse(json, SpotdlSaveFixtures.PlaylistUrl);
+
+        Assert.Equal([SpotdlSaveFixtures.FirstId, SpotdlSaveFixtures.SecondId], snapshot.Tracks.Select(t => t.TrackId));
+    }
+
+    [Theory]
     [InlineData("""[{"name":"Bez ID","artists":["A"],"list_position":1}]""")]
     [InlineData("""[{"name":"Puste ID","artists":["A"],"song_id":"","list_position":1}]""")]
     [InlineData("""[{"name":"Za krótkie","artists":["A"],"song_id":"abc","list_position":1}]""")]
