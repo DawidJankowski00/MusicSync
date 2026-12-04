@@ -331,12 +331,8 @@ public sealed class PlaylistUpdateService
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            if (downloaded > 0)
-            {
-                // Utwory już zapisane w All zostają w indeksie, żeby następna próba nie pobierała ich ponownie.
-                await TrySaveIndexAsync(index).ConfigureAwait(false);
-            }
-
+            // Utwory pobrane przed błędem są już w zapisanym indeksie (zapis po każdej paczce w DownloadNewTracksAsync),
+            // więc następna próba nie pobierze ich drugi raz.
             return new PlaylistUpdateResult(
                 LibraryIndex.NormalizePlaylistUrl(url),
                 displayName,
@@ -530,18 +526,6 @@ public sealed class PlaylistUpdateService
         {
             // Stary plik po zmianie nazwy to kosmetyka; nowy już jest zapisany.
             System.Diagnostics.Debug.WriteLine($"Playlist update: delete {fileName}: {ex.Message}");
-        }
-    }
-
-    private async Task TrySaveIndexAsync(LibraryIndex index)
-    {
-        try
-        {
-            await _store.SaveAsync(index, CancellationToken.None).ConfigureAwait(false);
-        }
-        catch (Exception ex)
-        {
-            System.Diagnostics.Debug.WriteLine($"Playlist update: save index: {ex.Message}");
         }
     }
 
