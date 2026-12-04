@@ -2,6 +2,7 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:MusicSync.AndroidApp.ViewModels"
+             xmlns:services="clr-namespace:MusicSync.AndroidApp.Services"
              x:Class="MusicSync.AndroidApp.Views.SettingsPage"
              x:DataType="vm:SettingsViewModel"
              Title="Ustawienia">
@@ -47,6 +48,28 @@
 
             <Label Text="{Binding HealthDetails}"
                    LineBreakMode="WordWrap" />
+
+            <!-- Automatyczna aktualizacja playlist (MS-29): własny view-model, ustawiany w SettingsPage.xaml.cs. -->
+            <VerticalStackLayout x:Name="AutoUpdateSection"
+                                 x:DataType="services:PlaylistScheduleSettingsViewModel"
+                                 Spacing="8"
+                                 Margin="0,16,0,0">
+                <Label Text="Playlisty"
+                       Style="{StaticResource SubHeadline}"
+                       SemanticProperties.HeadingLevel="Level1" />
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <Label Text="Aktualizuj playlisty automatycznie raz dziennie"
+                           VerticalOptions="Center"
+                           LineBreakMode="WordWrap" />
+                    <Switch Grid.Column="1"
+                            IsToggled="{Binding AutoUpdateEnabled}"
+                            SemanticProperties.Description="Automatyczna aktualizacja playlist raz dziennie" />
+                </Grid>
+                <Label Text="{Binding LastAutoUpdateText}"
+                       LineBreakMode="WordWrap" />
+                <Label Text="{Binding StatusMessage}"
+                       LineBreakMode="WordWrap" />
+            </VerticalStackLayout>
 
         </VerticalStackLayout>
     </ScrollView>
