@@ -26,6 +26,9 @@
     <!-- Orkiestrator synchronizacji jest bez MAUI (adapter MediaStore pod #if ANDROID), więc testuje się w net10.0. -->
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\SyncOrchestrator*.cs" Link="Services\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\Retry*.cs" Link="Services\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\MusicSync.AndroidApp\Services\Library*.cs" Link="Services\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\MusicSync.AndroidApp\Services\Playlist*.cs" Link="Services\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\MusicSync.AndroidApp\Services\M3u*.cs" Link="Services\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\MusicSync.AndroidApp\ViewModels\Main*.cs" Link="ViewModels\%(Filename)%(Extension)" />
     <!-- View-modele ustawień są bez MAUI (część MAUI pod #if ANDROID), więc testują się w net10.0. -->
     <Compile Include="..\..\src\MusicSync.AndroidApp\ViewModels\Settings*.cs" Link="ViewModels\%(Filename)%(Extension)" />
