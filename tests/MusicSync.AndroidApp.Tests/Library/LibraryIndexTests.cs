@@ -1,3 +1,4 @@
+using System.Text.Json;
 using MusicSync.AndroidApp.Services;
 
 namespace MusicSync.AndroidApp.Tests.Library;
@@ -52,7 +53,8 @@ public sealed class LibraryIndexTests : IDisposable
             ["4uLU6hMCjMI75M1A2tKUQC"],
             syncedAt,
             LastAddedCount: 1,
-            LastRemovedCount: 0));
+            LastRemovedCount: 0,
+            FileName: "Rower.m3u8"));
 
         await store.SaveAsync(index);
         var loaded = await store.LoadAsync();
@@ -68,6 +70,7 @@ public sealed class LibraryIndexTests : IDisposable
         Assert.NotNull(playlist);
         Assert.Equal("Rower", playlist.Name);
         Assert.Equal(["4uLU6hMCjMI75M1A2tKUQC"], playlist.TrackIds);
+        Assert.Equal("Rower.m3u8", playlist.FileName);
         Assert.Empty(loaded.GetUnassignedTracks());
     }
 
@@ -102,5 +105,37 @@ public sealed class LibraryIndexTests : IDisposable
 
         Assert.Equal(["t1", "t3"], unassigned.Select(t => t.TrackId));
         Assert.True(index.ContainsTrack("t1"));
+    }
+
+    [Fact]
+    public async Task LoadAsync_moves_corrupted_json_aside_and_throws_LibraryIndexCorruptedException()
+    {
+        Directory.CreateDirectory(_tempDir);
+        var path = Path.Combine(_tempDir, "library-index.json");
+        await File.WriteAllTextAsync(path, "{ broken json");
+        var store = new JsonLibraryIndexStore(path);
+
+        var ex = await Assert.ThrowsAsync<LibraryIndexCorruptedException>(() => store.LoadAsync());
+
+        Assert.False(File.Exists(path));
+        Assert.True(File.Exists(ex.BackupFilePath));
+        Assert.StartsWith("library-index.json.bad-", Path.GetFileName(ex.BackupFilePath), StringComparison.Ordinal);
+        Assert.Equal("{ broken json", await File.ReadAllTextAsync(ex.BackupFilePath));
+        Assert.IsType<JsonException>(ex.InnerException);
+    }
+
+    [Fact]
+    public void Playlist_lookup_and_upsert_are_case_sensitive_on_spotify_playlist_id()
+    {
+        var index = new LibraryIndex();
+        const string upperUrl = "https://open.spotify.com/playlist/AbCdEfGhIjKlMnOpQrStUv";
+        const string lowerUrl = "https://open.spotify.com/playlist/abcdefghijklmnopqrstuv";
+
+        index.UpsertPlaylist(new SyncedPlaylistEntry(upperUrl, "Upper", ["t1"]));
+        index.UpsertPlaylist(new SyncedPlaylistEntry(lowerUrl, "Lower", ["t2"]));
+
+        Assert.Equal(2, index.Playlists.Count);
+        Assert.Equal("Upper", index.FindPlaylistByUrl("HTTPS://OPEN.SPOTIFY.COM/playlist/AbCdEfGhIjKlMnOpQrStUv")?.Name);
+        Assert.Equal("Lower", index.FindPlaylistByUrl(lowerUrl)?.Name);
     }
 }

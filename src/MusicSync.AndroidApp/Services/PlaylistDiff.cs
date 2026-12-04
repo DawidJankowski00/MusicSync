@@ -84,7 +84,13 @@ public static class PlaylistDiff
 
         var orderChanged = previous is not null && !previousOrdered.SequenceEqual(orderedTrackIds, StringComparer.Ordinal);
         var nameChanged = previous is not null && !string.Equals(previous.Name, snapshot.Name.Trim(), StringComparison.Ordinal);
-        var playlistFileChanged = previous is null || addedTrackIds.Count > 0 || removedTrackIds.Count > 0 || orderChanged || nameChanged;
+        // Gdy brak pliku utworu w bibliotece (np. nieudane wcześniejsze pobieranie), po pobraniu w tym cyklu .m3u8 musi zostać przepisany.
+        var playlistFileChanged = previous is null ||
+                                  tracksToDownload.Count > 0 ||
+                                  addedTrackIds.Count > 0 ||
+                                  removedTrackIds.Count > 0 ||
+                                  orderChanged ||
+                                  nameChanged;
 
         return new PlaylistDiffResult(
             normalizedUrl,

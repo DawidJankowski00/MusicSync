@@ -97,6 +97,25 @@ public sealed class PlaylistDiffTests
         Assert.False(identical.PlaylistFileChanged);
     }
 
+    [Fact]
+    public void Compute_marks_playlist_file_changed_when_previous_track_is_missing_from_library()
+    {
+        // Utwór t2 był już na playliście, ale wcześniejsze pobieranie się nie powiodło (brak pliku t2 w indeksie).
+        var index = CreateIndexWith(
+            [("t1", "A - 1.mp3")],
+            (Playlist1Url, "Mix", ["t1", "t2"]));
+
+        var snapshot = new PlaylistSnapshotResponse(Playlist1Url, "Mix", [Track("t1", "1"), Track("t2", "2")]);
+
+        var diff = PlaylistDiff.Compute(index, snapshot);
+
+        Assert.Equal(["t2"], diff.TracksToDownload.Select(t => t.TrackId));
+        Assert.Empty(diff.AddedTrackIds);
+        Assert.Empty(diff.RemovedTrackIds);
+        Assert.False(diff.OrderChanged);
+        Assert.True(diff.PlaylistFileChanged);
+    }
+
     private static LibraryIndex CreateIndexWith(
         IEnumerable<(string Id, string FileName)> tracks,
         params (string Url, string Name, List<string> TrackIds)[] playlists)

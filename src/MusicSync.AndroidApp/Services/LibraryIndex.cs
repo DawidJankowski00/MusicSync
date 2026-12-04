@@ -25,7 +25,26 @@ public sealed record SyncedPlaylistEntry(
     List<string> TrackIds,
     DateTimeOffset? LastSyncedAtUtc = null,
     int LastAddedCount = 0,
-    int LastRemovedCount = 0);
+    int LastRemovedCount = 0,
+    string? FileName = null);
+
+/// <summary>
+/// Plik <c>library-index.json</c> jest uszkodzony i nie daje się odczytać jako poprawny JSON.
+/// Aby nie utracić mapowania <c>trackId → plik</c>, magazyn przenosi uszkodzony plik do kopii zapasowej.
+/// </summary>
+public sealed class LibraryIndexCorruptedException : Exception
+{
+    public LibraryIndexCorruptedException(string filePath, string backupFilePath, JsonException innerException)
+        : base($"Plik indeksu biblioteki '{filePath}' jest uszkodzony. Przeniesiono go do '{backupFilePath}'.", innerException)
+    {
+        FilePath = filePath;
+        BackupFilePath = backupFilePath;
+    }
+
+    public string FilePath { get; }
+
+    public string BackupFilePath { get; }
+}
 
 /// <summary>
 /// Zserializowana postać indeksu biblioteki (<c>library-index.json</c>).
@@ -40,6 +59,11 @@ public sealed record LibraryIndexData(
 /// </summary>
 public interface ILibraryIndexStore
 {
+    /// <summary>
+    /// Wczytuje indeks z pamięci trwałej albo zwraca pusty, gdy plik jeszcze nie istnieje.
+    /// Jeśli istniejący plik JSON jest uszkodzony, implementacja przenosi go do kopii zapasowej
+    /// (<c>.bad-...</c>) i rzuca <see cref="LibraryIndexCorruptedException"/>, aby nie nadpisać go pustym indeksem.
+    /// </summary>
     Task<LibraryIndex> LoadAsync(CancellationToken cancellationToken = default);
 
     Task SaveAsync(LibraryIndex index, CancellationToken cancellationToken = default);
@@ -102,8 +126,9 @@ public sealed class LibraryIndex
             return null;
         }
 
+        // NormalizePlaylistUrl ujednolica schemat i host do małych liter, natomiast ID Spotify (base62) rozróżnia wielkość liter.
         return _playlists.FirstOrDefault(p =>
-            string.Equals(NormalizePlaylistUrl(p.Url), normalized, StringComparison.OrdinalIgnoreCase));
+            string.Equals(NormalizePlaylistUrl(p.Url), normalized, StringComparison.Ordinal));
     }
 
     public void UpsertPlaylist(SyncedPlaylistEntry playlist)
@@ -117,15 +142,21 @@ public sealed class LibraryIndex
             .Select(id => id.Trim())
             .ToList() ?? [];
 
+        var existingIndex = _playlists.FindIndex(p =>
+            string.Equals(NormalizePlaylistUrl(p.Url), normalizedUrl, StringComparison.Ordinal));
+
+        var fileName = string.IsNullOrWhiteSpace(playlist.FileName)
+            ? (existingIndex >= 0 ? _playlists[existingIndex].FileName : null)
+            : playlist.FileName.Trim();
+
         var stored = playlist with
         {
             Url = normalizedUrl,
             Name = playlist.Name?.Trim() ?? string.Empty,
-            TrackIds = cleanTrackIds
+            TrackIds = cleanTrackIds,
+            FileName = fileName
         };
 
-        var existingIndex = _playlists.FindIndex(p =>
-            string.Equals(NormalizePlaylistUrl(p.Url), normalizedUrl, StringComparison.OrdinalIgnoreCase));
         if (existingIndex >= 0)
         {
             _playlists[existingIndex] = stored;
@@ -145,7 +176,7 @@ public sealed class LibraryIndex
         }
 
         var removed = _playlists.RemoveAll(p =>
-            string.Equals(NormalizePlaylistUrl(p.Url), normalizedUrl, StringComparison.OrdinalIgnoreCase));
+            string.Equals(NormalizePlaylistUrl(p.Url), normalizedUrl, StringComparison.Ordinal));
         return removed > 0;
     }
 
@@ -268,6 +299,11 @@ public sealed class JsonLibraryIndexStore : ILibraryIndexStore
         _filePath = filePath;
     }
 
+    /// <summary>
+    /// Wczytuje indeks z pliku JSON albo zwraca pusty, gdy plik jeszcze nie istnieje.
+    /// Jeśli plik jest uszkodzony (<see cref="JsonException"/>), przenosi go do
+    /// <c>library-index.json.bad-&lt;znacznik&gt;</c> przed rzuceniem <see cref="LibraryIndexCorruptedException"/>.
+    /// </summary>
     public async Task<LibraryIndex> LoadAsync(CancellationToken cancellationToken = default)
     {
         if (!File.Exists(_filePath))
@@ -275,10 +311,29 @@ public sealed class JsonLibraryIndexStore : ILibraryIndexStore
             return new LibraryIndex();
         }
 
-        await using var stream = File.OpenRead(_filePath);
-        var data = await JsonSerializer.DeserializeAsync<LibraryIndexData>(stream, SerializerOptions, cancellationToken)
-            .ConfigureAwait(false);
-        return LibraryIndex.FromData(data);
+        try
+        {
+            LibraryIndexData? data;
+            // Strumień musi zostać zamknięty przed File.Move na Windows.
+            await using (var stream = File.OpenRead(_filePath))
+            {
+                data = await JsonSerializer.DeserializeAsync<LibraryIndexData>(stream, SerializerOptions, cancellationToken)
+                    .ConfigureAwait(false);
+            }
+
+            return LibraryIndex.FromData(data);
+        }
+        catch (JsonException ex)
+        {
+            var backupPath = $"{_filePath}.bad-{DateTimeOffset.UtcNow:yyyyMMdd-HHmmss}";
+            if (File.Exists(backupPath))
+            {
+                backupPath = $"{backupPath}-{Guid.NewGuid():N}";
+            }
+
+            File.Move(_filePath, backupPath);
+            throw new LibraryIndexCorruptedException(_filePath, backupPath, ex);
+        }
     }
 
     public async Task SaveAsync(LibraryIndex index, CancellationToken cancellationToken = default)

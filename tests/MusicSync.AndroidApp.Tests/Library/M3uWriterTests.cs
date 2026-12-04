@@ -69,4 +69,46 @@ public sealed class M3uWriterTests
         Assert.Equal("#EXTINF:120,Artist Line - Title  #EXT-X-FAKE", lines[1]);
         Assert.Equal("All/Song.mp3", lines[2]);
     }
+
+    [Fact]
+    public void BuildPlaylistFileName_disambiguates_same_name_playlists_with_different_urls()
+    {
+        const string url1 = "https://open.spotify.com/playlist/6XrnWzz8pX8GdbAyceGoQC";
+        const string url2 = "https://open.spotify.com/playlist/37i9dQZF1DX4WYpdgoIcn6";
+
+        var first = M3uWriter.BuildPlaylistFileName("Chill", url1);
+        var second = M3uWriter.BuildPlaylistFileName("Chill", url2, [first]);
+        var secondCaseCollision = M3uWriter.BuildPlaylistFileName("Chill", url2, [first.ToLowerInvariant()]);
+
+        Assert.Equal("Chill.m3u8", first);
+        Assert.StartsWith("Chill (", second, StringComparison.Ordinal);
+        Assert.EndsWith(".m3u8", second, StringComparison.Ordinal);
+        Assert.False(string.Equals(first, second, StringComparison.OrdinalIgnoreCase));
+        Assert.Equal(second, secondCaseCollision);
+    }
+
+    [Fact]
+    public void ResolvePlaylistFileName_avoids_other_playlists_and_supports_rename_tracking()
+    {
+        const string url1 = "https://open.spotify.com/playlist/6XrnWzz8pX8GdbAyceGoQC";
+        const string url2 = "https://open.spotify.com/playlist/37i9dQZF1DX4WYpdgoIcn6";
+
+        var index = new LibraryIndex();
+        var fileForFirst = M3uWriter.ResolvePlaylistFileName(index, url1, "Chill");
+        index.UpsertPlaylist(new SyncedPlaylistEntry(url1, "Chill", ["t1"], FileName: fileForFirst));
+
+        var fileForSecond = M3uWriter.ResolvePlaylistFileName(index, url2, "Chill");
+        index.UpsertPlaylist(new SyncedPlaylistEntry(url2, "Chill", ["t2"], FileName: fileForSecond));
+
+        Assert.Equal("Chill.m3u8", fileForFirst);
+        Assert.False(string.Equals("Chill.m3u8", fileForSecond, StringComparison.OrdinalIgnoreCase));
+        Assert.EndsWith(".m3u8", fileForSecond, StringComparison.Ordinal);
+
+        // Własny plik pierwszej playlisty nie koliduje sam ze sobą.
+        Assert.Equal("Chill.m3u8", M3uWriter.ResolvePlaylistFileName(index, url1, "Chill"));
+
+        // Przy zmianie nazwy w Spotify nowy plik dostaje nową nazwę, a stary jest nadal w indeksie.
+        Assert.Equal("Chill Renamed.m3u8", M3uWriter.ResolvePlaylistFileName(index, url1, "Chill Renamed"));
+        Assert.Equal("Chill.m3u8", index.FindPlaylistByUrl(url1)!.FileName);
+    }
 }
