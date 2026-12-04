@@ -184,6 +184,31 @@ public sealed class PlaylistUpdateServiceTests : IDisposable
     }
 
     [Fact]
+    public async Task Tracks_downloaded_before_a_failure_of_the_only_playlist_are_kept_in_the_saved_index()
+    {
+        var url = Url('A');
+        _server.SetPlaylist(url, "Road Trip", Track("a1"), Track("a2"));
+        _playlistFiles.FailingFileNames.Add("Road Trip.m3u8");
+        var service = CreateService();
+
+        var failed = await service.AddPlaylistAsync(url);
+
+        Assert.Equal(PlaylistUpdateOutcome.Failed, failed.Outcome);
+        var index = await _store.LoadAsync();
+        Assert.True(index.ContainsTrack(Id("a1")));
+        Assert.True(index.ContainsTrack(Id("a2")));
+        Assert.Empty(index.Playlists);
+
+        _playlistFiles.FailingFileNames.Clear();
+        _server.CreatedJobs.Clear();
+        var retry = await service.AddPlaylistAsync(url);
+
+        Assert.Equal((PlaylistUpdateOutcome.Updated, 0), (retry.Outcome, retry.DownloadedCount));
+        Assert.Empty(_server.CreatedJobs);
+        Assert.Equal(["All/Artist a1 - Song a1.mp3", "All/Artist a2 - Song a2.mp3"], PathsIn(_playlistFiles.Files["Road Trip.m3u8"]));
+    }
+
+    [Fact]
     public async Task Unchanged_playlist_is_not_rewritten_and_nothing_is_ordered()
     {
         var url = Url('A');
