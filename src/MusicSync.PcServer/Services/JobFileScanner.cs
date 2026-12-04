@@ -24,6 +24,7 @@ public static partial class JobFileScanner
     };
 
     private static readonly char[] ForbiddenFileNameChars = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
+    private static readonly char[] SpotDlDroppedChars = ['/', '?', '\\', '*', '|', '<', '>'];
 
     [GeneratedRegex(@"^[A-Za-z0-9]{22}$", RegexOptions.CultureInvariant)]
     private static partial Regex SpotifyTrackIdRegex();
@@ -254,6 +255,45 @@ public static partial class JobFileScanner
         return builder.ToString().Trim();
     }
 
+    // Reguła spotdl/utils/formatter.py (sanitize_string w spotDL 4.6.0):
+    // usuwa / ? \ * | < >, zamienia " → ' oraz : → -, a wielokrotne spacje zwija do jednej.
+    private static string NormalizeSpotDlStyle(string text)
+    {
+        var builder = new StringBuilder(text.Length);
+        var previousSpace = false;
+
+        foreach (var ch in text.Trim())
+        {
+            if (Array.IndexOf(SpotDlDroppedChars, ch) >= 0)
+            {
+                continue;
+            }
+
+            var mapped = ch switch
+            {
+                '"' => '\'',
+                ':' => '-',
+                _ => ch
+            };
+
+            if (char.IsWhiteSpace(mapped))
+            {
+                if (!previousSpace)
+                {
+                    builder.Append(' ');
+                    previousSpace = true;
+                }
+
+                continue;
+            }
+
+            builder.Append(char.ToLowerInvariant(mapped));
+            previousSpace = false;
+        }
+
+        return builder.ToString().Trim();
+    }
+
     private sealed class TrackLookup
     {
         private readonly Dictionary<string, string?> _exact = new(StringComparer.OrdinalIgnoreCase);
@@ -270,6 +310,7 @@ public static partial class JobFileScanner
                 foreach (var candidate in BuildCandidateStems(track))
                 {
                     AddUnique(_exact, candidate, track.TrackId);
+                    AddUnique(_normalized, NormalizeSpotDlStyle(candidate), track.TrackId);
                     AddUnique(_normalized, NormalizeForComparison(candidate, forbiddenReplacement: null), track.TrackId);
                     AddUnique(_normalized, NormalizeForComparison(candidate, forbiddenReplacement: '_'), track.TrackId);
                     AddUnique(_normalized, NormalizeForComparison(candidate, forbiddenReplacement: '-'), track.TrackId);

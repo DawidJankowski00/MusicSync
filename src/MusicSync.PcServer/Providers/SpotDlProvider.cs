@@ -11,6 +11,12 @@ namespace MusicSync.PcServer.Providers;
 /// </summary>
 public interface ITrackSelectionDownloadProvider : IDownloadProvider
 {
+    /// <summary>
+    /// Pobiera wyłącznie wskazane <paramref name="trackIds"/>. Parametr <paramref name="playlistUrl"/>
+    /// jest walidowany jako adres <c>http(s)://</c> dla kontekstu zadania, natomiast silnik pobiera
+    /// pojedyncze adresy <c>https://open.spotify.com/track/{id}</c> bez weryfikacji przynależności
+    /// utworów do playlisty po stronie serwera.
+    /// </summary>
     Task<DownloadResult> DownloadTracksAsync(
         string playlistUrl,
         IReadOnlyList<string> trackIds,
@@ -61,6 +67,9 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
 
     [GeneratedRegex(@"Found\s+(\d+)\s+songs?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex FoundSongsRegex();
+
+    [GeneratedRegex(@"^\s*Saved\s+\d+\s+songs?\s+to\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SavedSongsToRegex();
 
     private readonly SpotDlProviderOptions _options;
     private readonly IStreamingProcessRunner _processRunner;
@@ -186,6 +195,7 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
 
         var progressGate = new Lock();
         var discoveredTotal = initialExpectedTotal;
+        var ignoringSaveFileOutput = false;
         string? lastLine = null;
 
         ProcessRunResult runResult;
@@ -199,10 +209,35 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
                 {
                     int snapshotTotal;
                     int readyNow;
+                    bool ignoreLine;
 
                     lock (progressGate)
                     {
-                        lastLine = line;
+                        ignoreLine = false;
+                        if (SavedSongsToRegex().IsMatch(line) ||
+                            ((ignoringSaveFileOutput || line.TrimEnd().EndsWith(".spotdl", StringComparison.OrdinalIgnoreCase)) &&
+                             line.Contains(MetadataFileName, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            ignoringSaveFileOutput = true;
+                            ignoreLine = true;
+                        }
+                        else if (ignoringSaveFileOutput)
+                        {
+                            if (IsErrorOrStatusLine(line))
+                            {
+                                ignoringSaveFileOutput = false;
+                            }
+                            else
+                            {
+                                ignoreLine = true;
+                            }
+                        }
+
+                        if (!ignoreLine)
+                        {
+                            lastLine = line;
+                        }
+
                         var match = FoundSongsRegex().Match(line);
                         if (match.Success && int.TryParse(match.Groups[1].Value, out var parsedTotal) && parsedTotal > 0)
                         {
@@ -213,7 +248,10 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
                         snapshotTotal = Math.Max(discoveredTotal, readyNow);
                     }
 
-                    progress?.Report(new DownloadProgress(snapshotTotal, readyNow, line));
+                    if (!ignoreLine)
+                    {
+                        progress?.Report(new DownloadProgress(snapshotTotal, readyNow, line));
+                    }
                 },
                 cancellationToken).ConfigureAwait(false);
         }
@@ -229,15 +267,22 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
         var readyFiles = CountReadyAudioFiles(outputDirectory);
         var totalFiles = Math.Max(discoveredTotal, readyFiles);
         var lastMessage = lastLine
-                          ?? runResult.LastErrorLine
-                          ?? runResult.LastOutputLine
                           ?? (runResult.ExitCode == 0
                               ? "Pobieranie zakończone."
-                              : $"Proces spotDL zakończył się kodem {runResult.ExitCode}.");
+                              : runResult.LastErrorLine
+                                ?? runResult.LastOutputLine
+                                ?? $"Proces spotDL zakończył się kodem {runResult.ExitCode}.");
 
         var outcome = DetermineOutcome(runResult.ExitCode, discoveredTotal, readyFiles);
         return new DownloadResult(outcome, totalFiles, lastMessage);
     }
+
+    private static bool IsErrorOrStatusLine(string line) =>
+        line.Contains("Error", StringComparison.OrdinalIgnoreCase) ||
+        line.Contains("Exception", StringComparison.OrdinalIgnoreCase) ||
+        line.Contains("Downloaded", StringComparison.OrdinalIgnoreCase) ||
+        line.Contains("Skipping", StringComparison.OrdinalIgnoreCase) ||
+        line.Contains("Found", StringComparison.OrdinalIgnoreCase);
 
     private static string ValidateDownloadUrl(string url)
     {

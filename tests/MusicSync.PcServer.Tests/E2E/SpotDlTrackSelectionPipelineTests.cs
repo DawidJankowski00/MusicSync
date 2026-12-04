@@ -77,6 +77,8 @@ public sealed class SpotDlTrackSelectionPipelineTests : IDisposable
         Assert.True(status.Status == JobStatus.Completed, $"{status.Status}: {status.LastMessage}");
         Assert.Equal(3, status.TotalFiles);
         Assert.Equal(3, status.Files.Count);
+        Assert.DoesNotContain(".spotdl", status.LastMessage ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.StartsWith("Downloaded ", status.LastMessage, StringComparison.Ordinal);
 
         foreach (var (trackId, artist, title) in Tracks)
         {
@@ -121,6 +123,8 @@ public sealed class SpotDlTrackSelectionPipelineTests : IDisposable
         Assert.Equal(2, status.TotalFiles);
         Assert.Equal(2, status.ReadyFiles);
         Assert.Equal(2, status.Files.Count);
+        Assert.DoesNotContain(".spotdl", status.LastMessage ?? string.Empty, StringComparison.OrdinalIgnoreCase);
+        Assert.StartsWith("Downloaded ", status.LastMessage, StringComparison.Ordinal);
         Assert.Equal(
             ["4uLU6hMCjMI75M1A2tKUQC", "3n3Ppam7vgaVa1iaRUc9Lp"],
             status.Files.Select(f => f.TrackId).OrderBy(id => id, StringComparer.Ordinal).OrderByDescending(id => id == "4uLU6hMCjMI75M1A2tKUQC"));
@@ -198,6 +202,10 @@ public sealed class SpotDlTrackSelectionPipelineTests : IDisposable
             if ($savePath) {
                 $payload = @{ songs = @($selected) } | ConvertTo-Json -Depth 5
                 [System.IO.File]::WriteAllText($savePath, $payload, [System.Text.UTF8Encoding]::new($false))
+                # Symulujemy zawinięty przez rich komunikat spotDL kończący się na "b.spotdl".
+                [Console]::Out.WriteLine("Saved $($selected.Count) songs to C:\temp\musicsync\downloads\jo")
+                [Console]::Out.WriteLine("b.spotdl")
+                [Console]::Out.Flush()
             }
 
             exit 0

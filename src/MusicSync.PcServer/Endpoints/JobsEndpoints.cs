@@ -25,6 +25,12 @@ public static partial class JobsEndpoints
         "aac"
     };
 
+    /// <summary>
+    /// Rejestruje endpointy <c>/api/jobs</c>. W żądaniu <c>POST /api/jobs</c> z podanym <c>trackIds</c>
+    /// pole <c>url</c> jest walidowane jako adres <c>http(s)://</c> kontekstu zadania, natomiast serwer
+    /// pobiera wyłącznie wskazane identyfikatory Spotify bez weryfikacji ich przynależności do playlisty
+    /// z <c>url</c> (telefon wyznacza <c>trackIds</c> ze snapshotu playlisty).
+    /// </summary>
     public static IEndpointRouteBuilder MapJobsEndpoints(this IEndpointRouteBuilder endpoints)
     {
         endpoints.MapPost("/api/jobs", async (

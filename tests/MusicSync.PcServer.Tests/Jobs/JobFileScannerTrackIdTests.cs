@@ -121,6 +121,47 @@ public sealed class JobFileScannerTrackIdTests : IDisposable
     }
 
     [Fact]
+    public async Task ScanAsync_matches_spotdl_sanitize_string_quotes_colons_and_dropped_chars()
+    {
+        // Wiele plików w jednym katalogu wyklucza awaryjne dopasowanie jedynego utworu.
+        await File.WriteAllBytesAsync(Path.Combine(_tempDir, "Artist - Song- 'Live'.mp3"), "one"u8.ToArray());
+        await File.WriteAllBytesAsync(Path.Combine(_tempDir, "ACDC - Say 'Hello'.mp3"), "two"u8.ToArray());
+        await File.WriteAllBytesAsync(Path.Combine(_tempDir, "Band - A B.mp3"), "three"u8.ToArray());
+
+        var songs = new[]
+        {
+            new
+            {
+                name = "Song: \"Live\"",
+                artist = "Artist",
+                artists = new[] { "Artist" },
+                song_id = "4uLU6hMCjMI75M1A2tKUQC"
+            },
+            new
+            {
+                name = "Say \"Hello\"?",
+                artist = "AC/DC",
+                artists = new[] { "AC/DC" },
+                song_id = "11dFghVXANMlKmJXsNCbNl"
+            },
+            new
+            {
+                name = "A / B",
+                artist = "Band",
+                artists = new[] { "Band" },
+                song_id = "3n3Ppam7vgaVa1iaRUc9Lp"
+            }
+        };
+        await File.WriteAllTextAsync(Path.Combine(_tempDir, "job.spotdl"), JsonSerializer.Serialize(songs), Encoding.UTF8);
+
+        var files = await JobFileScanner.ScanAsync(_tempDir);
+
+        Assert.Equal("4uLU6hMCjMI75M1A2tKUQC", Assert.Single(files, f => f.FileName == "Artist - Song- 'Live'.mp3").TrackId);
+        Assert.Equal("11dFghVXANMlKmJXsNCbNl", Assert.Single(files, f => f.FileName == "ACDC - Say 'Hello'.mp3").TrackId);
+        Assert.Equal("3n3Ppam7vgaVa1iaRUc9Lp", Assert.Single(files, f => f.FileName == "Band - A B.mp3").TrackId);
+    }
+
+    [Fact]
     public async Task JobQueueService_fails_cleanly_when_trackIds_is_used_with_provider_without_track_selection()
     {
         var services = new ServiceCollection();
