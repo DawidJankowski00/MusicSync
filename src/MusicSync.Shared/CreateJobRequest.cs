@@ -1,3 +1,5 @@
+using System.Text.Json.Serialization;
+
 namespace MusicSync.Shared;
 
 /// <summary>Żądanie zlecenia pobrania playlisty (POST /api/jobs).</summary>
@@ -8,8 +10,13 @@ namespace MusicSync.Shared;
 /// Opcjonalna nazwa folderu docelowego; domyślnie nazwa playlisty. Domyślna wartość <c>null</c> sprawia,
 /// że pole można pominąć w JSON także przy <c>RespectRequiredConstructorParameters</c>.
 /// </param>
+/// <param name="TrackIds">
+/// Opcjonalna lista identyfikatorów utworów Spotify do pobrania z tej playlisty (przy aktualizacji żywej playlisty);
+/// <c>null</c> oznacza pobranie całego adresu z <paramref name="Url"/>.
+/// </param>
 public sealed record CreateJobRequest(
     string Url,
     DownloadEngine Engine,
     string AudioFormat,
-    string? FolderName = null);
+    string? FolderName = null,
+    [property: JsonIgnore(Condition = JsonIgnoreCondition.WhenWritingNull)] List<string>? TrackIds = null);
