@@ -204,6 +204,30 @@ Wymaga `X-Api-Key`. Zwraca aktualny lub ostatni wynik aktualizacji narzędzi (`T
 }
 ```
 
+### `GET /api/playlists/snapshot`
+
+Wymaga `X-Api-Key`, parametr `url` = link playlisty Spotify. Zwraca aktualny skład playlisty (Spotify track ID w kolejności playlisty) — podstawa aktualizacji playlist na telefonie. Serwer uruchamia w tle `spotdl save <url> --save-file … --lyrics` (puste `--lyrics` wyłącza szukanie tekstów) i czyta zapisany plik `.spotdl` (`PlaylistReader`, `PlaylistSnapshotParser`). Odczyt trwa od kilkudziesięciu sekund do kilku minut (Spotify dławi zapytania), dlatego odpowiedź jest asynchroniczna (`PlaylistSnapshotService`): naraz czytana jest jedna playlista, wynik jest pamiętany 10 min, błąd 60 s (`PlaylistSnapshot:*` w konfiguracji), limit jednego odczytu to 15 min.
+
+Link jest sprowadzany do postaci `https://open.spotify.com/playlist/{id}` (parametry `?si=…` i prefiks `intl-xx` są pomijane).
+
+Kody odpowiedzi:
+- `202 Accepted` + `Retry-After: 5` — odczyt trwa; zapytaj ponownie tym samym adresem: `{ "state": "running", "message": "…" }`,
+- `200 OK` — model `PlaylistSnapshotResponse`:
+
+```json
+{
+  "url": "https://open.spotify.com/playlist/6XrnWzz8pX8GdbAyceGoQC",
+  "name": "Moja playlista nr 1",
+  "tracks": [
+    { "trackId": "748InvlEYQiWTVFQN1okdX", "title": "Tytuł", "artists": ["Wykonawca"], "album": "Album", "durationSeconds": 98 }
+  ]
+}
+```
+
+- `400 Bad Request` — `url` nie jest linkiem do playlisty Spotify: `{ "error": "…" }`,
+- `502 Bad Gateway` — spotDL nie odczytał playlisty; `error` mówi dlaczego (np. playlista prywatna albo generowana dla konta, jak Daily Mix),
+- `401 Unauthorized`.
+
 ## Jak dopisać nowy `IDownloadProvider`
 
 Kolejka `JobQueueService` korzysta z wzorca Strategy opartego o Keyed DI (`IDownloadProvider` rejestrowany dla wartości enuma `DownloadEngine`). Aby dodać nowy silnik:
