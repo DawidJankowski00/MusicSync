@@ -31,6 +31,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly SyncOrchestrator _orchestrator;
     private readonly IShareLinkInbox _inbox;
     private readonly IMainPlatform _platform;
+    private readonly PlaylistUpdateService? _playlistUpdates;
 
     private string _url = string.Empty;
     private string _folderName = string.Empty;
@@ -46,20 +47,44 @@ public sealed class MainViewModel : INotifyPropertyChanged
         ISyncApiClient client,
         SyncOrchestrator orchestrator,
         IShareLinkInbox inbox,
-        IMainPlatform platform)
+        IMainPlatform platform,
+        PlaylistUpdateService? playlistUpdates = null)
     {
         _settings = settings ?? throw new ArgumentNullException(nameof(settings));
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _orchestrator = orchestrator ?? throw new ArgumentNullException(nameof(orchestrator));
         _inbox = inbox ?? throw new ArgumentNullException(nameof(inbox));
         _platform = platform ?? throw new ArgumentNullException(nameof(platform));
+        _playlistUpdates = playlistUpdates;
 
         _inbox.LinkReceived += OnLinkReceived;
         _orchestrator.Changed += (_, _) => _platform.RunOnUiThread(RefreshJobs);
+        if (_playlistUpdates is not null)
+        {
+            _playlistUpdates.Changed += (_, _) => _platform.RunOnUiThread(RefreshPlaylists);
+        }
+
         RefreshJobs();
+        RefreshPlaylists();
     }
 
     public ObservableCollection<MainJobItem> Jobs { get; } = [];
+
+    /// <summary>Zsynchronizowane (żywe) playlisty z indeksu biblioteki.</summary>
+    public ObservableCollection<MainPlaylistItem> Playlists { get; } = [];
+
+    /// <summary>Ostatni komunikat aktualizacji playlist (postęp albo podsumowanie).</summary>
+    public string PlaylistStatus { get; private set; } = string.Empty;
+
+    /// <summary>Informacja o utworach, których nie ma już na żadnej playliście (zostają w All — Q4).</summary>
+    public string UnassignedTracksText { get; private set; } = string.Empty;
+
+    public bool IsUpdatingPlaylists { get; private set; }
+
+    public bool CanUpdatePlaylists => _playlistUpdates is not null && IsConfigured && !IsUpdatingPlaylists;
+
+    /// <summary>Praca aktualizacji playlist uruchomiona w tle z ekranu (do oczekiwania w testach).</summary>
+    public Task PlaylistWork { get; private set; } = Task.CompletedTask;
 
     public string Url
     {
@@ -101,6 +126,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
             if (SetProperty(ref _isConfigured, value))
             {
                 OnPropertyChanged(nameof(CanSubmit));
+                OnPropertyChanged(nameof(CanUpdatePlaylists));
             }
         }
     }
@@ -136,6 +162,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
         if (_inbox.ConsumePendingUrl() is { } pending)
         {
             Url = pending;
+        }
+
+        if (_playlistUpdates is { IsRunning: false })
+        {
+            // Lista playlist jest lokalna (indeks biblioteki), więc pokazujemy ją także bez połączenia z PC.
+            await _playlistUpdates.LoadAsync(cancellationToken);
         }
 
         SettingsValues values;
@@ -227,6 +259,19 @@ public sealed class MainViewModel : INotifyPropertyChanged
             return;
         }
 
+        if (_playlistUpdates is not null && PlaylistUpdateService.IsPlaylistUrl(url))
+        {
+            // Playlista staje się żywą playlistą: utwory raz w Music/MusicSync/All, skład w pliku .m3u8
+            // nazwanym jak playlista (dawny folder playlisty). Odczyt składu na PC trwa minuty, więc w tle.
+            var playlistUrl = url;
+            Url = string.Empty;
+            StatusMessage = string.IsNullOrWhiteSpace(FolderName)
+                ? "Dodaję playlistę do aktualizowanych. Utwory trafią do Music/MusicSync/All, playlista do pliku .m3u8."
+                : "Dodaję playlistę do aktualizowanych (nazwa pliku .m3u8 jak w Spotify; folder dotyczy tylko albumów i utworów).";
+            StartPlaylistWork(token => _playlistUpdates.AddPlaylistAsync(playlistUrl, token));
+            return;
+        }
+
         var engine = UseSpotifyDirect && IsSpotifyDirectAvailable ? DownloadEngine.SpotifyDirect : DownloadEngine.SpotDl;
         IsBusy = true;
         try
@@ -246,6 +291,115 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
 
         RefreshJobs();
+    }
+
+    /// <summary>
+    /// Przycisk „Aktualizuj playlisty”: dla każdej playlisty z indeksu pobiera nowe utwory i odświeża .m3u8.
+    /// Praca idzie w tle (z powiadomieniem ForegroundService); zwrócone zadanie kończy się razem z nią.
+    /// </summary>
+    public Task UpdatePlaylistsAsync()
+    {
+        if (_playlistUpdates is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        if (!IsConfigured)
+        {
+            SetPlaylistStatus("Najpierw ustaw adres serwera PC i klucz w zakładce Ustawienia.");
+            return Task.CompletedTask;
+        }
+
+        if (IsUpdatingPlaylists)
+        {
+            return PlaylistWork;
+        }
+
+        StartPlaylistWork(token => _playlistUpdates.UpdateAllAsync(token));
+        return PlaylistWork;
+    }
+
+    private void StartPlaylistWork(Func<CancellationToken, Task> work)
+    {
+        PlaylistWork = RunPlaylistWorkAsync(work);
+        RefreshPlaylists();
+    }
+
+    private async Task RunPlaylistWorkAsync(Func<CancellationToken, Task> work)
+    {
+        try
+        {
+            await work(CancellationToken.None);
+        }
+        catch (Exception ex)
+        {
+            _platform.RunOnUiThread(() => SetPlaylistStatus($"Aktualizacja playlist nie powiodła się: {ex.Message}"));
+        }
+    }
+
+    private void RefreshPlaylists()
+    {
+        if (_playlistUpdates is null)
+        {
+            return;
+        }
+
+        var entries = _playlistUpdates.Playlists;
+        var results = _playlistUpdates.LastResults;
+        for (var i = 0; i < entries.Count; i++)
+        {
+            var entry = entries[i];
+            var result = results.FirstOrDefault(r => string.Equals(r.Url, entry.Url, StringComparison.Ordinal));
+            var existing = Playlists.FirstOrDefault(item => string.Equals(item.Url, entry.Url, StringComparison.Ordinal));
+            if (existing is null)
+            {
+                Playlists.Insert(i, new MainPlaylistItem(entry, result));
+            }
+            else
+            {
+                existing.Update(entry, result);
+                var index = Playlists.IndexOf(existing);
+                if (index != i)
+                {
+                    Playlists.Move(index, i);
+                }
+            }
+        }
+
+        while (Playlists.Count > entries.Count)
+        {
+            Playlists.RemoveAt(Playlists.Count - 1);
+        }
+
+        var unassigned = _playlistUpdates.UnassignedTrackCount;
+        var unassignedText = unassigned > 0
+            ? $"Utwory spoza playlist: {unassigned} (zostają w Music/MusicSync/All)."
+            : string.Empty;
+        if (unassignedText != UnassignedTracksText)
+        {
+            UnassignedTracksText = unassignedText;
+            OnPropertyChanged(nameof(UnassignedTracksText));
+        }
+
+        SetPlaylistStatus(_playlistUpdates.StatusMessage);
+        var running = _playlistUpdates.IsRunning;
+        if (running != IsUpdatingPlaylists)
+        {
+            IsUpdatingPlaylists = running;
+            OnPropertyChanged(nameof(IsUpdatingPlaylists));
+            OnPropertyChanged(nameof(CanUpdatePlaylists));
+        }
+
+        UpdateKeepScreenOn();
+    }
+
+    private void SetPlaylistStatus(string message)
+    {
+        if (message != PlaylistStatus)
+        {
+            PlaylistStatus = message;
+            OnPropertyChanged(nameof(PlaylistStatus));
+        }
     }
 
     private void OnLinkReceived(object? sender, string url) =>
@@ -278,7 +432,12 @@ public sealed class MainViewModel : INotifyPropertyChanged
             }
         }
 
-        var keepOn = _orchestrator.HasActiveJobs;
+        UpdateKeepScreenOn();
+    }
+
+    private void UpdateKeepScreenOn()
+    {
+        var keepOn = _orchestrator.HasActiveJobs || _playlistUpdates is { IsRunning: true };
         if (keepOn != _keepScreenOn)
         {
             _keepScreenOn = keepOn;

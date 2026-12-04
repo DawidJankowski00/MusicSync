@@ -70,6 +70,8 @@ public interface ISyncApiClient
     Task<string> UpdateToolsAsync(CancellationToken cancellationToken = default);
     Task<string> GetToolsUpdateStatusAsync(CancellationToken cancellationToken = default) =>
         throw new NotSupportedException("GetToolsUpdateStatusAsync is not implemented.");
+    Task<PlaylistSnapshotPoll> GetPlaylistSnapshotAsync(string playlistUrl, CancellationToken cancellationToken = default) =>
+        throw new NotSupportedException("GetPlaylistSnapshotAsync is not implemented.");
     Task<string> DownloadFileAsync(
         Guid jobId,
         string fileName,
@@ -211,6 +213,85 @@ public sealed class SyncApiClient : ISyncApiClient
 
         var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
         return string.IsNullOrWhiteSpace(body) ? "{}" : body.Trim();
+    }
+
+    /// <summary>
+    /// Jedno zapytanie o skład playlisty (GET /api/playlists/snapshot). Odczyt na PC trwa zwykle dłużej
+    /// niż limit żądania, więc serwer odpowiada 202 z Retry-After, dopóki skład nie jest gotowy — wtedy
+    /// wynik ma <see cref="PlaylistSnapshotPoll.Snapshot"/> = null i wskazuje, po jakim czasie zapytać ponownie.
+    /// 400 i 502 (np. prywatna playlista) dają <see cref="SyncApiException"/> z powodem podanym przez serwer.
+    /// </summary>
+    public async Task<PlaylistSnapshotPoll> GetPlaylistSnapshotAsync(string playlistUrl, CancellationToken cancellationToken = default)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(playlistUrl);
+
+        using var request = CreateRequest(
+            HttpMethod.Get,
+            "api/playlists/snapshot?url=" + Uri.EscapeDataString(playlistUrl.Trim()),
+            includeApiKey: true);
+        using var response = await SendAsync(request, HttpCompletionOption.ResponseContentRead, cancellationToken)
+            .ConfigureAwait(false);
+
+        if (response.StatusCode == HttpStatusCode.Accepted)
+        {
+            return PlaylistSnapshotPoll.Pending(ReadRetryAfter(response));
+        }
+
+        if (response.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.BadGateway)
+        {
+            var reason = await ReadErrorFieldAsync(response, cancellationToken).ConfigureAwait(false);
+            if (!string.IsNullOrWhiteSpace(reason))
+            {
+                throw new SyncApiException(SyncApiErrorKind.ServerError, reason, response.StatusCode);
+            }
+        }
+
+        await EnsureSuccessAsync(response, cancellationToken).ConfigureAwait(false);
+        var snapshot = await ReadJsonAsync<PlaylistSnapshotResponse>(response, cancellationToken).ConfigureAwait(false);
+        if (string.IsNullOrWhiteSpace(snapshot.Url) || snapshot.Tracks is null)
+        {
+            throw new SyncApiException(
+                SyncApiErrorKind.InvalidResponse,
+                "Serwer zwrócił niepełny skład playlisty (brak adresu lub listy utworów).",
+                response.StatusCode);
+        }
+
+        return PlaylistSnapshotPoll.Ready(snapshot);
+    }
+
+    private static TimeSpan ReadRetryAfter(HttpResponseMessage response)
+    {
+        var retryAfter = response.Headers.RetryAfter;
+        var delay = retryAfter?.Delta
+                    ?? (retryAfter?.Date is { } date ? date - DateTimeOffset.UtcNow : (TimeSpan?)null)
+                    ?? PlaylistSnapshotPoll.DefaultRetryAfter;
+        if (delay < PlaylistSnapshotPoll.MinRetryAfter)
+        {
+            return PlaylistSnapshotPoll.MinRetryAfter;
+        }
+
+        return delay > PlaylistSnapshotPoll.MaxRetryAfter ? PlaylistSnapshotPoll.MaxRetryAfter : delay;
+    }
+
+    private static async Task<string?> ReadErrorFieldAsync(HttpResponseMessage response, CancellationToken cancellationToken)
+    {
+        try
+        {
+            var body = await response.Content.ReadAsStringAsync(cancellationToken).ConfigureAwait(false);
+            using var document = JsonDocument.Parse(body);
+            if (document.RootElement.ValueKind == JsonValueKind.Object &&
+                document.RootElement.TryGetProperty("error", out var error) &&
+                error.ValueKind == JsonValueKind.String)
+            {
+                var text = error.GetString()?.Trim();
+                return string.IsNullOrEmpty(text) ? null : text.Length <= 300 ? text : text[..300];
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return null;
     }
 
     public async Task<string> DownloadFileAsync(
@@ -542,4 +623,21 @@ public sealed class SyncApiClient : ISyncApiClient
                 actualSha256: actualSha256);
         }
     }
+}
+
+/// <summary>
+/// Wynik jednego zapytania o skład playlisty: gotowy skład albo „odczyt w toku, zapytaj za <see cref="RetryAfter"/>”.
+/// </summary>
+public sealed record PlaylistSnapshotPoll(PlaylistSnapshotResponse? Snapshot, TimeSpan RetryAfter)
+{
+    public static readonly TimeSpan DefaultRetryAfter = TimeSpan.FromSeconds(5);
+    public static readonly TimeSpan MinRetryAfter = TimeSpan.FromSeconds(1);
+    public static readonly TimeSpan MaxRetryAfter = TimeSpan.FromSeconds(60);
+
+    public bool IsReady => Snapshot is not null;
+
+    public static PlaylistSnapshotPoll Ready(PlaylistSnapshotResponse snapshot) =>
+        new(snapshot ?? throw new ArgumentNullException(nameof(snapshot)), TimeSpan.Zero);
+
+    public static PlaylistSnapshotPoll Pending(TimeSpan retryAfter) => new(null, retryAfter);
 }

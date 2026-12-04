@@ -25,6 +25,9 @@ public partial class MainPage : ContentPage
 
     private async void OnSubmitClicked(object? sender, EventArgs e) =>
         await _viewModel.SubmitAsync();
+
+    private async void OnUpdatePlaylistsClicked(object? sender, EventArgs e) =>
+        await _viewModel.UpdatePlaylistsAsync();
 }
 
 /// <summary>Platforma MAUI dla ekranu głównego: schowek, gaszenie ekranu, wątek UI.</summary>
