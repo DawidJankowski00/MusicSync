@@ -143,13 +143,22 @@ public sealed class LibraryMigrationTests : IDisposable
         Assert.Equal(2, mediaStore.Rows.Count);
         Assert.All(mediaStore.Rows, r => Assert.Equal("Music/MusicSync/All/", r.RelativePath));
 
-        // Oba .m3u8 zawierają przeniesione ścieżki względne do All/.
+        // Oba .m3u8 zawierają dokładnie przeniesione ścieżki względne do All/ (bez dubli ani sufiksów „ (2)”).
         Assert.True(mediaStore.Playlists.TryGetValue("tmp1.m3u8", out var tmp1M3u));
-        Assert.Contains("All/Artist A - First.mp3", tmp1M3u, StringComparison.Ordinal);
-        Assert.Contains("All/Artist B - Second.mp3", tmp1M3u, StringComparison.Ordinal);
+        Assert.Equal(
+            "#EXTM3U\n" +
+            "#EXTINF:100,Artist A - First\nAll/Artist A - First.mp3\n" +
+            "#EXTINF:200,Artist B - Second\nAll/Artist B - Second.mp3\n",
+            tmp1M3u);
 
         Assert.True(mediaStore.Playlists.TryGetValue("tmp2.m3u8", out var tmp2M3u));
-        Assert.Contains("All/Artist A - First.mp3", tmp2M3u, StringComparison.Ordinal);
+        Assert.Equal(
+            "#EXTM3U\n" +
+            "#EXTINF:100,Artist A - First\nAll/Artist A - First.mp3\n",
+            tmp2M3u);
+
+        var finalIndex = await indexStore.LoadAsync();
+        Assert.Equal(2, finalIndex.Tracks.Count);
 
         // Kolejne uruchomienie jest bezpiecznym no-op.
         var thirdReport = await LibraryMigrationRunner.RunAsync(mediaStore, indexStore);
@@ -235,6 +244,86 @@ public sealed class LibraryMigrationTests : IDisposable
         Assert.Equal("Call Me Baby - Luxons Remix", title);
     }
 
+    [Fact]
+    public async Task Rerun_after_crash_between_journal_and_moves_keeps_original_names_and_exact_m3u8()
+    {
+        var indexPath = Path.Combine(_tempDir, "journal-crash-index.json");
+        var indexStore = new JsonLibraryIndexStore(indexPath);
+
+        // Symulujemy twarde ubicie procesu dokładnie między Krokiem 1 (zapis dziennika) a Krokiem 2 (ruchy):
+        // wpisy są już w library-index.json, ale oba pliki nadal fizycznie siedzą w tmp1/.
+        var preJournaled = new LibraryIndex();
+        var legacyA = LibraryMigrationPlan.BuildLegacyTrackId("Artist A - First.mp3");
+        var legacyB = LibraryMigrationPlan.BuildLegacyTrackId("Artist B - Second.mp3");
+        preJournaled.UpsertTrack(new LibraryTrackEntry(legacyA, "Artist A - First.mp3", "First", ["Artist A"], "Alb1", 100, 1111));
+        preJournaled.UpsertTrack(new LibraryTrackEntry(legacyB, "Artist B - Second.mp3", "Second", ["Artist B"], "Alb2", 200, 2222));
+        preJournaled.UpsertPlaylist(new SyncedPlaylistEntry("legacy-folder:tmp1", "tmp1", [legacyA, legacyB]));
+        await indexStore.SaveAsync(preJournaled);
+
+        var mediaStore = new FakeMigrationMediaStore(
+        [
+            new(1, "Music/MusicSync/tmp1/", "Artist A - First.mp3", 1111, "First", "Artist A", "Alb1", 100),
+            new(2, "Music/MusicSync/tmp1/", "Artist B - Second.mp3", 2222, "Second", "Artist B", "Alb2", 200)
+        ]);
+
+        var report = await LibraryMigrationRunner.RunAsync(mediaStore, indexStore);
+
+        Assert.True(report.HadWork);
+        Assert.Equal(2, report.MovedCount);
+        Assert.Equal(1, report.PlaylistsWritten);
+        Assert.Empty(report.Errors);
+
+        // Nazwy w All/ nie dostają „ (2)”, a .m3u8 ma dokładnie 2 wpisy.
+        Assert.Equal(
+            ["Artist A - First.mp3", "Artist B - Second.mp3"],
+            mediaStore.Rows.Select(r => r.FileName).OrderBy(n => n, StringComparer.Ordinal));
+        Assert.Equal(
+            "#EXTM3U\n" +
+            "#EXTINF:100,Artist A - First\nAll/Artist A - First.mp3\n" +
+            "#EXTINF:200,Artist B - Second\nAll/Artist B - Second.mp3\n",
+            mediaStore.Playlists["tmp1.m3u8"]);
+
+        var saved = await indexStore.LoadAsync();
+        Assert.Equal(2, saved.Tracks.Count);
+        Assert.Equal([legacyA, legacyB], Assert.Single(saved.Playlists).TrackIds);
+    }
+
+    [Fact]
+    public async Task Move_throwing_SecurityException_records_error_keeps_index_clean_and_continues_other_files()
+    {
+        var indexPath = Path.Combine(_tempDir, "security-index.json");
+        var indexStore = new JsonLibraryIndexStore(indexPath);
+
+        var mediaStore = new FakeMigrationMediaStore(
+        [
+            new(1, "Music/MusicSync/tmp1/", "Blocked - Track.mp3", 1111, "Track", "Blocked", null, 120),
+            new(2, "Music/MusicSync/tmp1/", "Owned - Track.mp3", 2222, "Track", "Owned", null, 150),
+            new(3, "Music/MusicSync/tmp2/", "Blocked - Track.mp3", 1111, "Track", "Blocked", null, 120)
+        ]);
+        mediaStore.MoveExceptionsById[1] = new System.Security.SecurityException("Plik skopiowany spoza aplikacji.");
+
+        var report = await LibraryMigrationRunner.RunAsync(mediaStore, indexStore);
+
+        Assert.True(report.HadWork);
+        Assert.Equal(1, report.MovedCount);
+        Assert.Equal(0, report.DeduplicatedCount); // Duplikat pliku zablokowanego nie może zostać usunięty!
+        Assert.Equal(1, report.PlaylistsWritten);
+        var error = Assert.Single(report.Errors);
+        Assert.Contains("Blocked - Track.mp3", error, StringComparison.Ordinal);
+
+        // Wiersz #1 i duplikat #3 zostają w starych folderach; tylko #2 trafił do All/ i do indeksu.
+        Assert.Contains(mediaStore.Rows, r => r.MediaStoreId == 1 && r.RelativePath == "Music/MusicSync/tmp1/");
+        Assert.Contains(mediaStore.Rows, r => r.MediaStoreId == 2 && r.RelativePath == "Music/MusicSync/All/");
+        Assert.Contains(mediaStore.Rows, r => r.MediaStoreId == 3 && r.RelativePath == "Music/MusicSync/tmp2/");
+
+        var saved = await indexStore.LoadAsync();
+        var onlyTrack = Assert.Single(saved.Tracks.Values);
+        Assert.Equal("Owned - Track.mp3", onlyTrack.FileName);
+        Assert.Equal(
+            "#EXTM3U\n#EXTINF:150,Owned - Track\nAll/Owned - Track.mp3\n",
+            mediaStore.Playlists["tmp1.m3u8"]);
+    }
+
     private sealed class FakeMigrationMediaStore(IEnumerable<MediaStoreAudioRow> initialRows) : ILibraryMigrationMediaStore
     {
         private int _movesExecuted;
@@ -242,6 +331,8 @@ public sealed class LibraryMigrationTests : IDisposable
         public List<MediaStoreAudioRow> Rows { get; } = [.. initialRows];
 
         public Dictionary<string, string> Playlists { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+        public Dictionary<long, Exception> MoveExceptionsById { get; } = [];
 
         public int FailAfterMoves { get; set; } = int.MaxValue;
 
@@ -253,6 +344,11 @@ public sealed class LibraryMigrationTests : IDisposable
             string targetFileName,
             CancellationToken cancellationToken = default)
         {
+            if (MoveExceptionsById.TryGetValue(mediaStoreId, out var plannedException))
+            {
+                throw plannedException;
+            }
+
             if (_movesExecuted >= FailAfterMoves)
             {
                 throw new IOException("Symulowane przerwanie migracji w połowie.");

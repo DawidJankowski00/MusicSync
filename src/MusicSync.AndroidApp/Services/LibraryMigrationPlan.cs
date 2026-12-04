@@ -132,10 +132,12 @@ public static class LibraryMigrationPlan
         ArgumentNullException.ThrowIfNull(existingIndex);
 
         var takenLibraryFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var actualAllFileNames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var trackByFileName = new Dictionary<string, LibraryTrackEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in existingIndex.Tracks.Values)
         {
-            takenLibraryFileNames.Add(entry.FileName);
+            // Nazw z samego dziennika nie dodajemy do zajętych (takenLibraryFileNames): gdyby poprzednie uruchomienie
+            // padło przed przeniesieniem, ponowny start nie może dopisywać „ (2)” do nieprzeniesionego pliku.
             trackByFileName.TryAdd(entry.FileName, entry);
         }
 
@@ -161,6 +163,7 @@ public static class LibraryMigrationPlan
             if (IsLibrarySubfolder(subfolder))
             {
                 takenLibraryFileNames.Add(trimmedName);
+                actualAllFileNames.Add(trimmedName);
                 var existingTrackId = trackByFileName.TryGetValue(trimmedName, out var existingEntry)
                     ? existingEntry.TrackId
                     : BuildLegacyTrackId(trimmedName);
@@ -194,13 +197,18 @@ public static class LibraryMigrationPlan
             var trackIds = new List<string>();
             var playlistTrackSet = new HashSet<string>(StringComparer.Ordinal);
 
-            // Przy wznowieniu po przerwaniu zachowujemy utwory przeniesione już przed przerwą.
+            // Przy wznowieniu po przerwaniu zachowujemy wyłącznie utwory, które fizycznie trafiły już do All/;
+            // pliki pozostałe jeszcze w starym folderze zostaną dodane w pętli poniżej bez duplikowania wpisów.
             var existingPlaylist = existingIndex.FindPlaylistByUrl(playlistUrl);
             if (existingPlaylist is not null)
             {
                 foreach (var previousId in existingPlaylist.TrackIds)
                 {
-                    if (!string.IsNullOrWhiteSpace(previousId) && playlistTrackSet.Add(previousId))
+                    if (!string.IsNullOrWhiteSpace(previousId) &&
+                        existingIndex.TryGetTrack(previousId, out var previousTrack) &&
+                        previousTrack is not null &&
+                        actualAllFileNames.Contains(previousTrack.FileName) &&
+                        playlistTrackSet.Add(previousId))
                     {
                         trackIds.Add(previousId);
                     }
@@ -275,10 +283,17 @@ public static class LibraryMigrationPlan
         {
             if (IsLegacyPlaylistUrl(existing.Url) &&
                 string.IsNullOrWhiteSpace(existing.FileName) &&
-                existing.TrackIds.Count > 0 &&
                 plannedPlaylistUrls.Add(existing.Url))
             {
-                playlists.Add(new MigrationPlaylistPlan(existing.Name, existing.Url, [.. existing.TrackIds]));
+                var verifiedIds = existing.TrackIds
+                    .Where(id => existingIndex.TryGetTrack(id, out var entry) &&
+                                 entry is not null &&
+                                 actualAllFileNames.Contains(entry.FileName))
+                    .ToList();
+                if (verifiedIds.Count > 0)
+                {
+                    playlists.Add(new MigrationPlaylistPlan(existing.Name, existing.Url, verifiedIds));
+                }
             }
         }
 
@@ -458,6 +473,11 @@ public static class LibraryMigrationRunner
             }
         }
 
+        var preExistingTrackIds = new HashSet<string>(index.Tracks.Keys, StringComparer.Ordinal);
+        var preExistingPlaylistUrls = new HashSet<string>(
+            index.Playlists.Select(p => p.Url),
+            StringComparer.Ordinal);
+
         // Krok 1 (dziennik przed przeniesieniem): zapisujemy planowane utwory i playlisty, żeby po przerwaniu
         // kolejny start znał wszystkie wcześniej przeniesione utwory tej playlisty.
         foreach (var move in plan.Moves)
@@ -513,9 +533,15 @@ public static class LibraryMigrationRunner
 
                 movedCount++;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 failedTrackIds.Add(move.TrackId);
+                if (!preExistingTrackIds.Contains(move.TrackId))
+                {
+                    // Plik został tylko wpisany do dziennika przed ruchem i nie trafił do All/ — nie zostawiamy sieroty w indeksie.
+                    index.RemoveTrack(move.TrackId);
+                }
+
                 errors.Add($"Nie udało się przenieść '{move.SourceFolder}/{move.SourceFileName}': {ex.Message}");
             }
         }
@@ -530,6 +556,11 @@ public static class LibraryMigrationRunner
 
             if (availableTrackIds.Count == 0)
             {
+                if (!preExistingPlaylistUrls.Contains(playlist.PlaylistUrl))
+                {
+                    index.RemovePlaylist(playlist.PlaylistUrl);
+                }
+
                 continue;
             }
 
@@ -556,7 +587,7 @@ public static class LibraryMigrationRunner
 
                 playlistsWritten++;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 errors.Add($"Nie udało się zapisać playlisty '{playlist.FolderName}': {ex.Message}");
             }
@@ -580,7 +611,7 @@ public static class LibraryMigrationRunner
                     deduplicatedCount++;
                 }
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or InvalidOperationException)
+            catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
                 errors.Add($"Nie udało się usunąć duplikatu '{dup.SourceFolder}/{dup.SourceFileName}': {ex.Message}");
             }

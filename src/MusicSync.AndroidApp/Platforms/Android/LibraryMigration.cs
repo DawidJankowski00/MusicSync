@@ -97,7 +97,18 @@ public sealed class AndroidLibraryMigrationMediaStore : ILibraryMigrationMediaSt
         values.Put(MediaStore.Audio.Media.InterfaceConsts.RelativePath, targetRelativePath);
         values.Put(MediaStore.Audio.Media.InterfaceConsts.DisplayName, safeTargetName);
 
-        var updated = _resolver.Update(uri, values, null, null);
+        int updated;
+        try
+        {
+            updated = _resolver.Update(uri, values, null, null);
+        }
+        catch (Java.Lang.SecurityException ex)
+        {
+            throw new UnauthorizedAccessException(
+                $"Brak uprawnień zapisu do '{targetFileName}' (plik nie należy do bieżącej instalacji aplikacji).",
+                ex);
+        }
+
         if (updated <= 0)
         {
             throw new IOException($"MediaStore nie przeniósł wpisu {mediaStoreId} do {targetRelativePath}{safeTargetName}.");
@@ -110,7 +121,16 @@ public sealed class AndroidLibraryMigrationMediaStore : ILibraryMigrationMediaSt
     {
         cancellationToken.ThrowIfCancellationRequested();
         var uri = ContentUris.WithAppendedId(AudioCollection, mediaStoreId);
-        return Task.FromResult(_resolver.Delete(uri, null, null) > 0);
+        try
+        {
+            return Task.FromResult(_resolver.Delete(uri, null, null) > 0);
+        }
+        catch (Java.Lang.SecurityException ex)
+        {
+            throw new UnauthorizedAccessException(
+                $"Brak uprawnień usunięcia duplikatu (id={mediaStoreId}) — plik spoza bieżącej instalacji aplikacji.",
+                ex);
+        }
     }
 
     public async Task<string> WritePlaylistAsync(
