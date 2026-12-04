@@ -197,6 +197,9 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
         var discoveredTotal = initialExpectedTotal;
         var ignoringSaveFileOutput = false;
         string? lastLine = null;
+        // stdout i stderr są czytane równolegle, więc kolejność linii z dwóch strumieni nie jest pewna.
+        // Przy błędzie procesu pokazujemy ostatnią linię błędu, a nie tę, która akurat przyszła później.
+        string? lastErrorLine = null;
 
         ProcessRunResult runResult;
         try
@@ -236,6 +239,10 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
                         if (!ignoreLine)
                         {
                             lastLine = line;
+                            if (IsErrorLine(line))
+                            {
+                                lastErrorLine = line;
+                            }
                         }
 
                         var match = FoundSongsRegex().Match(line);
@@ -266,7 +273,8 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
 
         var readyFiles = CountReadyAudioFiles(outputDirectory);
         var totalFiles = Math.Max(discoveredTotal, readyFiles);
-        var lastMessage = lastLine
+        var lastMessage = (runResult.ExitCode != 0 ? lastErrorLine : null)
+                          ?? lastLine
                           ?? (runResult.ExitCode == 0
                               ? "Pobieranie zakończone."
                               : runResult.LastErrorLine
@@ -276,6 +284,10 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
         var outcome = DetermineOutcome(runResult.ExitCode, discoveredTotal, readyFiles);
         return new DownloadResult(outcome, totalFiles, lastMessage);
     }
+
+    private static bool IsErrorLine(string line) =>
+        line.Contains("Error", StringComparison.OrdinalIgnoreCase) ||
+        line.Contains("Exception", StringComparison.OrdinalIgnoreCase);
 
     private static bool IsErrorOrStatusLine(string line) =>
         line.Contains("Error", StringComparison.OrdinalIgnoreCase) ||

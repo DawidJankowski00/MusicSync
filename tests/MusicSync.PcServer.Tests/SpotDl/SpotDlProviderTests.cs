@@ -120,6 +120,30 @@ public sealed class SpotDlProviderTests : IDisposable
     }
 
     [Fact]
+    public async Task DownloadAsync_reports_the_error_line_when_a_status_line_arrives_after_it_on_the_other_stream()
+    {
+        // stdout i stderr są czytane równolegle: tu błąd przychodzi wyraźnie wcześniej niż późniejsza linia statusu,
+        // więc „ostatnia linia” to zawsze status — przy kodzie ≠ 0 komunikat ma mimo to wskazać błąd.
+        var outputDir = Path.Combine(_tempRoot, "job-error-then-status");
+        var scriptPath = WriteFakeSpotDlScript(
+            "fake-spotdl-error-then-status.ps1",
+            """
+            [Console]::Error.WriteLine('AudioProviderError: lookup failed')
+            [Console]::Error.Flush()
+            Start-Sleep -Milliseconds 400
+            [Console]::Out.WriteLine('Found 3 songs in Test')
+            [Console]::Out.Flush()
+            exit 1
+            """);
+
+        var provider = CreatePowerShellProvider(scriptPath);
+        var result = await provider.DownloadAsync("https://open.spotify.com/playlist/partial2", outputDir, "mp3");
+
+        Assert.Equal(DownloadOutcome.Failed, result.Outcome);
+        Assert.Equal("AudioProviderError: lookup failed", result.LastMessage);
+    }
+
+    [Fact]
     public async Task DownloadAsync_returns_PartiallyCompleted_when_exit_zero_but_fewer_files_than_found()
     {
         var outputDir = Path.Combine(_tempRoot, "job-partial-zero");
