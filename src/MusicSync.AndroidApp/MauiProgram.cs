@@ -33,14 +33,26 @@ public static class MauiProgram
 #if ANDROID
 		builder.Services.AddSingleton<ITrackLibrary>(_ =>
 			new MediaStoreTrackLibrary(Android.App.Application.Context.ContentResolver!));
-		builder.Services.AddSingleton<ISyncForegroundService>(_ =>
-			new AndroidSyncForegroundService(Android.App.Application.Context));
+		// Jedno powiadomienie ForegroundService dla zadań i aktualizacji playlist: znika, gdy obie prace się skończą.
+		builder.Services.AddSingleton(_ =>
+			new SharedSyncForegroundService(new AndroidSyncForegroundService(Android.App.Application.Context)));
+
+		// Żywe playlisty: indeks biblioteki w danych aplikacji, utwory w Music/MusicSync/All, playlisty jako .m3u8.
+		builder.Services.AddSingleton<ILibraryIndexStore>(_ =>
+			new JsonLibraryIndexStore(Path.Combine(FileSystem.AppDataDirectory, "library-index.json")));
+		builder.Services.AddSingleton(services => new PlaylistUpdateService(
+			services.GetRequiredService<ISyncApiClient>(),
+			services.GetRequiredService<ILibraryIndexStore>(),
+			new MediaStorePlaylistTrackLibrary(Android.App.Application.Context.ContentResolver!),
+			new MediaStorePlaylistFileStore(Android.App.Application.Context.ContentResolver!),
+			new PlaylistUpdateOptions { TempDirectory = Path.Combine(FileSystem.CacheDirectory, "playlist-update") },
+			foregroundService: services.GetRequiredService<SharedSyncForegroundService>().Playlists));
 #endif
 		builder.Services.AddSingleton(services => new SyncOrchestrator(
 			services.GetRequiredService<ISyncApiClient>(),
 			services.GetRequiredService<ITrackLibrary>(),
 			services.GetRequiredService<SyncOrchestratorOptions>(),
-			foregroundService: services.GetService<ISyncForegroundService>()));
+			foregroundService: services.GetService<SharedSyncForegroundService>()?.Jobs));
 		builder.Services.AddSingleton<MainViewModel>();
 		builder.Services.AddSingleton<MainPage>();
 

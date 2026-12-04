@@ -1,0 +1,222 @@
+using System.Collections.Concurrent;
+using System.Text;
+using MusicSync.AndroidApp.Services;
+using MusicSync.Shared;
+
+namespace MusicSync.AndroidApp.Tests.Update;
+
+/// <summary>Udawany serwer PC dla aktualizacji playlist: składy playlist, zadania z trackIds i pliki z TrackId.</summary>
+internal sealed class FakePlaylistServer : ISyncApiClient
+{
+    private readonly ConcurrentDictionary<string, PlaylistSnapshotResponse> _playlists = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, string> _snapshotErrors = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<string, int> _pendingPolls = new(StringComparer.Ordinal);
+    private readonly ConcurrentDictionary<Guid, (List<TrackFileDto> Files, int Requested, int StatusCalls)> _jobs = new();
+
+    public List<string> SnapshotRequests { get; } = [];
+    public List<CreateJobRequest> CreatedJobs { get; } = [];
+    public List<Guid> DeletedJobs { get; } = [];
+    public HashSet<string> UndeliverableTrackIds { get; } = new(StringComparer.Ordinal);
+    public bool AddFileWithoutTrackId { get; set; }
+
+    /// <summary>Gdy ustawione, zlecenie zadania czeka na ten sygnał (test sprawdza stan „w toku”).</summary>
+    public TaskCompletionSource? HoldJobs { get; set; }
+
+    public static string Url(char c) => "https://open.spotify.com/playlist/" + new string(c, 22);
+
+    public static string Id(string seed) => (seed + new string('x', 22))[..22];
+
+    public static PlaylistTrackDto Track(string seed, string? title = null) =>
+        new(Id(seed), title ?? $"Song {seed}", ["Artist " + seed], "Album", 200);
+
+    public void SetPlaylist(string url, string name, params PlaylistTrackDto[] tracks)
+    {
+        _snapshotErrors.TryRemove(url, out _);
+        _playlists[url] = new PlaylistSnapshotResponse(url, name, tracks.ToList());
+    }
+
+    public void FailSnapshot(string url, string reason) => _snapshotErrors[url] = reason;
+
+    public void SetPendingPolls(string url, int count) => _pendingPolls[url] = count;
+
+    public void Configure(string baseUrl, string apiKey)
+    {
+    }
+
+    public Task<HealthResponse> GetHealthAsync(CancellationToken cancellationToken = default) =>
+        Task.FromResult(new HealthResponse("1.0.0", true, false));
+
+    public Task<PlaylistSnapshotPoll> GetPlaylistSnapshotAsync(string playlistUrl, CancellationToken cancellationToken = default)
+    {
+        lock (SnapshotRequests)
+        {
+            SnapshotRequests.Add(playlistUrl);
+        }
+
+        if (_snapshotErrors.TryGetValue(playlistUrl, out var reason))
+        {
+            return Task.FromException<PlaylistSnapshotPoll>(
+                new SyncApiException(SyncApiErrorKind.ServerError, reason, System.Net.HttpStatusCode.BadGateway));
+        }
+
+        if (_pendingPolls.TryGetValue(playlistUrl, out var pending) && pending > 0)
+        {
+            _pendingPolls[playlistUrl] = pending - 1;
+            return Task.FromResult(PlaylistSnapshotPoll.Pending(TimeSpan.FromSeconds(7)));
+        }
+
+        return _playlists.TryGetValue(playlistUrl, out var snapshot)
+            ? Task.FromResult(PlaylistSnapshotPoll.Ready(snapshot))
+            : Task.FromException<PlaylistSnapshotPoll>(new SyncApiException(SyncApiErrorKind.ServerError, "unknown playlist"));
+    }
+
+    public async Task<Guid> CreateJobAsync(CreateJobRequest request, CancellationToken cancellationToken = default)
+    {
+        if (HoldJobs is { } hold)
+        {
+            await hold.Task.WaitAsync(cancellationToken);
+        }
+
+        lock (CreatedJobs)
+        {
+            CreatedJobs.Add(request);
+        }
+
+        var snapshot = _playlists[request.Url];
+        var files = new List<TrackFileDto>();
+        foreach (var id in request.TrackIds ?? [])
+        {
+            if (UndeliverableTrackIds.Contains(id))
+            {
+                continue;
+            }
+
+            var track = snapshot.Tracks.First(t => t.TrackId == id);
+            var fileName = $"{track.Artists[0]} - {track.Title}.mp3";
+            files.Add(new TrackFileDto(fileName, Encoding.UTF8.GetByteCount(Content(fileName)), "sha-" + id, id));
+        }
+
+        if (AddFileWithoutTrackId)
+        {
+            files.Add(new TrackFileDto("Unknown - Stray.mp3", 5, "sha-stray"));
+        }
+
+        var jobId = Guid.NewGuid();
+        _jobs[jobId] = (files, request.TrackIds?.Count ?? 0, 0);
+        return jobId;
+    }
+
+    public Task<JobStatusResponse> GetJobStatusAsync(Guid jobId, CancellationToken cancellationToken = default)
+    {
+        var job = _jobs[jobId];
+        _jobs[jobId] = job with { StatusCalls = job.StatusCalls + 1 };
+        if (job.StatusCalls == 0)
+        {
+            return Task.FromResult(new JobStatusResponse(jobId, JobStatus.Running, job.Requested, 0, "downloading", []));
+        }
+
+        var status = job.Files.Count(f => f.TrackId is not null) == job.Requested ? JobStatus.Completed : JobStatus.PartiallyCompleted;
+        return Task.FromResult(new JobStatusResponse(jobId, status, job.Requested, job.Files.Count, "done", job.Files));
+    }
+
+    public Task DeleteJobAsync(Guid jobId, CancellationToken cancellationToken = default)
+    {
+        lock (DeletedJobs)
+        {
+            DeletedJobs.Add(jobId);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task<string> UpdateToolsAsync(CancellationToken cancellationToken = default) => Task.FromResult("OK");
+
+    public async Task<string> DownloadFileAsync(Guid jobId, string fileName, Stream destination, string? expectedSha256 = null,
+        IProgress<long>? bytesDownloadedProgress = null, CancellationToken cancellationToken = default)
+    {
+        var bytes = Encoding.UTF8.GetBytes(Content(fileName));
+        await destination.WriteAsync(bytes, cancellationToken);
+        return expectedSha256 ?? string.Empty;
+    }
+
+    public static string Content(string fileName) => "audio:" + fileName;
+}
+
+/// <summary>Udawana biblioteka All: zapamiętuje zapisane pliki; nazwa „po oczyszczeniu” ma zamienione ':' na '-'.</summary>
+internal sealed class RecordingTrackLibrary : IPlaylistTrackLibrary
+{
+    public ConcurrentDictionary<string, string> Files { get; } = new(StringComparer.Ordinal);
+    public HashSet<string> FailingFileNames { get; } = new(StringComparer.Ordinal);
+
+    public async Task<string> SaveTrackAsync(Stream content, string fileName, string mimeType, CancellationToken cancellationToken = default)
+    {
+        if (FailingFileNames.Contains(fileName))
+        {
+            throw new IOException("MediaStore insert failed");
+        }
+
+        using var reader = new StreamReader(content, Encoding.UTF8);
+        var text = await reader.ReadToEndAsync(cancellationToken);
+        var stored = fileName.Replace(':', '-');
+        Files[stored] = text;
+        return stored;
+    }
+}
+
+/// <summary>Udawane pliki .m3u8 w Music/MusicSync.</summary>
+internal sealed class RecordingPlaylistFiles : IPlaylistFileStore
+{
+    public ConcurrentDictionary<string, string> Files { get; } = new(StringComparer.OrdinalIgnoreCase);
+    public List<string> Writes { get; } = [];
+    public List<string> Deletes { get; } = [];
+    public HashSet<string> FailingFileNames { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public Task WriteAsync(string fileName, string content, CancellationToken cancellationToken = default)
+    {
+        if (FailingFileNames.Contains(fileName))
+        {
+            return Task.FromException(new IOException("cannot write " + fileName));
+        }
+
+        lock (Writes)
+        {
+            Writes.Add(fileName);
+        }
+
+        Files[fileName] = content;
+        return Task.CompletedTask;
+    }
+
+    public Task DeleteAsync(string fileName, CancellationToken cancellationToken = default)
+    {
+        lock (Deletes)
+        {
+            Deletes.Add(fileName);
+        }
+
+        Files.TryRemove(fileName, out _);
+        return Task.CompletedTask;
+    }
+}
+
+/// <summary>Zapamiętuje wywołania usługi pierwszego planu.</summary>
+internal sealed class RecordingForeground : ISyncForegroundService
+{
+    public List<string> Calls { get; } = [];
+
+    public void StartOrUpdate(SyncNotificationState state)
+    {
+        lock (Calls)
+        {
+            Calls.Add("start:" + state.Text);
+        }
+    }
+
+    public void Stop()
+    {
+        lock (Calls)
+        {
+            Calls.Add("stop");
+        }
+    }
+}
