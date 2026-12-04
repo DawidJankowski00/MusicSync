@@ -7,6 +7,26 @@ using MusicSync.Shared;
 namespace MusicSync.PcServer.Providers;
 
 /// <summary>
+/// Rozszerzenie <see cref="IDownloadProvider"/> dla silników potrafiących pobrać tylko wybrane utwory z playlisty.
+/// </summary>
+public interface ITrackSelectionDownloadProvider : IDownloadProvider
+{
+    /// <summary>
+    /// Pobiera wyłącznie wskazane <paramref name="trackIds"/>. Parametr <paramref name="playlistUrl"/>
+    /// jest walidowany jako adres <c>http(s)://</c> dla kontekstu zadania, natomiast silnik pobiera
+    /// pojedyncze adresy <c>https://open.spotify.com/track/{id}</c> bez weryfikacji przynależności
+    /// utworów do playlisty po stronie serwera.
+    /// </summary>
+    Task<DownloadResult> DownloadTracksAsync(
+        string playlistUrl,
+        IReadOnlyList<string> trackIds,
+        string outputDirectory,
+        string audioFormat,
+        IProgress<DownloadProgress>? progress = null,
+        CancellationToken cancellationToken = default);
+}
+
+/// <summary>
 /// Konfiguracja procesu CLI <c>spotdl</c> dla <see cref="SpotDlProvider"/>.
 /// </summary>
 public sealed class SpotDlProviderOptions
@@ -21,11 +41,13 @@ public sealed class SpotDlProviderOptions
 }
 
 /// <summary>
-/// Silnik 1 (<see cref="DownloadEngine.SpotDl"/>): uruchamia <c>spotdl download</c> z szablonem nazwy i formatem,
-/// raportuje postęp z wyjścia procesu oraz zlicza gotowe pliki audio w katalogu zadania.
+/// Silnik 1 (<see cref="DownloadEngine.SpotDl"/>): uruchamia <c>spotdl download</c> z szablonem nazwy, formatem
+/// oraz zapisem metadanych <c>--save-file</c> (do odczytu <c>trackId</c>), raportuje postęp i zlicza gotowe pliki.
 /// </summary>
-public sealed partial class SpotDlProvider : IDownloadProvider
+public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
 {
+    public const string MetadataFileName = "job.spotdl";
+
     private static readonly HashSet<string> AllowedAudioExtensions = new(StringComparer.OrdinalIgnoreCase)
     {
         ".mp3",
@@ -40,8 +62,14 @@ public sealed partial class SpotDlProvider : IDownloadProvider
     [GeneratedRegex(@"^[a-zA-Z0-9]+$", RegexOptions.CultureInvariant)]
     private static partial Regex AudioFormatRegex();
 
+    [GeneratedRegex(@"^[A-Za-z0-9]{22}$", RegexOptions.CultureInvariant)]
+    private static partial Regex SpotifyTrackIdRegex();
+
     [GeneratedRegex(@"Found\s+(\d+)\s+songs?\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
     private static partial Regex FoundSongsRegex();
+
+    [GeneratedRegex(@"^\s*Saved\s+\d+\s+songs?\s+to\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex SavedSongsToRegex();
 
     private readonly SpotDlProviderOptions _options;
     private readonly IStreamingProcessRunner _processRunner;
@@ -59,7 +87,204 @@ public sealed partial class SpotDlProvider : IDownloadProvider
 
     public DownloadEngine Engine => DownloadEngine.SpotDl;
 
-    public IReadOnlyList<string> BuildArguments(string url, string outputDirectory, string audioFormat)
+    public IReadOnlyList<string> BuildArguments(string url, string outputDirectory, string audioFormat) =>
+        BuildArguments([url], outputDirectory, audioFormat);
+
+    public IReadOnlyList<string> BuildArguments(
+        IReadOnlyList<string> inputs,
+        string outputDirectory,
+        string audioFormat,
+        string? saveFilePath = null)
+    {
+        ArgumentNullException.ThrowIfNull(inputs);
+        if (inputs.Count == 0)
+        {
+            throw new ArgumentException("At least one input URL is required.", nameof(inputs));
+        }
+
+        if (string.IsNullOrWhiteSpace(outputDirectory) || outputDirectory.Contains('\0'))
+        {
+            throw new ArgumentException("Output directory is invalid.", nameof(outputDirectory));
+        }
+
+        if (string.IsNullOrWhiteSpace(audioFormat) || !AudioFormatRegex().IsMatch(audioFormat.Trim()))
+        {
+            throw new ArgumentException($"Invalid audio format '{audioFormat}'.", nameof(audioFormat));
+        }
+
+        if (saveFilePath is not null && (string.IsNullOrWhiteSpace(saveFilePath) || saveFilePath.Contains('\0')))
+        {
+            throw new ArgumentException("Save file path is invalid.", nameof(saveFilePath));
+        }
+
+        var validatedInputs = new List<string>(inputs.Count);
+        foreach (var rawUrl in inputs)
+        {
+            validatedInputs.Add(ValidateDownloadUrl(rawUrl));
+        }
+
+        var args = new List<string>(_options.PrefixArguments.Count + validatedInputs.Count + 10);
+        args.AddRange(_options.PrefixArguments);
+        args.Add("download");
+        args.AddRange(validatedInputs);
+        args.Add("--output");
+        args.Add(Path.Combine(outputDirectory, _options.OutputTemplate));
+        args.Add("--format");
+        args.Add(audioFormat.Trim().ToLowerInvariant());
+
+        if (!string.IsNullOrWhiteSpace(saveFilePath))
+        {
+            args.Add("--save-file");
+            args.Add(saveFilePath);
+        }
+
+        if (!string.IsNullOrWhiteSpace(_options.FfmpegPath))
+        {
+            args.Add("--ffmpeg");
+            args.Add(_options.FfmpegPath.Trim());
+        }
+
+        return args;
+    }
+
+    public IReadOnlyList<string> BuildTrackDownloadArguments(
+        IReadOnlyList<string> trackIds,
+        string outputDirectory,
+        string audioFormat,
+        string? saveFilePath = null)
+    {
+        var trackUrls = BuildTrackUrls(trackIds);
+        return BuildArguments(trackUrls, outputDirectory, audioFormat, saveFilePath);
+    }
+
+    public Task<DownloadResult> DownloadAsync(
+        string url,
+        string outputDirectory,
+        string audioFormat,
+        IProgress<DownloadProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        var saveFilePath = Path.Combine(outputDirectory, MetadataFileName);
+        var arguments = BuildArguments([url], outputDirectory, audioFormat, saveFilePath);
+        return RunDownloadAsync(arguments, outputDirectory, initialExpectedTotal: 0, progress, cancellationToken);
+    }
+
+    public Task<DownloadResult> DownloadTracksAsync(
+        string playlistUrl,
+        IReadOnlyList<string> trackIds,
+        string outputDirectory,
+        string audioFormat,
+        IProgress<DownloadProgress>? progress = null,
+        CancellationToken cancellationToken = default)
+    {
+        _ = ValidateDownloadUrl(playlistUrl);
+        var trackUrls = BuildTrackUrls(trackIds);
+        var saveFilePath = Path.Combine(outputDirectory, MetadataFileName);
+        var arguments = BuildArguments(trackUrls, outputDirectory, audioFormat, saveFilePath);
+        return RunDownloadAsync(arguments, outputDirectory, initialExpectedTotal: trackUrls.Count, progress, cancellationToken);
+    }
+
+    private async Task<DownloadResult> RunDownloadAsync(
+        IReadOnlyList<string> arguments,
+        string outputDirectory,
+        int initialExpectedTotal,
+        IProgress<DownloadProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        Directory.CreateDirectory(outputDirectory);
+
+        var progressGate = new Lock();
+        var discoveredTotal = initialExpectedTotal;
+        var ignoringSaveFileOutput = false;
+        string? lastLine = null;
+
+        ProcessRunResult runResult;
+        try
+        {
+            runResult = await _processRunner.RunAsync(
+                _options.ExecutablePath,
+                arguments,
+                outputDirectory,
+                line =>
+                {
+                    int snapshotTotal;
+                    int readyNow;
+                    bool ignoreLine;
+
+                    lock (progressGate)
+                    {
+                        ignoreLine = false;
+                        if (SavedSongsToRegex().IsMatch(line) ||
+                            ((ignoringSaveFileOutput || line.TrimEnd().EndsWith(".spotdl", StringComparison.OrdinalIgnoreCase)) &&
+                             line.Contains(MetadataFileName, StringComparison.OrdinalIgnoreCase)))
+                        {
+                            ignoringSaveFileOutput = true;
+                            ignoreLine = true;
+                        }
+                        else if (ignoringSaveFileOutput)
+                        {
+                            if (IsErrorOrStatusLine(line))
+                            {
+                                ignoringSaveFileOutput = false;
+                            }
+                            else
+                            {
+                                ignoreLine = true;
+                            }
+                        }
+
+                        if (!ignoreLine)
+                        {
+                            lastLine = line;
+                        }
+
+                        var match = FoundSongsRegex().Match(line);
+                        if (match.Success && int.TryParse(match.Groups[1].Value, out var parsedTotal) && parsedTotal > 0)
+                        {
+                            discoveredTotal = parsedTotal;
+                        }
+
+                        readyNow = CountReadyAudioFiles(outputDirectory);
+                        snapshotTotal = Math.Max(discoveredTotal, readyNow);
+                    }
+
+                    if (!ignoreLine)
+                    {
+                        progress?.Report(new DownloadProgress(snapshotTotal, readyNow, line));
+                    }
+                },
+                cancellationToken).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (ex is Win32Exception or FileNotFoundException)
+        {
+            _logger.LogWarning(ex, "Nie udało się uruchomić procesu spotDL ({Executable}).", _options.ExecutablePath);
+            return new DownloadResult(
+                DownloadOutcome.Failed,
+                0,
+                $"Nie znaleziono programu '{_options.ExecutablePath}'. Zainstaluj Python 3.10+ oraz uruchom: pip install spotdl");
+        }
+
+        var readyFiles = CountReadyAudioFiles(outputDirectory);
+        var totalFiles = Math.Max(discoveredTotal, readyFiles);
+        var lastMessage = lastLine
+                          ?? (runResult.ExitCode == 0
+                              ? "Pobieranie zakończone."
+                              : runResult.LastErrorLine
+                                ?? runResult.LastOutputLine
+                                ?? $"Proces spotDL zakończył się kodem {runResult.ExitCode}.");
+
+        var outcome = DetermineOutcome(runResult.ExitCode, discoveredTotal, readyFiles);
+        return new DownloadResult(outcome, totalFiles, lastMessage);
+    }
+
+    private static bool IsErrorOrStatusLine(string line) =>
+        line.Contains("Error", StringComparison.OrdinalIgnoreCase) ||
+        line.Contains("Exception", StringComparison.OrdinalIgnoreCase) ||
+        line.Contains("Downloaded", StringComparison.OrdinalIgnoreCase) ||
+        line.Contains("Skipping", StringComparison.OrdinalIgnoreCase) ||
+        line.Contains("Found", StringComparison.OrdinalIgnoreCase);
+
+    private static string ValidateDownloadUrl(string url)
     {
         if (string.IsNullOrWhiteSpace(url))
         {
@@ -78,97 +303,39 @@ public sealed partial class SpotDlProvider : IDownloadProvider
             throw new ArgumentException($"Unsupported download URL '{url}'. Expected http:// or https://.", nameof(url));
         }
 
-        if (string.IsNullOrWhiteSpace(outputDirectory) || outputDirectory.Contains('\0'))
-        {
-            throw new ArgumentException("Output directory is invalid.", nameof(outputDirectory));
-        }
-
-        if (string.IsNullOrWhiteSpace(audioFormat) || !AudioFormatRegex().IsMatch(audioFormat.Trim()))
-        {
-            throw new ArgumentException($"Invalid audio format '{audioFormat}'.", nameof(audioFormat));
-        }
-
-        var args = new List<string>(_options.PrefixArguments.Count + 8);
-        args.AddRange(_options.PrefixArguments);
-        args.Add("download");
-        args.Add(trimmedUrl);
-        args.Add("--output");
-        args.Add(Path.Combine(outputDirectory, _options.OutputTemplate));
-        args.Add("--format");
-        args.Add(audioFormat.Trim().ToLowerInvariant());
-
-        if (!string.IsNullOrWhiteSpace(_options.FfmpegPath))
-        {
-            args.Add("--ffmpeg");
-            args.Add(_options.FfmpegPath.Trim());
-        }
-
-        return args;
+        return trimmedUrl;
     }
 
-    public async Task<DownloadResult> DownloadAsync(
-        string url,
-        string outputDirectory,
-        string audioFormat,
-        IProgress<DownloadProgress>? progress = null,
-        CancellationToken cancellationToken = default)
+    private static List<string> BuildTrackUrls(IReadOnlyList<string> trackIds)
     {
-        var arguments = BuildArguments(url, outputDirectory, audioFormat);
-        Directory.CreateDirectory(outputDirectory);
-
-        var progressGate = new Lock();
-        var discoveredTotal = 0;
-        string? lastLine = null;
-
-        ProcessRunResult runResult;
-        try
+        ArgumentNullException.ThrowIfNull(trackIds);
+        if (trackIds.Count == 0)
         {
-            runResult = await _processRunner.RunAsync(
-                _options.ExecutablePath,
-                arguments,
-                outputDirectory,
-                line =>
-                {
-                    int snapshotTotal;
-                    int readyNow;
-
-                    lock (progressGate)
-                    {
-                        lastLine = line;
-                        var match = FoundSongsRegex().Match(line);
-                        if (match.Success && int.TryParse(match.Groups[1].Value, out var parsedTotal) && parsedTotal > 0)
-                        {
-                            discoveredTotal = parsedTotal;
-                        }
-
-                        readyNow = CountReadyAudioFiles(outputDirectory);
-                        snapshotTotal = Math.Max(discoveredTotal, readyNow);
-                    }
-
-                    progress?.Report(new DownloadProgress(snapshotTotal, readyNow, line));
-                },
-                cancellationToken).ConfigureAwait(false);
-        }
-        catch (Exception ex) when (ex is Win32Exception or FileNotFoundException)
-        {
-            _logger.LogWarning(ex, "Nie udało się uruchomić procesu spotDL ({Executable}).", _options.ExecutablePath);
-            return new DownloadResult(
-                DownloadOutcome.Failed,
-                0,
-                $"Nie znaleziono programu '{_options.ExecutablePath}'. Zainstaluj Python 3.10+ oraz uruchom: pip install spotdl");
+            throw new ArgumentException("At least one Spotify track ID is required.", nameof(trackIds));
         }
 
-        var readyFiles = CountReadyAudioFiles(outputDirectory);
-        var totalFiles = Math.Max(discoveredTotal, readyFiles);
-        var lastMessage = lastLine
-                          ?? runResult.LastErrorLine
-                          ?? runResult.LastOutputLine
-                          ?? (runResult.ExitCode == 0
-                              ? "Pobieranie zakończone."
-                              : $"Proces spotDL zakończył się kodem {runResult.ExitCode}.");
+        var seen = new HashSet<string>(StringComparer.Ordinal);
+        var trackUrls = new List<string>(trackIds.Count);
+        foreach (var rawId in trackIds)
+        {
+            if (string.IsNullOrWhiteSpace(rawId))
+            {
+                throw new ArgumentException("Track ID cannot be empty.", nameof(trackIds));
+            }
 
-        var outcome = DetermineOutcome(runResult.ExitCode, discoveredTotal, readyFiles);
-        return new DownloadResult(outcome, totalFiles, lastMessage);
+            var trimmed = rawId.Trim();
+            if (!SpotifyTrackIdRegex().IsMatch(trimmed))
+            {
+                throw new ArgumentException($"Invalid Spotify track ID '{rawId}'.", nameof(trackIds));
+            }
+
+            if (seen.Add(trimmed))
+            {
+                trackUrls.Add($"https://open.spotify.com/track/{trimmed}");
+            }
+        }
+
+        return trackUrls;
     }
 
     private static DownloadOutcome DetermineOutcome(int exitCode, int discoveredTotal, int readyFiles)
