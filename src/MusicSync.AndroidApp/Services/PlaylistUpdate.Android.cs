@@ -32,8 +32,8 @@ public sealed class MediaStorePlaylistFileStore : IPlaylistFileStore
         _writer = new MediaStorePlaylistWriter(resolver ?? throw new ArgumentNullException(nameof(resolver)));
     }
 
-    public async Task WriteAsync(string fileName, string content, CancellationToken cancellationToken = default) =>
-        await _writer.WriteAsync(fileName, content, cancellationToken).ConfigureAwait(false);
+    public async Task<string> WriteAsync(string fileName, string content, CancellationToken cancellationToken = default) =>
+        (await _writer.WriteAsync(fileName, content, cancellationToken).ConfigureAwait(false)).FileName;
 
     public Task DeleteAsync(string fileName, CancellationToken cancellationToken = default)
     {

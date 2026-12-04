@@ -15,8 +15,11 @@ public interface IPlaylistTrackLibrary
 /// <summary>Pliki playlist <c>.m3u8</c> w <c>Music/MusicSync</c> (na Androidzie: MediaStore).</summary>
 public interface IPlaylistFileStore
 {
-    /// <summary>Tworzy albo nadpisuje plik playlisty.</summary>
-    Task WriteAsync(string fileName, string content, CancellationToken cancellationToken = default);
+    /// <summary>
+    /// Tworzy albo nadpisuje plik playlisty i zwraca nazwę, pod którą naprawdę leży (MediaStore może dodać
+    /// „ (1)”, gdy plik o tej nazwie należy do innej instalacji aplikacji); ta nazwa trafia do indeksu.
+    /// </summary>
+    Task<string> WriteAsync(string fileName, string content, CancellationToken cancellationToken = default);
 
     /// <summary>Usuwa własny plik playlisty (po zmianie nazwy playlisty); brak pliku nie jest błędem.</summary>
     Task DeleteAsync(string fileName, CancellationToken cancellationToken = default);
@@ -198,10 +201,14 @@ public sealed class PlaylistUpdateService
         }
 
         OnChanged();
-        // Kolejne uruchomienie (np. udostępnienie playlisty w trakcie aktualizacji) czeka na swoją kolej.
-        await _runGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var acquired = false;
         try
         {
+            // Kolejne uruchomienie (np. udostępnienie playlisty w trakcie aktualizacji) czeka na swoją kolej.
+            // Anulowanie w kolejce też musi zdjąć licznik pracy (finally poniżej), inaczej IsRunning zostaje true.
+            await _runGate.WaitAsync(cancellationToken).ConfigureAwait(false);
+            acquired = true;
+
             LibraryIndex index;
             try
             {
@@ -244,7 +251,11 @@ public sealed class PlaylistUpdateService
         }
         finally
         {
-            _runGate.Release();
+            if (acquired)
+            {
+                _runGate.Release();
+            }
+
             bool last;
             lock (_stateLock)
             {
@@ -285,10 +296,15 @@ public sealed class PlaylistUpdateService
                     .ConfigureAwait(false);
             }
 
-            var fileName = M3uWriter.ResolvePlaylistFileName(index, diff.PlaylistUrl, diff.PlaylistName);
             var previousFileName = previous is null
                 ? null
                 : previous.FileName ?? M3uWriter.BuildPlaylistFileName(previous.Name);
+            // Bez zmiany nazwy w Spotify zostaje nazwa, pod którą plik naprawdę leży (MediaStore mógł nadać
+            // „Chill (1).m3u8”, gdy „Chill.m3u8” należał do innej instalacji) — przeliczenie dałoby co raz nowy plik.
+            var fileName = previous?.FileName is { Length: > 0 } storedName &&
+                           string.Equals(previous.Name, diff.PlaylistName, StringComparison.Ordinal)
+                ? storedName
+                : M3uWriter.ResolvePlaylistFileName(index, diff.PlaylistUrl, diff.PlaylistName);
             var renamed = previousFileName is not null &&
                           !string.Equals(previousFileName, fileName, StringComparison.OrdinalIgnoreCase);
 
@@ -299,10 +315,16 @@ public sealed class PlaylistUpdateService
             {
                 Report(position, count, displayName, "Zapisuję plik playlisty…");
                 var content = M3uWriter.FormatForPlaylist(index, diff.OrderedTrackIds);
-                await _playlistFiles.WriteAsync(fileName, content, cancellationToken).ConfigureAwait(false);
-                if (renamed)
+                var written = await _playlistFiles.WriteAsync(fileName, content, cancellationToken).ConfigureAwait(false);
+                if (!string.IsNullOrWhiteSpace(written))
                 {
-                    await TryDeleteOldPlaylistFileAsync(previousFileName!, cancellationToken).ConfigureAwait(false);
+                    fileName = written;
+                }
+
+                if (previousFileName is not null &&
+                    !string.Equals(previousFileName, fileName, StringComparison.OrdinalIgnoreCase))
+                {
+                    await TryDeleteOldPlaylistFileAsync(previousFileName, cancellationToken).ConfigureAwait(false);
                 }
             }
 
@@ -491,6 +513,9 @@ public sealed class PlaylistUpdateService
                 }
                 catch (Exception ex) when (RetryPolicy.IsTransient(ex) && attempt < maxAttempts && !cancellationToken.IsCancellationRequested)
                 {
+                    // Zerwane połączenie: część pliku zostaje w temp, a kolejna próba wznawia od jej długości (Range
+                    // w DownloadFileAsync). Niezgodna suma SHA-256 znaczy, że te bajty są złe — wtedy zaczynamy od zera.
+                    // Po ostatniej nieudanej próbie plik tymczasowy kasuje finally poniżej.
                     if (ex is SyncApiException { Kind: SyncApiErrorKind.ChecksumMismatch })
                     {
                         temp.SetLength(0);
@@ -532,7 +557,9 @@ public sealed class PlaylistUpdateService
     /// <summary>Czy link prowadzi do playlisty Spotify (album i utwór idą zwykłym zadaniem do folderu).</summary>
     public static bool IsPlaylistUrl(string? url)
     {
+        // Tylko https, tak jak serwer PC (PlaylistSnapshotParser) — inny link poszedłby do odczytu składu i dostał 400.
         if (!Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri) ||
+            uri.Scheme != Uri.UriSchemeHttps ||
             !string.Equals(uri.Host, "open.spotify.com", StringComparison.OrdinalIgnoreCase))
         {
             return false;

@@ -437,7 +437,63 @@ public sealed class PlaylistUpdateServiceTests : IDisposable
         Assert.Equal(["Alpha", "Beta"], (await _store.LoadAsync()).Playlists.Select(p => p.Name));
     }
 
+    [Fact]
+    public async Task Run_cancelled_while_waiting_in_the_queue_does_not_leave_the_service_running()
+    {
+        var a = Url('A');
+        var b = Url('B');
+        _server.SetPlaylist(a, "Alpha", Track("a1"));
+        _server.SetPlaylist(b, "Beta", Track("b1"));
+        _server.HoldJobs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var service = CreateService();
+        using var cancelQueued = new CancellationTokenSource();
+
+        var first = service.AddPlaylistAsync(a);
+        var queued = service.AddPlaylistAsync(b, cancelQueued.Token);
+        cancelQueued.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => queued);
+        Assert.True(service.IsRunning); // pierwsza praca nadal trwa
+
+        _server.HoldJobs.SetResult();
+        await first;
+
+        Assert.False(service.IsRunning);
+        Assert.Equal("stop", _foreground.Calls[^1]);
+        Assert.Equal(["Alpha"], (await _store.LoadAsync()).Playlists.Select(p => p.Name));
+
+        // Kolejka nie została zablokowana: następne uruchomienie przechodzi normalnie.
+        _server.HoldJobs = null;
+        var next = await service.AddPlaylistAsync(b);
+        Assert.Equal(PlaylistUpdateOutcome.Updated, next.Outcome);
+        Assert.False(service.IsRunning);
+    }
+
+    [Fact]
+    public async Task Name_assigned_by_the_store_is_saved_and_reused_instead_of_creating_new_files()
+    {
+        var url = Url('A');
+        _server.SetPlaylist(url, "Chill", Track("a1"));
+        _playlistFiles.ForeignFileNames.Add("Chill.m3u8"); // np. plik z poprzedniej instalacji aplikacji
+        var service = CreateService();
+
+        await service.AddPlaylistAsync(url);
+
+        Assert.Equal("Chill (1).m3u8", (await _store.LoadAsync()).Playlists[0].FileName);
+
+        _playlistFiles.Writes.Clear();
+        _server.SetPlaylist(url, "Chill", Track("a1"), Track("a2"));
+        var result = Assert.Single(await service.UpdateAllAsync());
+
+        Assert.Equal(PlaylistUpdateOutcome.Updated, result.Outcome);
+        Assert.Equal(["Chill (1).m3u8"], _playlistFiles.Writes);
+        Assert.Empty(_playlistFiles.Deletes);
+        Assert.Equal(["Chill (1).m3u8"], _playlistFiles.Files.Keys);
+        Assert.Equal(["All/Artist a1 - Song a1.mp3", "All/Artist a2 - Song a2.mp3"], PathsIn(_playlistFiles.Files["Chill (1).m3u8"]));
+        Assert.Equal("Chill (1).m3u8", (await _store.LoadAsync()).Playlists[0].FileName);
+    }
+
     [Theory]
+    [InlineData("http://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", false)]
     [InlineData("https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M", true)]
     [InlineData("https://open.spotify.com/intl-pl/playlist/37i9dQZF1DXcBWIGoYBM5M?si=abc", true)]
     [InlineData("https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy", false)]

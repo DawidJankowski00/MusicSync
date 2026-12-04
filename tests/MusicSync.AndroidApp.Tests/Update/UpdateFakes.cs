@@ -171,11 +171,17 @@ internal sealed class RecordingPlaylistFiles : IPlaylistFileStore
     public List<string> Deletes { get; } = [];
     public HashSet<string> FailingFileNames { get; } = new(StringComparer.OrdinalIgnoreCase);
 
-    public Task WriteAsync(string fileName, string content, CancellationToken cancellationToken = default)
+    /// <summary>
+    /// Nazwy zajęte przez pliki innej instalacji: zapis pod taką nazwą dostaje (jak w MediaStore) „ (1)”.
+    /// Zapis pod nazwą, którą już mamy w <see cref="Files"/>, nadpisuje własny plik.
+    /// </summary>
+    public HashSet<string> ForeignFileNames { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public Task<string> WriteAsync(string fileName, string content, CancellationToken cancellationToken = default)
     {
         if (FailingFileNames.Contains(fileName))
         {
-            return Task.FromException(new IOException("cannot write " + fileName));
+            return Task.FromException<string>(new IOException("cannot write " + fileName));
         }
 
         lock (Writes)
@@ -183,8 +189,14 @@ internal sealed class RecordingPlaylistFiles : IPlaylistFileStore
             Writes.Add(fileName);
         }
 
-        Files[fileName] = content;
-        return Task.CompletedTask;
+        var stored = fileName;
+        if (ForeignFileNames.Contains(fileName) && !Files.ContainsKey(fileName))
+        {
+            stored = Path.GetFileNameWithoutExtension(fileName) + " (1)" + Path.GetExtension(fileName);
+        }
+
+        Files[stored] = content;
+        return Task.FromResult(stored);
     }
 
     public Task DeleteAsync(string fileName, CancellationToken cancellationToken = default)
