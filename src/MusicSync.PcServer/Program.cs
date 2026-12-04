@@ -48,14 +48,34 @@ builder.Services.AddJobCleanup(builder.Configuration);
 // Silnik 1 (spotDL) jest domyślnym silnikiem serwera: obsługuje zadania z "engine": "spotDl".
 // Sekcja SpotDl w appsettings(.Local).json może nadpisać program i FFmpeg; bez niej używane są
 // spotdl/FFmpeg z katalogu tools/ (jeśli tam są), a w przeciwnym razie z PATH.
-builder.Services.AddKeyedSingleton<IDownloadProvider>(DownloadEngine.SpotDl, (sp, _) =>
+builder.Services.AddSingleton(sp =>
 {
     var section = sp.GetRequiredService<IConfiguration>().GetSection("SpotDl");
     var options = section.Get<SpotDlProviderOptions>() ?? new SpotDlProviderOptions();
     var toolsDirectory = sp.GetRequiredService<IOptions<ToolBootstrapperOptions>>().Value.ToolsDirectory;
     ApplyLocalToolDefaults(options, section, toolsDirectory);
-    return new SpotDlProvider(options, new ProcessRunner(), sp.GetRequiredService<ILogger<SpotDlProvider>>());
+    return options;
 });
+builder.Services.AddKeyedSingleton<IDownloadProvider>(DownloadEngine.SpotDl, (sp, _) =>
+    new SpotDlProvider(
+        sp.GetRequiredService<SpotDlProviderOptions>(),
+        new ProcessRunner(),
+        sp.GetRequiredService<ILogger<SpotDlProvider>>()));
+
+// Odczyt aktualnego składu playlisty (spotdl save) dla aktualizacji żywych playlist na telefonie.
+builder.Services.AddSingleton(sp =>
+    sp.GetRequiredService<IConfiguration>().GetSection(PlaylistSnapshotOptions.SectionName).Get<PlaylistSnapshotOptions>()
+    ?? new PlaylistSnapshotOptions());
+builder.Services.AddSingleton<IPlaylistReader>(sp => new PlaylistReader(
+    sp.GetRequiredService<SpotDlProviderOptions>(),
+    sp.GetRequiredService<PlaylistSnapshotOptions>(),
+    new ProcessRunner(),
+    sp.GetRequiredService<ILogger<PlaylistReader>>()));
+builder.Services.AddSingleton(sp => new PlaylistSnapshotService(
+    sp.GetRequiredService<IPlaylistReader>(),
+    sp.GetRequiredService<PlaylistSnapshotOptions>(),
+    TimeProvider.System,
+    sp.GetRequiredService<ILogger<PlaylistSnapshotService>>()));
 builder.Services.AddSingleton(sp => new JobQueueOptions
 {
     DownloadsDirectory = sp.GetRequiredService<IOptions<ServerOptions>>().Value.WorkDirectory
@@ -81,6 +101,7 @@ app.UseMiddleware<ApiKeyMiddleware>();
 app.MapHealthEndpoints();
 app.MapJobsEndpoints();
 app.MapToolsEndpoints();
+app.MapPlaylistsEndpoints();
 
 app.Run();
 
