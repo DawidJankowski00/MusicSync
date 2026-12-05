@@ -1,15 +1,17 @@
 # Architektura MusicSync
 
-Dokument opisuje strukturę rozwiązania, przepływ danych między telefonem i serwerem PC, kontrakt REST API z przykładami JSON opartymi o DTO z `MusicSync.Shared` oraz sposób dodania nowego silnika pobierania (`IDownloadProvider`).
+Dokument opisuje strukturę rozwiązania, przepływ danych między telefonem i serwerem PC, kontrakt REST API z przykładami JSON opartymi o DTO z `MusicSync.Shared`, aktualizację playlist (wspólna biblioteka `All` + pliki `.m3u8`) oraz sposób dodania nowego silnika pobierania (`IDownloadProvider`).
 
 ## Struktura rozwiązania (`MusicSync.sln`)
 
-- `src/MusicSync.Shared` (`net10.0`) — wspólne kontrakty HTTP/JSON (`CreateJobRequest`, `HealthResponse`, `JobStatusResponse`, `TrackFileDto`, `DownloadEngine`, `JobStatus`, `MusicSyncJson`, `CamelCaseEnumConverter`).
-- `src/MusicSync.PcServer` (`net10.0`) — serwer ASP.NET Core Minimal API na Windows: uwierzytelnianie `ApiKeyMiddleware`, endpointy REST (`Health`, `Jobs`, `Tools`), kolejka `JobQueueService`, magazynowanie stanu `JobStateStore`, silniki pobierania (`SpotDlProvider`, `SpotifyDirectProvider`), obsługa narzędzi (`ToolBootstrapper`, `ToolUpdateService`).
-- `src/MusicSync.AndroidApp` (`net10.0-android`) — aplikacja .NET MAUI (Android 10+): odbieranie linków z akcji **Udostępnij** (`MainActivity`), ekran główny i ustawień (`MainViewModel`, `SettingsViewModel`), klient HTTP z obsługą wznowienia `Range` i SHA-256 (`SyncApiClient`), orkiestrator synchronizacji (`SyncOrchestrator`), zapis do biblioteki przez `MediaStore` (`MediaStoreSaver`).
+- `src/MusicSync.Shared` (`net10.0`) — wspólne kontrakty HTTP/JSON (`CreateJobRequest`, `HealthResponse`, `JobStatusResponse`, `TrackFileDto`, `PlaylistSnapshotResponse`, `PlaylistTrackDto`, `DownloadEngine`, `JobStatus`, `MusicSyncJson`, `CamelCaseEnumConverter`).
+- `src/MusicSync.PcServer` (`net10.0`) — serwer ASP.NET Core Minimal API na Windows: uwierzytelnianie `ApiKeyMiddleware`, endpointy REST (`Health`, `Jobs`, `Playlists`, `Tools`), kolejka `JobQueueService`, magazynowanie stanu `JobStateStore`, silniki pobierania (`SpotDlProvider`, `SpotifyDirectProvider`), odczyt składu playlisty (`PlaylistSnapshotService`, `PlaylistReader`, `PlaylistSnapshotParser`), obsługa narzędzi (`ToolBootstrapper`, `ToolUpdateService`).
+- `src/MusicSync.AndroidApp` (`net10.0-android`) — aplikacja .NET MAUI (Android 10+): odbieranie linków z akcji **Udostępnij** (`MainActivity`), ekran główny i ustawień (`MainViewModel`, `SettingsViewModel`), klient HTTP z obsługą wznowienia `Range` i SHA-256 (`SyncApiClient`), orkiestrator synchronizacji albumów i utworów (`SyncOrchestrator`), zapis do biblioteki przez `MediaStore` (`MediaStoreSaver`), aktualizacja playlist (`PlaylistUpdateService`, `LibraryIndex`, `PlaylistDiff`, `M3uWriter`, `MediaStorePlaylistWriter`) i przeniesienie starych folderów playlist do `All` (`LibraryMigrationPlan`, `LegacyTrackMatcher`, `AndroidLibraryMigrationMediaStore`).
 - `tests/MusicSync.Shared.Tests`, `tests/MusicSync.PcServer.Tests`, `tests/MusicSync.AndroidApp.Tests`, `tests/MusicSync.Repository.Tests` — testy jednostkowe, kontraktowe, integracyjne i repozytorium.
 
 ## Przepływ danych (end-to-end)
+
+Diagram pokazuje zwykłe zadanie: album albo pojedynczy utwór trafia do folderu `Music/MusicSync/{folder}`. Link do **playlisty** Spotify idzie inną drogą — przez odczyt składu i bibliotekę `All` (część [Aktualizacja playlist](#aktualizacja-playlist-biblioteka-all-i-pliki-m3u8)).
 
 ```mermaid
 sequenceDiagram
@@ -86,6 +88,21 @@ Wymaga `X-Api-Key`. Waliduje adres `http://` lub `https://`, poprawność enuma 
 
 (`folderName` jest opcjonalne; wartość `null` oznacza domyślny folder po stronie klienta `FallbackFolderName` = `"Playlista"`.)
 
+**Pobranie wybranych utworów playlisty (`trackIds`):** przy aktualizacji playlisty telefon nie zleca całej playlisty, tylko utwory, których brakuje w bibliotece. Podaje wtedy listę Spotify track ID wyznaczoną ze snapshotu (`GET /api/playlists/snapshot`); `url` pozostaje linkiem playlisty (kontekst zadania), a serwer pobiera wyłącznie wskazane utwory, nie sprawdzając, czy nadal należą do playlisty:
+
+```json
+{
+  "url": "https://open.spotify.com/playlist/6XrnWzz8pX8GdbAyceGoQC",
+  "engine": "spotDl",
+  "audioFormat": "mp3",
+  "trackIds": ["748InvlEYQiWTVFQN1okdX", "4uLU6hMCjMI75M1A2tKUQC"]
+}
+```
+
+- `trackIds` pominięte albo `null` — pobierana jest cała zawartość `url` (jak dotąd),
+- pusta lista, więcej niż 200 identyfikatorów (`JobsEndpoints.MaxTrackIds`) albo identyfikator inny niż 22 znaki base62 — `400 Bad Request` z błędem w polu `trackIds`,
+- duplikaty są usuwane; telefon dzieli dłuższe listy na kilka zadań.
+
 **Odpowiedź `202 Accepted` (`Location: /api/jobs/{jobId}`):**
 
 ```json
@@ -132,9 +149,12 @@ Struktura pojedynczego elementu z tablicy `files`:
 {
   "fileName": "Axemo - Touch Me.mp3",
   "sizeBytes": 3145728,
-  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+  "trackId": "748InvlEYQiWTVFQN1okdX"
 }
 ```
+
+`trackId` (opcjonalne) to Spotify track ID pliku. `JobFileScanner` odczytuje je z pliku `*.spotdl` zapisanego przez spotDL w katalogu zadania i dopasowuje do nazwy pliku audio; gdy dopasowanie nie jest jednoznaczne (albo serwer jest starszy), pola nie ma. Telefon używa go jako klucza w indeksie biblioteki: w zadaniu aktualizacji playlisty plik bez `trackId` (albo z ID spoza zleconych `trackIds`) nie jest przesyłany na telefon i liczy się jako niepobrany — telefon zleci go ponownie przy następnej aktualizacji.
 
 Kody błędów: `401 Unauthorized`, `404 Not Found`.
 
@@ -227,6 +247,63 @@ Kody odpowiedzi:
 - `400 Bad Request` — `url` nie jest linkiem do playlisty Spotify: `{ "error": "…" }`,
 - `502 Bad Gateway` — spotDL nie odczytał playlisty; `error` mówi dlaczego (np. playlista prywatna albo generowana dla konta, jak Daily Mix),
 - `401 Unauthorized`.
+
+## Aktualizacja playlist (biblioteka `All` i pliki `.m3u8`)
+
+Playlisty Spotify nie są już kopiowane do osobnych folderów. Każdy utwór leży na telefonie **raz**, we wspólnej bibliotece, a playlista to plik `.m3u8` ze ścieżkami do tych plików:
+
+```text
+Music/MusicSync/
+├── All/                                   ← każdy utwór jeden raz (MediaStore, RELATIVE_PATH = Music/MusicSync/All/)
+│   ├── Axemo - Touch Me.mp3
+│   └── PUMPSOUND - ROSES.mp3
+├── Road Trip.m3u8                         ← playlista: #EXTM3U, #EXTINF + ścieżki względne „All/<plik>”
+└── Chill.m3u8
+```
+
+- **Indeks biblioteki** (`LibraryIndex`, plik `library-index.json` w prywatnym katalogu aplikacji) trzyma utwory (`trackId` → nazwa pliku w `All`, tytuł, wykonawcy, album, długość, rozmiar, SHA-256) i zsynchronizowane playlisty (link, nazwa, `trackIds` w kolejności Spotify, nazwa pliku `.m3u8`, liczba dodanych/usuniętych przy ostatniej aktualizacji). Kluczem jest Spotify track ID, więc utwór obecny w dwóch playlistach pobiera się raz, a obie listy `.m3u8` wskazują ten sam plik.
+- **Plik `.m3u8`** (`M3uWriter`) to UTF-8 bez BOM, ścieżki względne `All/<plik>` (z separatorem `/`), więc odtwarzacz znajduje pliki niezależnie od tego, gdzie zamontowana jest pamięć. Nazwa pochodzi od nazwy playlisty w Spotify (znaki niedozwolone są zastępowane); dwie różne playlisty o tej samej nazwie dostają sufiks z 6 pierwszych znaków ID playlisty, np. `Chill (37i9dQ).m3u8`. Zapis i usuwanie idą przez `MediaStore` (`MediaStorePlaylistWriter`), bez uprawnień do całej pamięci.
+- **Różnica** (`PlaylistDiff`) porównuje zapisaną playlistę i indeks z aktualnym snapshotem: utwory do pobrania (nie ma ich w `All`), utwory użyte z biblioteki bez pobierania (są już z innej playlisty), dodane, usunięte i zmiana kolejności. Plik `.m3u8` jest przepisywany tylko przy zmianie składu, kolejności lub nazwy albo po pobraniu brakujących plików — bez zmian odtwarzacze nie muszą go ponownie skanować.
+- **Utwory usunięte z playlisty w Spotify** znikają z jej `.m3u8`, ale plik zostaje w `All` (nic nie jest kasowane z telefonu). Utwory, których nie ma już na żadnej playliście, ekran główny pokazuje jako „Utwory spoza playlist: N (zostają w Music/MusicSync/All)”.
+- **Zmiana nazwy playlisty w Spotify** — powstaje plik `.m3u8` pod nową nazwą, stary jest usuwany.
+- **Przeniesienie starych folderów** (`LibraryMigrationPlan`, `AndroidLibraryMigrationMediaStore`): przy pierwszym uruchomieniu nowej wersji pliki z `Music/MusicSync/<playlista>/` są przenoszone do `All` przez zmianę `RELATIVE_PATH` (bez kopiowania bajtów) i dostają tymczasowe ID `legacy:…`; folder staje się wpisem `legacy-folder:…` z własnym `.m3u8`. Przy pierwszej aktualizacji tej playlisty z linku Spotify `LegacyTrackMatcher` podmienia tymczasowe ID na Spotify ID (jednoznaczne dopasowanie po wykonawcy i tytule), a wpis starego folderu jest zastępowany playlistą Spotify — bez ponownego pobierania tych utworów.
+- **Uruchomienie:** udostępnienie linku playlisty do MusicSync dopisuje ją do indeksu i od razu pobiera (`AddPlaylistAsync`); przycisk **Aktualizuj playlisty** na ekranie głównym aktualizuje po kolei wszystkie playlisty z indeksu (`UpdateAllAsync`). Błąd jednej playlisty (np. PC nie odczytał składu) nie zatrzymuje pozostałych. Albumy i pojedyncze utwory nadal idą zwykłym zadaniem do folderu (diagram wyżej).
+
+```mermaid
+sequenceDiagram
+    participant U as Użytkownik
+    participant App as PlaylistUpdateService (telefon)
+    participant Idx as library-index.json
+    participant Api as MusicSync.PcServer
+    participant MS as MediaStore (Music/MusicSync)
+
+    U->>App: Udostępnij link playlisty / „Aktualizuj playlisty”
+    App->>Idx: LoadAsync (utwory w All + playlisty)
+    loop Dla każdej playlisty z indeksu
+        loop Aż odczyt skończony
+            App->>Api: GET /api/playlists/snapshot?url=…
+            Api-->>App: 202 Accepted (running, Retry-After) albo 200 OK (PlaylistSnapshotResponse)
+        end
+        App->>App: LegacyTrackMatcher.ReconcileWithSnapshot + PlaylistDiff.Compute
+        opt Są utwory, których nie ma w All (paczki po ≤ 200)
+            App->>Api: POST /api/jobs { url, trackIds: [brakujące] }
+            loop Odpytywanie
+                App->>Api: GET /api/jobs/{id}
+            end
+            loop Pliki z trackId z listy
+                App->>Api: GET /api/jobs/{id}/files/{name}
+                App->>MS: Zapis do Music/MusicSync/All
+                App->>Idx: UpsertTrack (trackId → plik)
+            end
+            App->>Api: DELETE /api/jobs/{id}
+        end
+        opt Skład, kolejność lub nazwa się zmieniły albo coś pobrano
+            App->>MS: Zapis {Playlista}.m3u8 (ścieżki All/…), usunięcie starego pliku po zmianie nazwy
+        end
+        App->>Idx: UpsertPlaylist (trackIds w kolejności, +dodane, −usunięte) + SaveAsync
+    end
+    App-->>U: „Zaktualizowano N/M playlist: …” (usunięte utwory zostają w All)
+```
 
 ## Jak dopisać nowy `IDownloadProvider`
 

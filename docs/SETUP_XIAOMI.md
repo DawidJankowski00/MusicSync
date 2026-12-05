@@ -44,16 +44,54 @@ Systemy HyperOS i MIUI agresywnie zatrzymują procesy w tle i przycinają transf
    - Wpisz **Klucz X-Api-Key** dokładnie taki sam jak w `Server:ApiKey` na PC.
    - Kliknij **Zapisz**, a następnie **Testuj połączenie** — komunikat powinien potwierdzić wersję serwera i dostępność silnika `spotDL` (oraz opcjonalnie `Spotify Direct`).
 
-## 4. Odtwarzacz offline i Android Auto
+## 4. Biblioteka, playlisty `.m3u8`, odtwarzacz offline i Android Auto
 
-1. Pobrane utwory trafiają do pamięci telefonu pod ścieżką **`Music/MusicSync/{NazwaFolderu}`** (domyślnie `Music/MusicSync/Playlista`, jeśli nie wpiszesz własnej nazwy folderu).
-2. W swoim odtwarzaczu muzyki obsługującym Android Auto (np. **Musicolet**, **Poweramp**, **AIMP**, **Pulsar**):
-   - Wskaż w bibliotece odtwarzacza folder **`Music/MusicSync`** (lub włącz skanowanie katalogu `Music`), aby każda zsynchronizowana playlista była od razu widoczna jako osobny folder.
-   - W aplikacji odtwarzacza upewnij się, że ma dostęp do plików audio oraz jest włączony na liście aplikacji **Android Auto** w ustawieniach telefonu (**Ustawienia → Połączone urządzenia → Preferencje połączenia → Android Auto → Dostosuj menu aplikacji**).
-3. Jeśli nowy utwór pojawił się w katalogu telefonu, ale nie widać go jeszcze w samochodzie, uruchom ręcznie ponowne skanowanie biblioteki w odtwarzaczu (większość aplikacji wykrywa zmiany z `MediaStore` automatycznie po zakończeniu zapisu).
+### 4.1. Gdzie leżą pliki
+
+```text
+Music/MusicSync/
+├── All/              ← każdy utwór z playlist jeden raz (wspólna biblioteka)
+├── Road Trip.m3u8    ← playlista ze Spotify: lista ścieżek „All/<plik>”
+├── Chill.m3u8
+└── Mój album/        ← album albo pojedynczy utwór: zwykły folder (jak dotąd)
+```
+
+- **Playlista Spotify** (link `open.spotify.com/playlist/…`): utwory trafiają do **`Music/MusicSync/All`**, a playlista to plik **`Music/MusicSync/<Nazwa playlisty>.m3u8`**. Utwór, który jest w dwóch playlistach, leży w `All` raz; obie playlisty na niego wskazują.
+- **Album lub pojedynczy utwór**: folder **`Music/MusicSync/{NazwaFolderu}`** (domyślnie `Music/MusicSync/Playlista`, jeśli nie wpiszesz własnej nazwy).
+- **Stare foldery playlist** (sprzed aktualizacji playlist): przy pierwszym uruchomieniu nowej wersji aplikacja przenosi ich pliki do `All` i tworzy dla każdego folderu plik `.m3u8` o tej samej nazwie. Gdy potem udostępnisz tę samą playlistę ze Spotify, jej `.m3u8` zastąpi plik starego folderu, bez ponownego pobierania utworów.
+
+### 4.2. Aktualizacja playlist
+
+1. Na ekranie głównym MusicSync dotknij **Aktualizuj playlisty** (PC musi być włączony i osiągalny, jak w części 3).
+2. Dla każdej zapamiętanej playlisty PC odczytuje aktualny skład ze Spotify (od kilkudziesięciu sekund do kilku minut na playlistę), telefon pobiera tylko utwory, których brakuje w `All`, i przepisuje plik `.m3u8`.
+3. **Utwór usunięty z playlisty w Spotify** znika z jej `.m3u8`, ale plik **zostaje** w `Music/MusicSync/All` — aplikacja niczego nie kasuje z telefonu. Liczbę takich utworów (nienależących do żadnej playlisty) widać na ekranie głównym: „Utwory spoza playlist: N”. Jeśli ich nie chcesz, usuń je ręcznie menedżerem plików.
+4. **Zmiana nazwy playlisty w Spotify** — po aktualizacji jest plik `.m3u8` z nową nazwą, a stary znika.
+5. Jeśli plik `.m3u8` się nie zmienił (ten sam skład i kolejność), aplikacja go nie przepisuje.
+
+### 4.3. Które odtwarzacze czytają playlisty `.m3u8`
+
+Plik `.m3u8` jest zwykłym plikiem tekstowym (UTF-8) ze ścieżkami **względnymi** do `All/`, więc odtwarzacz musi umieć czytać playlisty z plików, a nie tylko własne playlisty. Najważniejsze jest, czy po aktualizacji odtwarzacz sam wczyta nową wersję pliku, czy trzyma swoją kopię z importu.
+
+| Odtwarzacz | Jak dodać playlisty MusicSync | Po aktualizacji playlisty | Android Auto |
+|------------|-------------------------------|---------------------------|--------------|
+| **Poweramp** | Ustawienia → Biblioteka → Foldery muzyki: zaznacz `Music/MusicSync` (z podfolderami). Pliki `.m3u8` z tych folderów są widoczne w **Playlisty**. | Ponowne skanowanie (automatyczne przy zmianie plików albo ręczne: Biblioteka → Skanuj ponownie) wczytuje nowy skład. | Tak — Playlisty w menu odtwarzacza w samochodzie. |
+| **VLC** | Biblioteka → dodaj folder `Music/MusicSync` (lub cały `Music`). Pliki `.m3u8` widać w zakładce **Playlisty**; można też otworzyć plik `.m3u8` z przeglądarki folderów VLC. | Odświeżenie biblioteki (pociągnij w dół albo menu → Odśwież) wczytuje nowy skład. | Tak — playlisty i foldery w menu VLC w Android Auto. |
+| **Musicolet** | Musicolet nie skanuje `.m3u8` jako playlist: zaimportuj plik (Playlisty → ⋮ → **Importuj playlisty**, wybierz `Music/MusicSync/<Nazwa>.m3u8`). Utwory i tak są widoczne w folderze `Music/MusicSync/All`. | Import tworzy kopię w Musicolet — po aktualizacji **zaimportuj playlistę ponownie** (zastąp istniejącą). | Tak — playlisty Musicolet w menu w samochodzie. |
+
+Zachowanie odtwarzaczy zależy od ich wersji; wynik na telefonie właściciela jest zapisany w [TESTING_DEVICE.md](TESTING_DEVICE.md) (część F i tabela wyników). Jeśli Twój odtwarzacz zachowuje się inaczej, dopisz to tam.
+
+### 4.4. Android Auto
+
+1. Odtwarzacz musi być na liście aplikacji **Android Auto** w ustawieniach telefonu (**Ustawienia → Połączone urządzenia → Preferencje połączenia → Android Auto → Dostosuj menu aplikacji**) i musi mieć dostęp do plików audio.
+2. Android Auto pokazuje to, co odtwarzacz zgłosi jako swoją bibliotekę — playlisty `.m3u8` widać w samochodzie tylko wtedy, gdy są widoczne w odtwarzaczu na telefonie. Najpierw dodaj folder / zaimportuj playlisty **na telefonie**, potem podłącz auto.
+3. Po **Aktualizuj playlisty** odśwież bibliotekę odtwarzacza na telefonie (albo zaimportuj ponownie w Musicolet), zanim ruszysz — w samochodzie zwykle nie ma opcji ponownego skanowania.
+4. Jeśli nowy utwór jest już w `Music/MusicSync/All`, ale nie widać go w samochodzie, uruchom ponowne skanowanie biblioteki w odtwarzaczu (większość aplikacji wykrywa zmiany z `MediaStore` sama po zakończeniu zapisu).
 
 ## 5. Szybkie rozwiązywanie problemów
 
 - **„Nie udało się połączyć z serwerem PC”** — sprawdź, czy na PC uruchomiono `MusicSync.PcServer`, czy w `appsettings.Local.json` podano `"Port": 5222` (serwer nasłuchuje wtedy na `0.0.0.0`), czy Zapora Windows nie blokuje portu oraz czy oba urządzenia są w tej samej sieci Wi-Fi lub zalogowane do tego samego Tailnetu.
 - **„Odmowa dostępu (401)”** — klucz w ekranie **Ustawienia** nie zgadza się z `Server:ApiKey` w `appsettings.Local.json` na PC.
+- **Playlista w odtwarzaczu ma stary skład po „Aktualizuj playlisty”** — odśwież bibliotekę odtwarzacza; w Musicolet zaimportuj plik `.m3u8` ponownie (część 4.3).
+- **Playlista jest pusta albo utwory się nie odtwarzają** — odtwarzacz nie widzi folderu `Music/MusicSync/All` (dodaj go do biblioteki) albo nie obsługuje ścieżek względnych w `.m3u8`; sprawdź, czy pliki są w `All` (menedżer plików).
+- **Utwór nadal jest na telefonie, choć usunąłem go z playlisty w Spotify** — tak ma być: utwór znika z `.m3u8`, plik zostaje w `All` (część 4.2).
 - **„spotDL: niedostępny” przy teście połączenia** — na PC brakuje jednego z programów (`spotdl`, `yt-dlp`, `ffmpeg`) w `PATH` lub w katalogu `tools/` obok serwera.
