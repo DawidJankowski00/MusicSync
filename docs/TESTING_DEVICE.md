@@ -6,7 +6,8 @@ wykonuje właściciel; wyniki wpisuje do tabeli na końcu.
 
 Cel: telefon w domowym Wi-Fi (lub przez Tailscale poza domem) łączy się z serwerem MusicSync na
 PC, pobiera playlistę do `Music/MusicSync`, a pliki grają offline w VLC / Auxio / Musicolet —
-także na ekranie Android Auto.
+także na ekranie Android Auto. Część F sprawdza aktualizację playlist: zmiana playlisty w Spotify
+po **Aktualizuj playlisty** jest widoczna w pliku `.m3u8`, w odtwarzaczu i w Android Auto.
 
 ## 1. Wymagania
 
@@ -151,6 +152,53 @@ Każdy punkt zapisz jako OK albo błąd z krótkim opisem. Numeracja przyda się
 - [ ] Działa bez zasięgu (jeśli auto/AA wymaga internetu do nawigacji, opisz to w uwagach).
 - [ ] Jeśli odtwarzacz nie widzi folderu: dodaj go do biblioteki **przed** podłączeniem do auta.
 
+### F. Aktualizacja playlist (biblioteka `All` + `.m3u8`)
+
+Potrzebne: dwie **Twoje** playlisty w Spotify (do edycji), np. `Test A` (3–4 utwory) i `Test B`
+(2–3 utwory), gdzie **jeden utwór jest na obu** (np. utwór X). Playlisty publiczne albo
+„udostępnione linkiem” — prywatnej PC nie odczyta (`502`). Wyniki zapisz w tabeli F
+w części 6 (numery F1–F11).
+
+- [ ] **F1. Nowa playlista.** Udostępnij `Test A` do MusicSync. Na telefonie: pliki w
+      `Music/MusicSync/All`, plik `Music/MusicSync/Test A.m3u8`; na ekranie głównym `Test A`
+      z liczbą utworów. W menedżerze plików `.m3u8` zaczyna się od `#EXTM3U`, a ścieżki to `All/…`.
+- [ ] **F2. Utwór w dwóch playlistach.** Udostępnij `Test B`. W `All` przybyły tylko utwory,
+      których nie było (utwór X **nie** ma kopii `… (1).mp3`); `Test B.m3u8` wskazuje ten sam plik X
+      co `Test A.m3u8`.
+- [ ] **F3. Odtwarzacz.** W odtwarzaczu (część 4.3 w [SETUP_XIAOMI](SETUP_XIAOMI.md): Poweramp /
+      VLC — dodany folder; Musicolet — import) obie playlisty mają właściwe utwory w kolejności
+      ze Spotify i grają offline.
+- [ ] **F4. Dodanie utworu w Spotify.** Dodaj do `Test A` nowy utwór Y (nieobecny w `All`).
+      Telefon: **Aktualizuj playlisty**. Komunikat „Zaktualizowano 2/2 playlist: nowych plików 1,
+      usuniętych z playlist 0.”; Y jest w `All` i w `Test A.m3u8`; `Test B.m3u8` bez zmian.
+- [ ] **F5. Usunięcie utworu w Spotify.** Usuń z `Test A` utwór Z, który nie jest na `Test B`.
+      **Aktualizuj playlisty**. Z znika z `Test A.m3u8`, ale plik Z **zostaje** w `All`; ekran
+      główny pokazuje „Utwory spoza playlist: 1 (zostają w Music/MusicSync/All).”
+- [ ] **F6. Usunięcie utworu wspólnego.** Usuń X z `Test B` (zostaje na `Test A`).
+      **Aktualizuj playlisty**. X znika z `Test B.m3u8`, jest nadal w `Test A.m3u8`, plik X
+      w `All` (licznik „spoza playlist” się **nie** zwiększa).
+- [ ] **F7. Bez zmian.** Jeszcze raz **Aktualizuj playlisty** bez zmian w Spotify: nic się nie
+      pobiera, „nowych plików 0”, pliki `.m3u8` mają tę samą datę modyfikacji co przed chwilą.
+- [ ] **F8. Odtwarzacz po aktualizacji.** Odśwież bibliotekę (Poweramp / VLC) albo zaimportuj
+      ponownie (Musicolet). Wpisz w uwagach, czy nowy skład pojawił się **sam**, po
+      odświeżeniu, czy dopiero po ponownym imporcie.
+- [ ] **F9. Android Auto po aktualizacji.** Podłącz auto, otwórz odtwarzacz, wybierz `Test A`:
+      jest Y, nie ma Z, gra offline; `Test B` bez X.
+- [ ] **F10. Automatyczna aktualizacja.** Ustawienia → **Playlisty**: włącznik „Aktualizuj
+      playlisty automatycznie raz dziennie” jest włączony. Zmień coś w `Test A` w Spotify (dodaj
+      utwór), zostaw PC włączony i telefon w Wi-Fi, nie otwieraj MusicSync. W ciągu doby przychodzi
+      powiadomienie „MusicSync — playlisty zaktualizowane” z `Test A: +1, −0`, a w Ustawieniach jest
+      data „Ostatnia automatyczna aktualizacja”. Bez zmian w Spotify — bez powiadomienia.
+      Szybciej (z PC, telefon w trybie debugowania USB): `adb shell cmd jobscheduler run -f
+      com.musicsync.app <id>` — id zadania z `adb shell dumpsys jobscheduler | findstr musicsync`;
+      jeśli zadanie jeszcze nie jest należne, WorkManager je pominie — wtedy zostaje czekanie.
+- [ ] **F11. Wyłączenie.** Wyłącz włącznik: komunikat „Automatyczna aktualizacja wyłączona…”;
+      po zmianie w Spotify przez dobę nie ma powiadomienia. Włącz z powrotem.
+- [ ] Sprzątanie (opcjonalnie): aplikacja nie ma jeszcze przycisku usunięcia playlisty z listy.
+      Żeby zacząć od zera: Ustawienia telefonu → Aplikacje → MusicSync → Pamięć → **Wyczyść dane**
+      (kasuje też adres PC i klucz), potem usuń `Test A.m3u8`, `Test B.m3u8` i pliki testowe z `All`
+      menedżerem plików. Bez tego playlisty testowe po prostu zostają na liście.
+
 ## 6. Wyniki testu
 
 Wypełnij po teście; nie usuwaj wierszy — dopisuj nowe. W `Uwagi` wpisz numer punktu, który
@@ -162,6 +210,28 @@ nie zadziałał, i treść błędu.
 |      |                   | LAN  |                     | VLC        |       |       |
 |      |                   | Tailscale |                | VLC        |       |       |
 |      |                   | LAN  |                     | Auxio      |       |       |
+
+### Wyniki F — aktualizacja playlist
+
+Jeden wiersz na punkt i odtwarzacz. `Wynik`: OK / błąd / nie testowano. W `Po aktualizacji`
+(F8) wpisz: sam / po odświeżeniu / po ponownym imporcie.
+
+| Data | Telefon / HyperOS | Odtwarzacz (wersja) | Punkt | Wynik | Po aktualizacji | Android Auto | Uwagi |
+|------|-------------------|---------------------|-------|-------|-----------------|--------------|-------|
+|      |                   |                     | F1 nowa playlista |  | — | — |  |
+|      |                   |                     | F2 utwór w dwóch playlistach |  | — | — |  |
+|      |                   | Poweramp            | F3 odtwarzanie |  | — |  |  |
+|      |                   | VLC                 | F3 odtwarzanie |  | — |  |  |
+|      |                   | Musicolet           | F3 odtwarzanie |  | — |  |  |
+|      |                   |                     | F4 dodanie w Spotify |  | — | — |  |
+|      |                   |                     | F5 usunięcie w Spotify |  | — | — |  |
+|      |                   |                     | F6 usunięcie utworu wspólnego |  | — | — |  |
+|      |                   |                     | F7 bez zmian |  | — | — |  |
+|      |                   | Poweramp            | F8 / F9 po aktualizacji |  |  |  |  |
+|      |                   | VLC                 | F8 / F9 po aktualizacji |  |  |  |  |
+|      |                   | Musicolet           | F8 / F9 po aktualizacji |  |  |  |  |
+|      |                   |                     | F10 automatyczna aktualizacja |  | — | — |  |
+|      |                   |                     | F11 wyłączenie |  | — | — |  |
 
 ## 7. Rozwiązywanie problemów
 
@@ -175,6 +245,9 @@ nie zadziałał, i treść błędu.
 | Telefon nie łączy się, choć reguła istnieje | `Get-NetConnectionProfile`: Wi-Fi w profilu `Public` — ustaw `Private` (część 2). |
 | Android Auto nie pokazuje odtwarzacza | Odtwarzacz musi wspierać AA (VLC/Auxio/Musicolet); zainstaluj i uruchom go raz na telefonie; w AA wybierz ikonę odtwarzacza. |
 | Odtwarzacz nie widzi plików | Dodaj folder `Music/MusicSync` do biblioteki odtwarzacza i odśwież skan. |
+| „Aktualizuj playlisty” kończy się błędem jednej playlisty | Playlista prywatna albo generowana dla konta (Daily Mix) — PC jej nie odczyta (`502`); ustaw ją jako publiczną. Pozostałe playlisty aktualizują się mimo to. |
+| Playlista w odtwarzaczu ma stary skład | Odśwież bibliotekę odtwarzacza; Musicolet trzyma kopię z importu — zaimportuj `.m3u8` ponownie ([SETUP_XIAOMI](SETUP_XIAOMI.md), część 4.3). |
+| W `All` jest utwór, którego nie ma na żadnej playliście | Zamierzone: usunięte w Spotify utwory zostają na telefonie; licznik „Utwory spoza playlist” na ekranie głównym. |
 
 ## 8. Znane ograniczenia (MVP)
 
