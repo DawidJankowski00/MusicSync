@@ -97,6 +97,30 @@ public static class SyncNotificationFormatter
     }
 }
 
+/// <summary>
+/// Rodzaj polecenia przekazywanego do <see cref="SyncForegroundService"/> w intencji.
+/// </summary>
+public enum SyncForegroundCommand
+{
+    StartOrUpdate,
+    Stop
+}
+
+/// <summary>
+/// Wybór akcji intencji usługi pierwszego planu. Zatrzymanie musi iść przez
+/// <see cref="SyncNotificationFormatter.ActionStop"/> i <c>StartForegroundService</c>: Android wymaga,
+/// żeby usługa uruchomiona przez <c>StartForegroundService</c> zdążyła wywołać <c>startForeground</c>,
+/// zanim zostanie zatrzymana — inaczej zamyka aplikację wyjątkiem
+/// <c>ForegroundServiceDidNotStartInTimeException</c>.
+/// </summary>
+public static class SyncForegroundIntents
+{
+    public static SyncForegroundCommand CommandFromAction(string? action) =>
+        string.Equals(action, SyncNotificationFormatter.ActionStop, StringComparison.Ordinal)
+            ? SyncForegroundCommand.Stop
+            : SyncForegroundCommand.StartOrUpdate;
+}
+
 #if ANDROID
 /// <summary>
 /// Usługa pierwszego planu typu dataSync utrzymująca pobieranie i zapis utworów przy wygaszonym ekranie.
@@ -111,8 +135,18 @@ public sealed class SyncForegroundService : Service
 
     public override StartCommandResult OnStartCommand(Intent? intent, StartCommandFlags flags, int startId)
     {
-        if (string.Equals(intent?.Action, SyncNotificationFormatter.ActionStop, StringComparison.Ordinal))
+        if (SyncForegroundIntents.CommandFromAction(intent?.Action) == SyncForegroundCommand.Stop)
         {
+            // Android wymaga startForeground po StartForegroundService, nawet gdy usługa zaraz się zatrzymuje.
+            // Bez tego system zabija aplikację wyjątkiem ForegroundServiceDidNotStartInTimeException.
+            EnsureNotificationChannel();
+            var stopNotification = BuildNotification(new SyncNotificationState(
+                "MusicSync",
+                "Kończenie synchronizacji...",
+                Progress: 0,
+                MaxProgress: 0,
+                IsIndeterminate: true));
+            StartForeground(SyncNotificationFormatter.NotificationId, stopNotification, ForegroundService.TypeDataSync);
             StopForeground(StopForegroundFlags.Remove);
             StopSelf(startId);
             return StartCommandResult.NotSticky;
@@ -265,7 +299,20 @@ public sealed class AndroidSyncForegroundService : ISyncForegroundService
     public void Stop()
     {
         var intent = new Intent(_context, typeof(SyncForegroundService));
-        _context.StopService(intent);
+        intent.SetAction(SyncNotificationFormatter.ActionStop);
+
+        try
+        {
+            // Stop tą samą drogą co start: usługa dostaje intencję ActionStop, wywołuje startForeground
+            // i dopiero potem się zatrzymuje. StopService tuż po starcie zabijało aplikację.
+            _context.StartForegroundService(intent);
+        }
+        catch (ForegroundServiceStartNotAllowedException)
+        {
+            // Android 12+: z tła nie wolno uruchomić usługi pierwszego planu. Jeśli usługa nie działa,
+            // StopService nic nie robi; jeśli działa, zatrzymuje ją bez łamania ograniczenia.
+            _context.StopService(new Intent(_context, typeof(SyncForegroundService)));
+        }
     }
 }
 #endif
