@@ -46,7 +46,11 @@ public static class MauiProgram
 			new MediaStorePlaylistTrackLibrary(Android.App.Application.Context.ContentResolver!),
 			new MediaStorePlaylistFileStore(Android.App.Application.Context.ContentResolver!),
 			new PlaylistUpdateOptions { TempDirectory = Path.Combine(FileSystem.CacheDirectory, "playlist-update") },
-			foregroundService: services.GetRequiredService<SharedSyncForegroundService>().Playlists));
+			foregroundService: services.GetRequiredService<SharedSyncForegroundService>().Playlists,
+			// Przy starcie stare foldery Music/MusicSync/<playlista> idą do All (MS-30) — przez kolejkę aktualizacji,
+			// bo migracja i aktualizacja zapisują ten sam indeks.
+			legacyMigration: new MusicSync.AndroidApp.Media.AndroidLibraryMigrationMediaStore(
+				Android.App.Application.Context.ContentResolver!)));
 #endif
 		builder.Services.AddSingleton(services => new SyncOrchestrator(
 			services.GetRequiredService<ISyncApiClient>(),

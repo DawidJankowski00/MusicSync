@@ -211,6 +211,54 @@ internal sealed class RecordingPlaylistFiles : IPlaylistFileStore
     }
 }
 
+/// <summary>
+/// Udawany MediaStore dla migracji starych folderów: wiersze audio w <c>Music/MusicSync/…</c>, przeniesienie zmienia
+/// folder na All, pliki .m3u8 trafiają do tego samego <see cref="RecordingPlaylistFiles"/> co pliki aktualizacji.
+/// </summary>
+internal sealed class FakeMigrationMediaStore(RecordingPlaylistFiles playlistFiles) : ILibraryMigrationMediaStore
+{
+    private long _nextId = 1;
+
+    public List<MediaStoreAudioRow> Rows { get; } = [];
+
+    /// <summary>Nazwy plików z poprzedniej instalacji aplikacji: przeniesienie kończy się brakiem uprawnień.</summary>
+    public HashSet<string> ForeignFileNames { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public int QueryCount { get; private set; }
+
+    public void AddLegacyFile(string folder, string fileName, long size = 100) =>
+        Rows.Add(new MediaStoreAudioRow(_nextId++, $"Music/MusicSync/{folder}/", fileName, size));
+
+    public IEnumerable<string> FilesIn(string folder) =>
+        Rows.Where(r => r.RelativePath == $"Music/MusicSync/{folder}/").Select(r => r.FileName);
+
+    public Task<IReadOnlyList<MediaStoreAudioRow>> QueryMusicSyncAudioAsync(CancellationToken cancellationToken = default)
+    {
+        QueryCount++;
+        return Task.FromResult<IReadOnlyList<MediaStoreAudioRow>>(Rows.ToList());
+    }
+
+    public Task<string> MoveAudioToLibraryAsync(long mediaStoreId, string targetFileName, CancellationToken cancellationToken = default)
+    {
+        var index = Rows.FindIndex(r => r.MediaStoreId == mediaStoreId);
+        var row = Rows[index];
+        if (ForeignFileNames.Contains(row.FileName))
+        {
+            return Task.FromException<string>(new UnauthorizedAccessException(
+                $"Brak uprawnień zapisu do '{targetFileName}' (plik nie należy do bieżącej instalacji aplikacji)."));
+        }
+
+        Rows[index] = row with { RelativePath = "Music/MusicSync/All/", FileName = targetFileName };
+        return Task.FromResult(targetFileName);
+    }
+
+    public Task<bool> DeleteAudioAsync(long mediaStoreId, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Rows.RemoveAll(r => r.MediaStoreId == mediaStoreId) > 0);
+
+    public Task<string> WritePlaylistAsync(string fileName, string content, CancellationToken cancellationToken = default) =>
+        playlistFiles.WriteAsync(fileName, content, cancellationToken);
+}
+
 /// <summary>Zapamiętuje wywołania usługi pierwszego planu.</summary>
 internal sealed class RecordingForeground : ISyncForegroundService
 {

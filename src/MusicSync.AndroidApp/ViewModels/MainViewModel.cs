@@ -164,7 +164,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
             Url = pending;
         }
 
-        if (_playlistUpdates is { IsRunning: false })
+        if (_playlistUpdates is { NeedsMigration: true, IsRunning: false })
+        {
+            // Pierwsze pokazanie ekranu po starcie: stare foldery playlist idą do All (bez PC, więc i bez ustawień).
+            // W tle — lista i status odświeżą się przez zdarzenie Changed.
+            StartPlaylistWork(token => _playlistUpdates.MigrateLegacyFoldersAsync(token));
+        }
+        else if (_playlistUpdates is { IsRunning: false })
         {
             // Lista playlist jest lokalna (indeks biblioteki), więc pokazujemy ją także bez połączenia z PC.
             await _playlistUpdates.LoadAsync(cancellationToken);

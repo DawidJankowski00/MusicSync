@@ -66,6 +66,38 @@ public sealed class MainViewModelPlaylistTests : IDisposable
     }
 
     [Fact]
+    public async Task First_appearance_moves_old_folders_once_even_without_PC_settings()
+    {
+        var mediaStore = new FakeMigrationMediaStore(_playlistFiles);
+        mediaStore.AddLegacyFile("Road Trip", "Artist a1 - Song a1.mp3");
+        var updates = new PlaylistUpdateService(
+            _server,
+            _store,
+            new RecordingTrackLibrary(),
+            _playlistFiles,
+            new PlaylistUpdateOptions { TempDirectory = _tempDir },
+            (_, _) => Task.CompletedTask,
+            legacyMigration: mediaStore);
+        var vm = new MainViewModel(
+            new FakeSettings(new SettingsValues(string.Empty, string.Empty)),
+            _server,
+            _orchestrator,
+            _inbox,
+            _platform,
+            updates);
+
+        await vm.OnAppearingAsync();
+        await vm.PlaylistWork;
+        await vm.OnAppearingAsync();
+        await vm.PlaylistWork;
+
+        Assert.Equal(1, mediaStore.QueryCount);
+        Assert.Equal("Road Trip", Assert.Single(vm.Playlists).Name);
+        Assert.Contains("Przeniesiono", vm.PlaylistStatus, StringComparison.Ordinal);
+        Assert.False(vm.IsUpdatingPlaylists);
+    }
+
+    [Fact]
     public async Task Album_link_still_goes_to_a_normal_folder_job()
     {
         var vm = await CreateConfiguredViewModelAsync();

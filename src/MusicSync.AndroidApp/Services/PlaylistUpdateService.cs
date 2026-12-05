@@ -1,3 +1,4 @@
+using MusicSync.AndroidApp.Media;
 using MusicSync.Shared;
 
 namespace MusicSync.AndroidApp.Services;
@@ -96,6 +97,7 @@ public sealed class PlaylistUpdateService
     private readonly Func<TimeSpan, CancellationToken, Task> _delay;
     private readonly ISyncForegroundService _foreground;
     private readonly TimeProvider _time;
+    private readonly ILibraryMigrationMediaStore? _legacyMigration;
     private readonly SemaphoreSlim _runGate = new(1, 1);
     private readonly Lock _stateLock = new();
 
@@ -104,6 +106,7 @@ public sealed class PlaylistUpdateService
     private int _unassignedTrackCount;
     private int _runningCount;
     private string _statusMessage = string.Empty;
+    private bool _migrationAttempted;
 
     public PlaylistUpdateService(
         ISyncApiClient client,
@@ -113,7 +116,8 @@ public sealed class PlaylistUpdateService
         PlaylistUpdateOptions? options = null,
         Func<TimeSpan, CancellationToken, Task>? delay = null,
         ISyncForegroundService? foregroundService = null,
-        TimeProvider? timeProvider = null)
+        TimeProvider? timeProvider = null,
+        ILibraryMigrationMediaStore? legacyMigration = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _store = store ?? throw new ArgumentNullException(nameof(store));
@@ -123,6 +127,7 @@ public sealed class PlaylistUpdateService
         _delay = delay ?? Task.Delay;
         _foreground = foregroundService ?? NullSyncForegroundService.Instance;
         _time = timeProvider ?? TimeProvider.System;
+        _legacyMigration = legacyMigration;
     }
 
     /// <summary>Stan zmienił się (lista playlist, komunikat, praca w toku); zdarzenie przychodzi z wątku tła.</summary>
@@ -154,6 +159,27 @@ public sealed class PlaylistUpdateService
     public string StatusMessage
     {
         get { lock (_stateLock) { return _statusMessage; } }
+    }
+
+    /// <summary>Czy w tym uruchomieniu aplikacji trzeba jeszcze przenieść stare foldery playlist do All.</summary>
+    public bool NeedsMigration
+    {
+        get { lock (_stateLock) { return _legacyMigration is not null && !_migrationAttempted; } }
+    }
+
+    /// <summary>
+    /// Przy starcie aplikacji: przenosi stare foldery playlist (<c>Music/MusicSync/&lt;folder&gt;</c>) do All
+    /// i tworzy dla nich pliki <c>.m3u8</c> (<see cref="LibraryMigrationRunner"/>). Idzie przez tę samą kolejkę
+    /// co aktualizacje, bo obie prace zapisują ten sam indeks biblioteki. Raz na uruchomienie aplikacji.
+    /// </summary>
+    public async Task MigrateLegacyFoldersAsync(CancellationToken cancellationToken = default)
+    {
+        if (!NeedsMigration)
+        {
+            return;
+        }
+
+        await RunAsync(newPlaylistUrl: null, cancellationToken, migrationOnly: true).ConfigureAwait(false);
     }
 
     /// <summary>Wczytuje indeks, żeby pokazać listę playlist (bez łączenia z PC).</summary>
@@ -193,7 +219,10 @@ public sealed class PlaylistUpdateService
             : new PlaylistUpdateResult(normalized, normalized, PlaylistUpdateOutcome.Failed, Error: StatusMessage);
     }
 
-    private async Task<IReadOnlyList<PlaylistUpdateResult>> RunAsync(string? newPlaylistUrl, CancellationToken cancellationToken)
+    private async Task<IReadOnlyList<PlaylistUpdateResult>> RunAsync(
+        string? newPlaylistUrl,
+        CancellationToken cancellationToken,
+        bool migrationOnly = false)
     {
         lock (_stateLock)
         {
@@ -209,6 +238,13 @@ public sealed class PlaylistUpdateService
             await _runGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             acquired = true;
 
+            // Migracja przed pierwszą aktualizacją, żeby stare utwory były już w indeksie (inaczej pobralibyśmy je drugi raz).
+            await MigrateIfNeededAsync(cancellationToken).ConfigureAwait(false);
+            if (migrationOnly)
+            {
+                return [];
+            }
+
             LibraryIndex index;
             try
             {
@@ -223,12 +259,17 @@ public sealed class PlaylistUpdateService
             }
 
             Publish(index);
+            // Wpisy „legacy-folder:” (stare foldery po migracji) nie mają adresu Spotify — PC odpowiedziałby 400.
+            // Łączą się z playlistą Spotify dopiero, gdy użytkownik ją udostępni (UpdateOneAsync).
+            var legacyCount = index.Playlists.Count(p => LibraryMigrationPlan.IsLegacyPlaylistUrl(p.Url));
             var urls = newPlaylistUrl is null
-                ? index.Playlists.Select(p => p.Url).ToList()
+                ? index.Playlists.Select(p => p.Url).Where(url => !LibraryMigrationPlan.IsLegacyPlaylistUrl(url)).ToList()
                 : [newPlaylistUrl];
             if (urls.Count == 0)
             {
-                SetStatus("Brak zsynchronizowanych playlist. Udostępnij playlistę ze Spotify, żeby ją dodać.");
+                SetStatus(legacyCount > 0
+                    ? $"Stare foldery playlist ({legacyCount}) nie mają adresu Spotify. Udostępnij playlistę ze Spotify, żeby ją połączyć i aktualizować."
+                    : "Brak zsynchronizowanych playlist. Udostępnij playlistę ze Spotify, żeby ją dodać.");
                 return [];
             }
 
@@ -283,10 +324,15 @@ public sealed class PlaylistUpdateService
         var displayName = previous?.Name is { Length: > 0 } name ? name : url;
         var downloaded = 0;
         var failedDownloads = 0;
+        SyncedPlaylistEntry? replacedLegacy = null;
         try
         {
             Report(position, count, displayName, "PC odczytuje skład playlisty…");
             var snapshot = await WaitForSnapshotAsync(url, position, count, displayName, cancellationToken).ConfigureAwait(false);
+
+            // Utwory przeniesione ze starych folderów mają tymczasowe ID „legacy:…”; jednoznaczne dopasowanie
+            // po wykonawcy i tytule podmienia je na Spotify ID, więc różnica nie zleci ich PC drugi raz.
+            LegacyTrackMatcher.ReconcileWithSnapshot(index, snapshot);
             var diff = PlaylistDiff.Compute(index, snapshot);
             displayName = diff.PlaylistName.Length > 0 ? diff.PlaylistName : displayName;
 
@@ -294,6 +340,14 @@ public sealed class PlaylistUpdateService
             {
                 (downloaded, failedDownloads) = await DownloadNewTracksAsync(index, diff, position, count, cancellationToken)
                     .ConfigureAwait(false);
+            }
+
+            // Stary folder tej playlisty (wpis „legacy-folder:” z migracji) zastępujemy wpisem Spotify i jego .m3u8.
+            // Zdjęty z indeksu przed wyborem nazwy, żeby nowy plik mógł przejąć nazwę starego zamiast dostać sufiks.
+            replacedLegacy = FindLegacyPlaylistToReplace(index, diff);
+            if (replacedLegacy is not null)
+            {
+                index.RemovePlaylist(replacedLegacy.Url);
             }
 
             var previousFileName = previous is null
@@ -304,13 +358,21 @@ public sealed class PlaylistUpdateService
             var fileName = previous?.FileName is { Length: > 0 } storedName &&
                            string.Equals(previous.Name, diff.PlaylistName, StringComparison.Ordinal)
                 ? storedName
-                : M3uWriter.ResolvePlaylistFileName(index, diff.PlaylistUrl, diff.PlaylistName);
+                : previous is null &&
+                  replacedLegacy?.FileName is { Length: > 0 } legacyStoredName &&
+                  string.Equals(
+                      MediaStoreNames.SanitizeFolderName(replacedLegacy.Name),
+                      MediaStoreNames.SanitizeFolderName(diff.PlaylistName),
+                      StringComparison.OrdinalIgnoreCase)
+                    // Ten sam folder i ta sama nazwa: nadpisujemy stary plik (także „X (1).m3u8” nadany przez MediaStore).
+                    ? legacyStoredName
+                    : M3uWriter.ResolvePlaylistFileName(index, diff.PlaylistUrl, diff.PlaylistName);
             var renamed = previousFileName is not null &&
                           !string.Equals(previousFileName, fileName, StringComparison.OrdinalIgnoreCase);
 
             // Przepisujemy .m3u8 przy każdej zmianie składu (nowe, usunięte, kolejność, nazwa) i po pobraniu
             // brakujących plików; bez zmian zostawiamy plik, żeby odtwarzacze nie przeskanowywały go niepotrzebnie.
-            var rewrite = diff.PlaylistFileChanged || downloaded > 0 || renamed;
+            var rewrite = diff.PlaylistFileChanged || downloaded > 0 || renamed || replacedLegacy is not null;
             if (rewrite)
             {
                 Report(position, count, displayName, "Zapisuję plik playlisty…");
@@ -325,6 +387,15 @@ public sealed class PlaylistUpdateService
                     !string.Equals(previousFileName, fileName, StringComparison.OrdinalIgnoreCase))
                 {
                     await TryDeleteOldPlaylistFileAsync(previousFileName, cancellationToken).ConfigureAwait(false);
+                }
+
+                if (replacedLegacy is not null)
+                {
+                    var legacyFileName = replacedLegacy.FileName ?? M3uWriter.BuildPlaylistFileName(replacedLegacy.Name);
+                    if (!string.Equals(legacyFileName, fileName, StringComparison.OrdinalIgnoreCase))
+                    {
+                        await TryDeleteOldPlaylistFileAsync(legacyFileName, cancellationToken).ConfigureAwait(false);
+                    }
                 }
             }
 
@@ -353,6 +424,12 @@ public sealed class PlaylistUpdateService
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
+            if (replacedLegacy is not null && index.FindPlaylistByUrl(replacedLegacy.Url) is null)
+            {
+                // Nowy .m3u8 nie powstał — stary folder zostaje na liście do następnej próby.
+                index.UpsertPlaylist(replacedLegacy);
+            }
+
             // Utwory pobrane przed błędem są już w zapisanym indeksie (zapis po każdej paczce w DownloadNewTracksAsync),
             // więc następna próba nie pobierze ich drugi raz.
             return new PlaylistUpdateResult(
@@ -363,6 +440,94 @@ public sealed class PlaylistUpdateService
                 FailedDownloads: failedDownloads,
                 Error: ex.Message);
         }
+    }
+
+    /// <summary>
+    /// Wpis „legacy-folder:” odpowiadający tej playliście: folder nazwany jak playlista albo folder, którego
+    /// wszystkie utwory (po dopasowaniu ID) są w aktualnym składzie. Inne stare foldery zostają nietknięte.
+    /// </summary>
+    internal static SyncedPlaylistEntry? FindLegacyPlaylistToReplace(LibraryIndex index, PlaylistDiffResult diff)
+    {
+        var wantedName = MediaStoreNames.SanitizeFolderName(diff.PlaylistName);
+        var snapshotIds = new HashSet<string>(diff.OrderedTrackIds, StringComparer.Ordinal);
+        SyncedPlaylistEntry? covered = null;
+        foreach (var entry in index.Playlists)
+        {
+            if (!LibraryMigrationPlan.IsLegacyPlaylistUrl(entry.Url))
+            {
+                continue;
+            }
+
+            if (string.Equals(MediaStoreNames.SanitizeFolderName(entry.Name), wantedName, StringComparison.OrdinalIgnoreCase))
+            {
+                return entry;
+            }
+
+            if (covered is null && entry.TrackIds.Count > 0 && entry.TrackIds.All(snapshotIds.Contains))
+            {
+                covered = entry;
+            }
+        }
+
+        return covered;
+    }
+
+    private async Task MigrateIfNeededAsync(CancellationToken cancellationToken)
+    {
+        lock (_stateLock)
+        {
+            if (_legacyMigration is null || _migrationAttempted)
+            {
+                return;
+            }
+        }
+
+        SetStatus("Przenoszę stare foldery playlist do Music/MusicSync/All…");
+        try
+        {
+            var report = await LibraryMigrationRunner.RunAsync(_legacyMigration, _store, _time, cancellationToken)
+                .ConfigureAwait(false);
+            SetStatus(DescribeMigration(report));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+        {
+            // Migracja nie może zablokować aktualizacji; spróbujemy znowu przy następnym starcie aplikacji.
+            SetStatus($"Nie udało się przenieść starych folderów playlist: {ex.Message}");
+        }
+
+        lock (_stateLock)
+        {
+            _migrationAttempted = true;
+        }
+
+        try
+        {
+            Publish(await _store.LoadAsync(cancellationToken).ConfigureAwait(false));
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException)
+        {
+            System.Diagnostics.Debug.WriteLine($"Playlist update: reload after migration: {ex.Message}");
+        }
+    }
+
+    internal static string DescribeMigration(LibraryMigrationReport report)
+    {
+        if (!report.HadWork)
+        {
+            return string.Empty;
+        }
+
+        var text = $"Przeniesiono ze starych folderów do Music/MusicSync/All: {report.MovedCount} utworów, " +
+                   $"playlist .m3u8: {report.PlaylistsWritten}, usuniętych duplikatów: {report.DeduplicatedCount}.";
+        if (report.Errors.Count > 0)
+        {
+            // Najczęstsza przyczyna: plik zapisała poprzednia instalacja aplikacji, a Android pozwala zmieniać tylko
+            // własne pliki (bez prośby o zgodę createWriteRequest). Taki plik zostaje w starym folderze — nic nie ginie.
+            text += $" Nie przeniesiono {report.Errors.Count} plików (np. z poprzedniej instalacji aplikacji) — " +
+                    $"zostają w starych folderach. Pierwszy błąd: {report.Errors[0]}";
+        }
+
+        return text;
     }
 
     private async Task<PlaylistSnapshotResponse> WaitForSnapshotAsync(
