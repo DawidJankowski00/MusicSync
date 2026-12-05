@@ -15,11 +15,26 @@ public partial class SettingsPage : ContentPage
             new SyncApiClient(SettingsHttpClients.CreateForHealth()),
             new SyncApiClient(SettingsHttpClients.CreateForToolsUpdate()));
         BindingContext = _viewModel;
+#if ANDROID
+        _autoUpdate = new PlaylistScheduleSettingsViewModel(
+            new PreferencesPlaylistScheduleStore(),
+            new WorkManagerPlaylistScheduler(Android.App.Application.Context));
+        AutoUpdateSection.BindingContext = _autoUpdate;
+#else
+        AutoUpdateSection.IsVisible = false;
+#endif
     }
+
+#if ANDROID
+    private readonly PlaylistScheduleSettingsViewModel _autoUpdate;
+#endif
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+#if ANDROID
+        _autoUpdate.Load();
+#endif
         await _viewModel.LoadAsync();
     }
 
