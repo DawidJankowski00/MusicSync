@@ -166,7 +166,7 @@ w części 6 (numery F1–F11).
       których nie było (utwór X **nie** ma kopii `… (1).mp3`); `Test B.m3u8` wskazuje ten sam plik X
       co `Test A.m3u8`.
 - [ ] **F3. Odtwarzacz.** W odtwarzaczu (część 4.3 w [SETUP_XIAOMI](SETUP_XIAOMI.md): Poweramp /
-      VLC — dodany folder; Musicolet — import) obie playlisty mają właściwe utwory w kolejności
+      VLC — dodany folder; Musicolet — Playlisty → Zewnętrzne listy odtwarzania → plik `.m3u8`) obie playlisty mają właściwe utwory w kolejności
       ze Spotify i grają offline.
 - [ ] **F4. Dodanie utworu w Spotify.** Dodaj do `Test A` nowy utwór Y (nieobecny w `All`).
       Telefon: **Aktualizuj playlisty**. Komunikat „Zaktualizowano 2/2 playlist: nowych plików 1,
@@ -179,9 +179,9 @@ w części 6 (numery F1–F11).
       w `All` (licznik „spoza playlist” się **nie** zwiększa).
 - [ ] **F7. Bez zmian.** Jeszcze raz **Aktualizuj playlisty** bez zmian w Spotify: nic się nie
       pobiera, „nowych plików 0”, pliki `.m3u8` mają tę samą datę modyfikacji co przed chwilą.
-- [ ] **F8. Odtwarzacz po aktualizacji.** Odśwież bibliotekę (Poweramp / VLC) albo zaimportuj
-      ponownie (Musicolet). Wpisz w uwagach, czy nowy skład pojawił się **sam**, po
-      odświeżeniu, czy dopiero po ponownym imporcie.
+- [ ] **F8. Odtwarzacz po aktualizacji.** Odśwież bibliotekę (Poweramp / VLC) albo otwórz plik ponownie
+      w Musicolet (Zewnętrzne listy odtwarzania). Wpisz w uwagach, czy nowy skład pojawił się
+      **sam**, po odświeżeniu, czy dopiero po ponownym otwarciu pliku.
 - [ ] **F9. Android Auto po aktualizacji.** Podłącz auto, otwórz odtwarzacz, wybierz `Test A`:
       jest Y, nie ma Z, gra offline; `Test B` bez X.
 - [ ] **F10. Automatyczna aktualizacja.** Ustawienia → **Playlisty**: włącznik „Aktualizuj
@@ -218,20 +218,19 @@ Jeden wiersz na punkt i odtwarzacz. `Wynik`: OK / błąd / nie testowano. W `Po 
 
 | Data | Telefon / HyperOS | Odtwarzacz (wersja) | Punkt | Wynik | Po aktualizacji | Android Auto | Uwagi |
 |------|-------------------|---------------------|-------|-------|-----------------|--------------|-------|
-|      |                   |                     | F1 nowa playlista |  | — | — |  |
-|      |                   |                     | F2 utwór w dwóch playlistach |  | — | — |  |
-|      |                   | Poweramp            | F3 odtwarzanie |  | — |  |  |
-|      |                   | VLC                 | F3 odtwarzanie |  | — |  |  |
-|      |                   | Musicolet           | F3 odtwarzanie |  | — |  |  |
-|      |                   |                     | F4 dodanie w Spotify |  | — | — |  |
-|      |                   |                     | F5 usunięcie w Spotify |  | — | — |  |
-|      |                   |                     | F6 usunięcie utworu wspólnego |  | — | — |  |
-|      |                   |                     | F7 bez zmian |  | — | — |  |
-|      |                   | Poweramp            | F8 / F9 po aktualizacji |  |  |  |  |
-|      |                   | VLC                 | F8 / F9 po aktualizacji |  |  |  |  |
-|      |                   | Musicolet           | F8 / F9 po aktualizacji |  |  |  |  |
-|      |                   |                     | F10 automatyczna aktualizacja |  | — | — |  |
-|      |                   |                     | F11 wyłączenie |  | — | — |  |
+| 2026-12-05 | POCO X8 Pro Max, HyperOS 3 (Android 16), LAN | — | migracja | OK | — | — | Pierwsze uruchomienie nowej wersji: 3 pliki z `tmp1` przeniesione do `All` (te same rozmiary), `tmp1.m3u8` ze ścieżkami `All/…`, komunikat „Przeniesiono … 3 utworów, playlist .m3u8: 1, usuniętych duplikatów: 0”. Pusty folder `tmp1` zostaje. |
+| 2026-12-05 | POCO X8 Pro Max, HyperOS 3 (Android 16), LAN | — | F1 nowa playlista | OK | — | — | „Moja playlista nr 1” (3 utwory, te same co `tmp1`) udostępniona do MusicSync: zastąpiła wpis `tmp1` (`tmp1.m3u8` usunięty), 0 pobrań (pliki w `All` z datą 02.12), `.m3u8` w kolejności Spotify, `#EXTM3U` + `All/…`. Ekran pokazuje „nowe +3”, choć nic nie pobrano (liczy dodane do playlisty). |
+| 2026-12-05 | POCO X8 Pro Max, HyperOS 3 (Android 16), LAN | — | F2 utwór w dwóch playlistach | OK | — | — | „Moja playlista nr 2” (5 utworów, wspólny „Call Me Baby”): 4 nowe pliki, wspólny utwór bez drugiej kopii; oba `.m3u8` wskazują `All/pinkinthecup - Call Me Baby - Luxons Remix.mp3`. „Zaktualizowano 1/1 playlist: nowych plików 4, usuniętych z playlist 0.” |
+| 2026-12-05 | POCO X8 Pro Max | Poweramp | F3 odtwarzanie | nie testowano | — | — | Poweramp nie jest zainstalowany. |
+| 2026-12-05 | POCO X8 Pro Max | VLC | F3 odtwarzanie | nie testowano | — | — | VLC nie jest zainstalowany. |
+| 2026-12-05 | POCO X8 Pro Max | Musicolet 6.14.1 | F3 odtwarzanie | OK | — | nie testowano | Playlisty → **Zewnętrzne listy odtwarzania** → systemowy wybór pliku w `Music/MusicSync` → `Moja playlista nr 1.m3u8`: „znaleziono zbiór 3 … utworów z Twojej fonoteki”, **Odtwarzaj** → kolejka 1/3 w kolejności Spotify, okładki i tagi OK. Bez importu. Nie sprawdzono offline (Wi-Fi włączone) ani `nr 2` w Musicolet. |
+| 2026-12-05 | POCO X8 Pro Max, HyperOS 3 (Android 16), LAN | — | F4 dodanie w Spotify | OK | — | — | Dodany „ORZ3U – Leele” do nr 1, **Aktualizuj playlisty**: 1 nowy plik w `All`, dopisany na końcu `Moja playlista nr 1.m3u8`; `nr 2.m3u8` bez zmian (data 12:59). Bez awarii (build z MS-34). |
+| 2026-12-05 | POCO X8 Pro Max | — | F5 usunięcie w Spotify | nie testowano | — | — | Właściciel zakończył test po F4 (decyzja 2026-12-05). Pokryte testami jednostkowymi `PlaylistDiff` / `PlaylistUpdateService`. |
+| 2026-12-05 | POCO X8 Pro Max | — | F6 usunięcie utworu wspólnego | nie testowano | — | — | Jak F5. |
+| 2026-12-05 | POCO X8 Pro Max | — | F7 bez zmian | nie testowano | — | — | Jak F5; ścieżka „bez zmian” sprawdzona na emulatorze w przeglądzie MS-34 (10× przycisk, bez awarii). |
+| 2026-12-05 | POCO X8 Pro Max | Musicolet 6.14.1 | F8 / F9 po aktualizacji | nie testowano | nie testowano | nie testowano | Jak F5; Android Auto wymaga samochodu. |
+| 2026-12-05 | POCO X8 Pro Max | — | F10 automatyczna aktualizacja | nie testowano | — | — | Jak F5; zadanie WorkManager sprawdzone na emulatorze (MS-29, MS-34). |
+| 2026-12-05 | POCO X8 Pro Max | — | F11 wyłączenie | nie testowano | — | — | Jak F5; sprawdzone na emulatorze (MS-29, scenariusz D). |
 
 ## 7. Rozwiązywanie problemów
 
@@ -246,7 +245,7 @@ Jeden wiersz na punkt i odtwarzacz. `Wynik`: OK / błąd / nie testowano. W `Po 
 | Android Auto nie pokazuje odtwarzacza | Odtwarzacz musi wspierać AA (VLC/Auxio/Musicolet); zainstaluj i uruchom go raz na telefonie; w AA wybierz ikonę odtwarzacza. |
 | Odtwarzacz nie widzi plików | Dodaj folder `Music/MusicSync` do biblioteki odtwarzacza i odśwież skan. |
 | „Aktualizuj playlisty” kończy się błędem jednej playlisty | Playlista prywatna albo generowana dla konta (Daily Mix) — PC jej nie odczyta (`502`); ustaw ją jako publiczną. Pozostałe playlisty aktualizują się mimo to. |
-| Playlista w odtwarzaczu ma stary skład | Odśwież bibliotekę odtwarzacza; Musicolet trzyma kopię z importu — zaimportuj `.m3u8` ponownie ([SETUP_XIAOMI](SETUP_XIAOMI.md), część 4.3). |
+| Playlista w odtwarzaczu ma stary skład | Odśwież bibliotekę odtwarzacza; w Musicolet otwórz plik ponownie przez Playlisty → Zewnętrzne listy odtwarzania (kopia z „Dodaj do listy odtwarzania Musicoleta” nie śledzi zmian) ([SETUP_XIAOMI](SETUP_XIAOMI.md), część 4.3). |
 | W `All` jest utwór, którego nie ma na żadnej playliście | Zamierzone: usunięte w Spotify utwory zostają na telefonie; licznik „Utwory spoza playlist” na ekranie głównym. |
 
 ## 8. Znane ograniczenia (MVP)
