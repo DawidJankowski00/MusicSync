@@ -68,6 +68,14 @@ Music/MusicSync/
 4. **Zmiana nazwy playlisty w Spotify** — po aktualizacji jest plik `.m3u8` z nową nazwą, a stary znika.
 5. Jeśli plik `.m3u8` się nie zmienił (ten sam skład i kolejność), aplikacja go nie przepisuje.
 
+**Automatycznie raz dziennie.** Bez dotykania przycisku aplikacja aktualizuje playlisty sama raz na dobę, w tle (także gdy jest zamknięta), jeśli telefon ma jakąkolwiek sieć:
+
+- Włącznik: menu boczne → **Ustawienia** → sekcja **Playlisty** → „Aktualizuj playlisty automatycznie raz dziennie” (domyślnie włączony). Pod nim data i wynik ostatniej automatycznej aktualizacji.
+- Gdy PC jest wyłączony albo telefon jest poza domem (bez Tailscale), aplikacja nic nie pokazuje i próbuje ponownie później (najpierw po ok. 30 min).
+- Gdy coś się zmieniło, przychodzi powiadomienie „MusicSync — playlisty zaktualizowane”, np. `Road Trip: +3, −1`. Bez zmian — bez powiadomienia. Na Androidzie 13+ potrzebna jest zgoda na powiadomienia (część 1).
+- Na Xiaomi zadanie w tle działa pewnie tylko z **Autostartem** i baterią **Bez ograniczeń** (część 2); bez tego HyperOS potrafi je odkładać o wiele godzin.
+- Po automatycznej aktualizacji odśwież bibliotekę odtwarzacza (część 4.3), tak jak po przycisku.
+
 ### 4.3. Które odtwarzacze czytają playlisty `.m3u8`
 
 Plik `.m3u8` jest zwykłym plikiem tekstowym (UTF-8) ze ścieżkami **względnymi** do `All/`, więc odtwarzacz musi umieć czytać playlisty z plików, a nie tylko własne playlisty. Najważniejsze jest, czy po aktualizacji odtwarzacz sam wczyta nową wersję pliku, czy trzyma swoją kopię z importu.

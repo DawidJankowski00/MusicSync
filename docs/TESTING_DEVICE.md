@@ -157,7 +157,7 @@ Każdy punkt zapisz jako OK albo błąd z krótkim opisem. Numeracja przyda się
 Potrzebne: dwie **Twoje** playlisty w Spotify (do edycji), np. `Test A` (3–4 utwory) i `Test B`
 (2–3 utwory), gdzie **jeden utwór jest na obu** (np. utwór X). Playlisty publiczne albo
 „udostępnione linkiem” — prywatnej PC nie odczyta (`502`). Wyniki zapisz w tabeli F
-w części 6 (numery F1–F9).
+w części 6 (numery F1–F11).
 
 - [ ] **F1. Nowa playlista.** Udostępnij `Test A` do MusicSync. Na telefonie: pliki w
       `Music/MusicSync/All`, plik `Music/MusicSync/Test A.m3u8`; na ekranie głównym `Test A`
@@ -184,6 +184,16 @@ w części 6 (numery F1–F9).
       odświeżeniu, czy dopiero po ponownym imporcie.
 - [ ] **F9. Android Auto po aktualizacji.** Podłącz auto, otwórz odtwarzacz, wybierz `Test A`:
       jest Y, nie ma Z, gra offline; `Test B` bez X.
+- [ ] **F10. Automatyczna aktualizacja.** Ustawienia → **Playlisty**: włącznik „Aktualizuj
+      playlisty automatycznie raz dziennie” jest włączony. Zmień coś w `Test A` w Spotify (dodaj
+      utwór), zostaw PC włączony i telefon w Wi-Fi, nie otwieraj MusicSync. W ciągu doby przychodzi
+      powiadomienie „MusicSync — playlisty zaktualizowane” z `Test A: +1, −0`, a w Ustawieniach jest
+      data „Ostatnia automatyczna aktualizacja”. Bez zmian w Spotify — bez powiadomienia.
+      Szybciej (z PC, telefon w trybie debugowania USB): `adb shell cmd jobscheduler run -f
+      com.musicsync.app <id>` — id zadania z `adb shell dumpsys jobscheduler | findstr musicsync`;
+      jeśli zadanie jeszcze nie jest należne, WorkManager je pominie — wtedy zostaje czekanie.
+- [ ] **F11. Wyłączenie.** Wyłącz włącznik: komunikat „Automatyczna aktualizacja wyłączona…”;
+      po zmianie w Spotify przez dobę nie ma powiadomienia. Włącz z powrotem.
 - [ ] Sprzątanie (opcjonalnie): aplikacja nie ma jeszcze przycisku usunięcia playlisty z listy.
       Żeby zacząć od zera: Ustawienia telefonu → Aplikacje → MusicSync → Pamięć → **Wyczyść dane**
       (kasuje też adres PC i klucz), potem usuń `Test A.m3u8`, `Test B.m3u8` i pliki testowe z `All`
@@ -220,6 +230,8 @@ Jeden wiersz na punkt i odtwarzacz. `Wynik`: OK / błąd / nie testowano. W `Po 
 |      |                   | Poweramp            | F8 / F9 po aktualizacji |  |  |  |  |
 |      |                   | VLC                 | F8 / F9 po aktualizacji |  |  |  |  |
 |      |                   | Musicolet           | F8 / F9 po aktualizacji |  |  |  |  |
+|      |                   |                     | F10 automatyczna aktualizacja |  | — | — |  |
+|      |                   |                     | F11 wyłączenie |  | — | — |  |
 
 ## 7. Rozwiązywanie problemów
 
