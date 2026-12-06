@@ -7,6 +7,7 @@ Prywatna aplikacja do pobierania muzyki ze Spotify na komputerze PC z Windows (`
 1. Na telefonie w aplikacji Spotify klikasz **Udostępnij → MusicSync** (albo wklejasz link playlisty, albumu lub utworu na ekranie głównym).
 2. Telefon wysyła zlecenie HTTP (`POST /api/jobs`) na Twój serwer PC w sieci lokalnej LAN lub przez Tailscale.
 3. Serwer PC pobiera i konwertuje utwory do MP3 (z tagami ID3), a telefon po zakończeniu ściąga gotowe pliki, sprawdza sumę SHA-256 i zapisuje je przez `MediaStore` w `Music/MusicSync/{folder}` (z automatyczną deduplikacją).
+4. **Playlisty** Spotify są „żywe”: utwory leżą raz we wspólnej bibliotece `Music/MusicSync/All`, a każda playlista to plik `Music/MusicSync/<Nazwa>.m3u8`. Przycisk **Aktualizuj playlisty** pobiera tylko nowe utwory i przepisuje `.m3u8`; utwory usunięte z playlisty w Spotify znikają z `.m3u8`, ale zostają w `All`. Szczegóły: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#aktualizacja-playlist-biblioteka-all-i-pliki-m3u8), odtwarzacze czytające `.m3u8`: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md).
 
 ## Wymagania
 
@@ -123,6 +124,7 @@ Automatyczne wydanie w GitHub Actions ([`.github/workflows/release.yml`](.github
 
 ## Pozostałe dokumenty
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — architektura rozwiązania, przepływ danych, kontrakt REST + przykłady JSON, dopisywanie nowego `IDownloadProvider`.
-- [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md) — konfiguracja Xiaomi (Autostart, bateria **Bez ograniczeń**), sieć/Tailscale, bezpieczeństwo HTTP i Android Auto.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — architektura rozwiązania, przepływ danych, kontrakt REST + przykłady JSON, aktualizacja playlist (biblioteka `All` + `.m3u8`), dopisywanie nowego `IDownloadProvider`.
+- [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md) — konfiguracja Xiaomi (Autostart, bateria **Bez ograniczeń**), sieć/Tailscale, bezpieczeństwo HTTP, playlisty `.m3u8` w odtwarzaczach (Poweramp, VLC, Musicolet) i Android Auto.
+- [`docs/TESTING_DEVICE.md`](docs/TESTING_DEVICE.md) — test na telefonie i w Android Auto: zapora Windows, Tailscale, checklisty (w tym aktualizacja playlist) i tabela wyników.
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) i [`LICENSE`](LICENSE) — licencje bibliotek oraz narzędzi zewnętrznych.
