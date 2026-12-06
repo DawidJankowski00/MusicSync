@@ -119,7 +119,7 @@ public sealed class AndroidPlaylistChangeNotifier(Context context) : IPlaylistCh
             .SetContentTitle(title)
             .SetContentText(text)
             .SetStyle(new Notification.BigTextStyle().BigText(text))
-            .SetSmallIcon(Android.Resource.Drawable.StatSysDownloadDone)
+            .SetSmallIcon(Resource.Drawable.ic_stat_musicsync)
             .SetAutoCancel(true);
 
         var launchIntent = context.PackageManager?.GetLaunchIntentForPackage(context.PackageName ?? string.Empty);
