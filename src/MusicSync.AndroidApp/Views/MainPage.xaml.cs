@@ -10,6 +10,7 @@ public partial class MainPage : ContentPage
     public MainPage(MainViewModel viewModel)
     {
         InitializeComponent();
+        MiniPlayerView.AttachTo(this);
         _viewModel = viewModel;
         BindingContext = _viewModel;
     }

@@ -10,6 +10,7 @@ public partial class SettingsPage : ContentPage
     public SettingsPage()
     {
         InitializeComponent();
+        MiniPlayerView.AttachTo(this);
         _viewModel = new SettingsViewModel(
             new MauiSettingsStore(),
             new SyncApiClient(SettingsHttpClients.CreateForHealth()),

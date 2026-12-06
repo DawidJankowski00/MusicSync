@@ -1,4 +1,4 @@
-<Project Sdk="Microsoft.NET.Sdk">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
     <TargetFramework>$(MusicSyncTargetFramework)</TargetFramework>
@@ -30,6 +30,11 @@
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\Playlist*.cs" Link="Services\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\M3u*.cs" Link="Services\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\Player\*.cs" Link="Services\Player\%(Filename)%(Extension)" />
+    <!-- View-modele odtwarzacza (MS-43) są bez MAUI, więc testują się w net10.0. -->
+    <Compile Include="..\..\src\MusicSync.AndroidApp\ViewModels\Player*.cs" Link="ViewModels\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\MusicSync.AndroidApp\ViewModels\PlaylistDetail*.cs" Link="ViewModels\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\MusicSync.AndroidApp\ViewModels\Search*.cs" Link="ViewModels\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\MusicSync.AndroidApp\ViewModels\MiniPlayer*.cs" Link="ViewModels\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\MusicSync.AndroidApp\ViewModels\Main*.cs" Link="ViewModels\%(Filename)%(Extension)" />
     <!-- View-modele ustawień są bez MAUI (część MAUI pod #if ANDROID), więc testują się w net10.0. -->
     <Compile Include="..\..\src\MusicSync.AndroidApp\ViewModels\Settings*.cs" Link="ViewModels\%(Filename)%(Extension)" />
