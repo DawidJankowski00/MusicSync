@@ -51,6 +51,27 @@ public static class MauiProgram
 			// bo migracja i aktualizacja zapisują ten sam indeks.
 			legacyMigration: new MusicSync.AndroidApp.Media.AndroidLibraryMigrationMediaStore(
 				Android.App.Application.Context.ContentResolver!)));
+
+		// Odtwarzacz (MS-42): jeden ExoPlayer na proces, kolejka i historia w danych aplikacji, pliki z MediaStore.
+		builder.Services.AddSingleton<MusicSync.AndroidApp.Services.Player.IPlaybackHistoryStore>(_ =>
+			new MusicSync.AndroidApp.Services.Player.JsonPlaybackHistoryStore(
+				Path.Combine(FileSystem.AppDataDirectory, "playback-history.json")));
+		builder.Services.AddSingleton<MusicSync.AndroidApp.Services.Player.IPlaybackQueueStore>(_ =>
+			new MusicSync.AndroidApp.Services.Player.JsonPlaybackQueueStore(
+				Path.Combine(FileSystem.AppDataDirectory, "playback-queue.json")));
+		builder.Services.AddSingleton<MusicSync.AndroidApp.Services.Player.ICoverArtSource>(_ =>
+			new MusicSync.AndroidApp.Playback.AndroidCoverArtSource(Android.App.Application.Context));
+		builder.Services.AddSingleton(services => new MusicSync.AndroidApp.Playback.AndroidPlaybackController(
+			Android.App.Application.Context,
+			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlaybackQueueStore>(),
+			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlaybackHistoryStore>(),
+			cancellationToken => MusicSync.AndroidApp.Services.Player.PlayerLibraryBuilder.LoadAsync(
+				services.GetRequiredService<ILibraryIndexStore>(),
+				MusicSync.AndroidApp.Playback.MediaStoreTrackFileResolver.Load(Android.App.Application.Context.ContentResolver!),
+				cancellationToken)));
+		builder.Services.AddSingleton<MusicSync.AndroidApp.Services.Player.IPlaybackController>(services =>
+			services.GetRequiredService<MusicSync.AndroidApp.Playback.AndroidPlaybackController>());
+		builder.Services.AddTransient<IMauiInitializeService, MusicSync.AndroidApp.Playback.PlaybackRestoreInitializer>();
 #endif
 		builder.Services.AddSingleton(services => new SyncOrchestrator(
 			services.GetRequiredService<ISyncApiClient>(),

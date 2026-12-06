@@ -48,6 +48,24 @@
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
 		<!-- Codzienna automatyczna aktualizacja playlist w tle (MS-29). -->
 		<PackageReference Include="Xamarin.AndroidX.Work.Runtime" Version="2.10.3" />
+		<!-- Odtwarzacz lokalny (MS-42): ExoPlayer i MediaLibraryService (powiadomienie, ekran blokady, Android Auto). -->
+		<PackageReference Include="Xamarin.AndroidX.Media3.ExoPlayer" Version="1.11.1" />
+		<PackageReference Include="Xamarin.AndroidX.Media3.Session" Version="1.11.1" />
+		<!--
+			Media3 1.11 podnosi AndroidX Core do 1.19 i Lifecycle do 2.11, a MAUI ciągnie starsze pakiety -ktx
+			(Core.Core.Ktx 1.16 zawiera klasy przeniesione już do Core → „defined multiple times” w D8).
+			Wyrównanie tych pakietów do wersji wybranych przez Media3.
+		-->
+		<PackageReference Include="Xamarin.AndroidX.Core.Core.Ktx" Version="1.19.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.Collection.Ktx" Version="1.6.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.Lifecycle.LiveData.Core" Version="2.11.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.Lifecycle.Process" Version="2.11.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.Lifecycle.Runtime.Ktx" Version="2.11.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.Lifecycle.ViewModelSavedState" Version="2.11.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.Lifecycle.LiveData" Version="2.11.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.Lifecycle.LiveData.Core.Ktx" Version="2.11.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.Lifecycle.ViewModel.Ktx" Version="2.11.0.1" />
+		<PackageReference Include="Xamarin.AndroidX.SavedState.SavedState.Ktx" Version="1.5.0.1" />
 	</ItemGroup>
 
 	<ItemGroup>
