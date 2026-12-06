@@ -90,6 +90,42 @@
                 </VerticalStackLayout>
             </Border>
 
+            <!-- Aktualizacja aplikacji z GitHub Releases (MS-38): własny view-model, ustawiany w SettingsPage.xaml.cs. -->
+            <Border BackgroundColor="{StaticResource Surface}"
+                    Stroke="{StaticResource SurfaceBorder}"
+                    StrokeShape="RoundRectangle 12"
+                    Padding="16">
+                <VerticalStackLayout x:Name="AppUpdateSection"
+                                     x:DataType="services:AppUpdateSettingsViewModel"
+                                     Spacing="8">
+                    <Label Text="Aktualizacja aplikacji"
+                           Style="{StaticResource SubHeadline}"
+                           SemanticProperties.HeadingLevel="Level1" />
+                    <Label Text="{Binding InstalledVersionText}"
+                           TextColor="{StaticResource TextSecondary}" />
+                    <Button Text="Sprawdź aktualizacje"
+                            Clicked="OnCheckAppUpdateClicked"
+                            IsEnabled="{Binding IsNotBusy}" />
+                    <Button Text="{Binding InstallButtonText}"
+                            Clicked="OnInstallAppUpdateClicked"
+                            IsVisible="{Binding IsUpdateAvailable}"
+                            IsEnabled="{Binding IsNotBusy}" />
+                    <ActivityIndicator IsRunning="{Binding IsBusy}"
+                                       IsVisible="{Binding IsBusy}"
+                                       HorizontalOptions="Center" />
+                    <Label Text="{Binding StatusMessage}"
+                           LineBreakMode="WordWrap" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <Label Text="Sprawdzaj przy starcie (najwyżej raz dziennie)"
+                               VerticalOptions="Center"
+                               LineBreakMode="WordWrap" />
+                        <Switch Grid.Column="1"
+                                IsToggled="{Binding CheckOnStartup}"
+                                SemanticProperties.Description="Sprawdzanie nowej wersji aplikacji przy starcie" />
+                    </Grid>
+                </VerticalStackLayout>
+            </Border>
+
         </VerticalStackLayout>
     </ScrollView>
 

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- AppUpdateFileProvider (MS-38): udostępnia instalatorowi tylko pobrane aktualizacje z cache/app-updates. -->
+<paths>
+	<cache-path name="app_updates" path="app-updates/" />
+</paths>

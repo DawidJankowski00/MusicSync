@@ -50,6 +50,26 @@ public sealed class AndroidManifestTests
     }
 
     [Fact]
+    public void Can_open_the_system_installer_for_an_app_update_but_not_install_silently()
+    {
+        // MS-38: REQUEST_INSTALL_PACKAGES tylko otwiera instalator systemu, który pyta użytkownika.
+        // INSTALL_PACKAGES (cicha instalacja) jest uprawnieniem systemowym i nie może się tu pojawić.
+        var manifest = ReadManifest();
+        Assert.Contains("\"android.permission.REQUEST_INSTALL_PACKAGES\"", manifest, StringComparison.Ordinal);
+        Assert.DoesNotContain("\"android.permission.INSTALL_PACKAGES\"", manifest, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Update_file_provider_shares_only_the_app_update_cache_folder()
+    {
+        // Instalator dostaje URI tylko do podkatalogu cache/app-updates, nie do całej pamięci aplikacji.
+        var paths = System.Xml.Linq.XDocument.Load(Path.Combine(AppContext.BaseDirectory, "app_update_paths.xml")).Root!;
+        var entry = Assert.Single(paths.Elements());
+        Assert.Equal("cache-path", entry.Name.LocalName);
+        Assert.Equal("app-updates/", entry.Attribute("path")?.Value);
+    }
+
+    [Fact]
     public void Does_not_back_up_the_secure_storage_key()
     {
         // Klucz w SecureStorage jest zaszyfrowany keystore'em urządzenia; kopia na innym telefonie

@@ -72,4 +72,12 @@
 		<ProjectReference Include="..\MusicSync.Shared\MusicSync.Shared.csproj" />
 	</ItemGroup>
 
+	<!--
+		Test ręczny aktualizacji aplikacji (MS-38): -p:AppUpdateApiBase=http://10.0.2.2:PORT kieruje sprawdzanie
+		do lokalnego fałszywego serwera wydań. Bez tej właściwości (wydania z GitHub Actions) aplikacja pyta api.github.com.
+	-->
+	<ItemGroup Condition="'$(AppUpdateApiBase)' != ''">
+		<AssemblyMetadata Include="AppUpdateApiBase" Value="$(AppUpdateApiBase)" />
+	</ItemGroup>
+
 </Project>
