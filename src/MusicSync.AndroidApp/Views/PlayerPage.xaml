@@ -3,13 +3,14 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:views="clr-namespace:MusicSync.AndroidApp.Views"
              xmlns:vm="clr-namespace:MusicSync.AndroidApp.ViewModels"
+             xmlns:playback="clr-namespace:MusicSync.AndroidApp.Playback"
              x:Class="MusicSync.AndroidApp.Views.PlayerPage"
              x:DataType="vm:PlayerHomeViewModel"
              Title="Odtwarzacz"
              Shell.NavBarIsVisible="False"
              BackgroundColor="{StaticResource PageBackground}">
 
-    <Grid RowDefinitions="Auto,Auto,*" Padding="16,12,16,0" RowSpacing="12">
+    <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="16,12,16,0" RowSpacing="12">
 
         <!-- Nagłówek: powitanie zależne od pory dnia i ikona wyszukiwania -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
@@ -31,8 +32,30 @@
                     SemanticProperties.Description="Szukaj w bibliotece" />
         </Grid>
 
+        <!-- Zgoda na dostęp do muzyki (MS-51): pliki z poprzedniej instalacji; odmowa nie blokuje odtwarzacza. -->
+        <Border x:Name="MediaPermissionBanner"
+                Grid.Row="1"
+                x:DataType="playback:MediaPermissionPrompt"
+                IsVisible="{Binding IsVisible}"
+                BackgroundColor="{StaticResource Surface}"
+                Stroke="{StaticResource SurfaceBorder}"
+                StrokeShape="RoundRectangle 12"
+                Padding="14">
+            <VerticalStackLayout Spacing="10">
+                <Label Text="{Binding Message}"
+                       TextColor="{StaticResource TextSecondary}"
+                       FontSize="14"
+                       LineBreakMode="WordWrap" />
+                <Button Text="Zezwól na dostęp do muzyki"
+                        Clicked="OnMediaPermissionRetryClicked"
+                        HorizontalOptions="Start"
+                        Padding="18,10"
+                        SemanticProperties.Hint="Prosi o zgodę na odczyt plików muzyki z Music/MusicSync" />
+            </VerticalStackLayout>
+        </Border>
+
         <!-- Filtry -->
-        <HorizontalStackLayout Grid.Row="1" Spacing="8" IsVisible="{Binding HasContent}">
+        <HorizontalStackLayout Grid.Row="2" Spacing="8" IsVisible="{Binding HasContent}">
             <Button Text="Playlisty"
                     Clicked="OnPlaylistsFilterClicked"
                     CornerRadius="18"
@@ -65,7 +88,7 @@
             </Button>
         </HorizontalStackLayout>
 
-        <Grid Grid.Row="2">
+        <Grid Grid.Row="3">
 
             <!-- Filtr „Playlisty”: kafelki, ostatnio odtwarzane, twoje playlisty -->
             <ScrollView>

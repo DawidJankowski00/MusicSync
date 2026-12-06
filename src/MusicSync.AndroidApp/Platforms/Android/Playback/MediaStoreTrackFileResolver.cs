@@ -9,7 +9,13 @@ namespace MusicSync.AndroidApp.Playback;
 /// <summary>
 /// Odwzorowuje utwory z indeksu na adresy <c>content://</c> plików w <c>Music/MusicSync/All/</c>.
 /// Jedno zapytanie MediaStore na całą bibliotekę; odtwarzacz czyta pliki przez ContentResolver, więc nie
-/// potrzeba ścieżek na dysku ani uprawnień do całej pamięci (aplikacja widzi własne pliki z MediaStore).
+/// potrzeba ścieżek na dysku ani uprawnień do całej pamięci.
+/// <para>
+/// Bez zgody na odczyt audio MediaStore zwraca tylko pliki zapisane przez tę instalację. Ze zgodą
+/// (READ_MEDIA_AUDIO, na Androidzie ≤ 12 READ_EXTERNAL_STORAGE — MS-51) to samo zapytanie zwraca też pliki
+/// poprzedniej instalacji lub innych właścicieli w <c>Music/MusicSync/All</c>. Resolver jest tworzony przy
+/// każdym wczytaniu biblioteki, więc po przyznaniu zgody wystarczy odświeżyć odtwarzacz.
+/// </para>
 /// </summary>
 public sealed class MediaStoreTrackFileResolver : ITrackFileResolver
 {
