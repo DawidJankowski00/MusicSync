@@ -8,6 +8,7 @@ Prywatna aplikacja do pobierania muzyki ze Spotify na komputerze PC z Windows (`
 2. Telefon wysyła zlecenie HTTP (`POST /api/jobs`) na Twój serwer PC w sieci lokalnej LAN lub przez Tailscale.
 3. Serwer PC pobiera i konwertuje utwory do MP3 (z tagami ID3), a telefon po zakończeniu ściąga gotowe pliki, sprawdza sumę SHA-256 i zapisuje je przez `MediaStore` w `Music/MusicSync/{folder}` (z automatyczną deduplikacją).
 4. **Playlisty** Spotify są „żywe”: utwory leżą raz we wspólnej bibliotece `Music/MusicSync/All`, a każda playlista to plik `Music/MusicSync/<Nazwa>.m3u8`. Przycisk **Aktualizuj playlisty** pobiera tylko nowe utwory i przepisuje `.m3u8`; utwory usunięte z playlisty w Spotify znikają z `.m3u8`, ale zostają w `All`. Szczegóły: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#aktualizacja-playlist-biblioteka-all-i-pliki-m3u8), odtwarzacze czytające `.m3u8`: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md).
+5. **Narzędzia** (`yt-dlp`, `spotDL`) serwer PC aktualizuje sam raz na dobę (`Tools:AutoUpdate`), czekając na zakończenie trwających pobrań. Przycisk **Aktualizuj narzędzia** na telefonie dalej działa i nie dubluje przebiegu.
 
 ## Wymagania
 
@@ -18,6 +19,7 @@ Prywatna aplikacja do pobierania muzyki ze Spotify na komputerze PC z Windows (`
   - Python 3.10+ oraz [`spotdl`](https://github.com/spotDL/spotify-downloader): `pip install spotdl` (w `PATH` lub `tools/spotdl.exe`),
   - `yt-dlp` oraz `FFmpeg` (w `PATH` albo w podfolderze `tools/`, np. `tools/yt-dlp.exe` i `tools/ffmpeg/bin/ffmpeg.exe`).
   - `GET /api/health` zgłasza `spotDlAvailable: true` tylko wtedy, gdy dostępne są wszystkie trzy narzędzia (`yt-dlp`, `ffmpeg`, `spotdl`).
+  - Serwer sam uruchamia `yt-dlp -U` i `pip install -U spotdl` raz na dobę (sekcja `Tools:AutoUpdate`, domyślnie 24 h, pierwsza próba 5 min po starcie). Automatyczna aktualizacja czeka na zakończenie zadań pobierania; wynik widać w logu i `GET /api/tools/update/status`.
 - **Silnik 2 (`spotifyDirect`, opcjonalny):**
   - lokalny klient oparty na `librespot` / Zotify (`SpotifyDirect:ExecutablePath`) i plik poświadczeń (`SpotifyDirect:CredentialsPath`).
 
@@ -88,7 +90,12 @@ Plik `appsettings.Local.json` jest ignorowany przez gita (`.gitignore`) i nadpis
   },
   "Tools": {
     "ToolsDirectory": "tools",
-    "SearchPath": true
+    "SearchPath": true,
+    "AutoUpdate": {
+      "Enabled": true,
+      "IntervalMinutes": 1440,
+      "StartupDelayMinutes": 5
+    }
   }
 }
 ```
@@ -98,6 +105,7 @@ Najważniejsze pola:
 - `Server:Port` — po ustawieniu (np. `5222`) serwer nasłuchuje na `http://0.0.0.0:5222`, dzięki czemu telefon w sieci LAN lub Tailscale może się połączyć. Bez tego pola Kestrel używa domyślnej konfiguracji lokalnej z `Properties/launchSettings.json` (`http://localhost:5222`).
 - `Server:WorkDirectory` — katalog roboczy zadań na PC (domyślnie `downloads/` obok pliku wykonywalnego).
 - `SpotDl` — opcjonalnie pozwala wskazać jawne `ExecutablePath` i `FfmpegPath` zamiast automatycznego wykrywania z `tools/` i `PATH`.
+- `Tools:AutoUpdate` — automatyczna aktualizacja `yt-dlp` i `spotDL`: `Enabled` (domyślnie `true`), `IntervalMinutes` (domyślnie `1440` = 24 h) i `StartupDelayMinutes` (domyślnie `5`). Wartości `IntervalMinutes <= 0` albo `StartupDelayMinutes < 0` zatrzymują start serwera. `Enabled: false` wyłącza tylko harmonogram — ręczne `POST /api/tools/update` dalej działa.
 - `SpotifyDirect` — konfiguracja drugiego silnika (opcjonalna).
 
 ## Różnice między silnikami (`spotDl` vs `spotifyDirect`)
