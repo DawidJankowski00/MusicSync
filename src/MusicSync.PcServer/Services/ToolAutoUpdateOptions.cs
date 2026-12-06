@@ -1,3 +1,6 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace MusicSync.PcServer.Services;
 
 /// <summary>
@@ -20,4 +23,26 @@ public sealed class ToolAutoUpdateOptions
     public TimeSpan Interval => TimeSpan.FromMinutes(IntervalMinutes);
 
     public TimeSpan StartupDelay => TimeSpan.FromMinutes(StartupDelayMinutes);
+}
+
+/// <summary>Rejestracja opcji harmonogramu razem z walidacją wykonywaną przy starcie hosta.</summary>
+public static class ToolAutoUpdateOptionsRegistration
+{
+    public static IServiceCollection AddToolAutoUpdateOptions(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        services
+            .AddOptions<ToolAutoUpdateOptions>()
+            .Bind(configuration.GetSection(ToolAutoUpdateOptions.SectionName))
+            .Validate(
+                o => double.IsFinite(o.IntervalMinutes) && o.IntervalMinutes > 0,
+                "Tools:AutoUpdate:IntervalMinutes musi być liczbą dodatnią (domyślnie 1440 = 24 h).")
+            .Validate(
+                o => double.IsFinite(o.StartupDelayMinutes) && o.StartupDelayMinutes >= 0,
+                "Tools:AutoUpdate:StartupDelayMinutes nie może być liczbą ujemną.")
+            .ValidateOnStart();
+
+        return services;
+    }
 }

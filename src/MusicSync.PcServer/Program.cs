@@ -18,27 +18,13 @@ if (serverOptions.Port is > 0)
     builder.WebHost.UseUrls($"http://0.0.0.0:{serverOptions.Port.Value}");
 }
 
-builder.Services
-    .AddOptions<ServerOptions>()
-    .Bind(builder.Configuration.GetSection(ServerOptions.SectionName))
-    .Validate(o => !string.IsNullOrWhiteSpace(o.ApiKey), ServerOptions.MissingApiKeyMessage)
-    .Validate(o => o.EngineProbeTimeoutSeconds > 0, "Server:EngineProbeTimeoutSeconds musi być liczbą dodatnią.")
-    .ValidateOnStart();
+builder.Services.AddMusicSyncServerOptions(builder.Configuration);
 
 builder.Services
     .AddOptions<ToolBootstrapperOptions>()
     .Bind(builder.Configuration.GetSection("Tools"));
 
-builder.Services
-    .AddOptions<ToolAutoUpdateOptions>()
-    .Bind(builder.Configuration.GetSection(ToolAutoUpdateOptions.SectionName))
-    .Validate(
-        o => double.IsFinite(o.IntervalMinutes) && o.IntervalMinutes > 0,
-        "Tools:AutoUpdate:IntervalMinutes musi być liczbą dodatnią (domyślnie 1440 = 24 h).")
-    .Validate(
-        o => double.IsFinite(o.StartupDelayMinutes) && o.StartupDelayMinutes >= 0,
-        "Tools:AutoUpdate:StartupDelayMinutes nie może być liczbą ujemną.")
-    .ValidateOnStart();
+builder.Services.AddToolAutoUpdateOptions(builder.Configuration);
 
 builder.Services.AddSpotifyDirect(builder.Configuration);
 

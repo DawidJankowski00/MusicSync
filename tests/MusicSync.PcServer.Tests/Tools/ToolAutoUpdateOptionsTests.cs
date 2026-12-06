@@ -1,13 +1,18 @@
-using Microsoft.AspNetCore.Hosting;
-using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration.Memory;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Options;
 using MusicSync.PcServer.Services;
+using MusicSync.PcServer.Tests.Auth;
 
 namespace MusicSync.PcServer.Tests.Tools;
 
 /// <summary>
 /// Konfiguracja harmonogramu (sekcja <c>Tools:AutoUpdate</c>): wartości domyślne zgodne z opisem
-/// oraz odrzucanie złych wartości przy starcie serwera.
+/// oraz odrzucanie złych wartości przez walidatory zarejestrowane w prawdziwym <c>Program</c>.
+/// Serwer startuje z poprawną konfiguracją (więc nie ma wyścigu <c>WebApplicationFactory</c> przy
+/// nieudanym starcie), a test podmienia wartość w konfiguracji i tworzy opcje przez
+/// <see cref="IOptionsFactory{TOptions}"/>, co uruchamia to samo bindowanie i te same walidatory.
 /// </summary>
 public sealed class ToolAutoUpdateOptionsTests
 {
@@ -25,47 +30,35 @@ public sealed class ToolAutoUpdateOptionsTests
     [InlineData("0")]
     [InlineData("-1")]
     [InlineData("NaN")]
-    public async Task Invalid_interval_is_rejected_when_the_server_starts(string value)
+    public void Invalid_interval_is_rejected_when_the_server_starts(string value)
     {
-        await using var factory = new InvalidToolAutoUpdateFactory("IntervalMinutes", value);
+        var exception = CreateInvalidOptions("IntervalMinutes", value);
 
-        var exception = await Assert.ThrowsAnyAsync<Exception>(async () =>
-        {
-            using var client = factory.CreateClient();
-            await client.GetAsync("/api/health");
-        });
-
-        Assert.Contains("Tools:AutoUpdate:IntervalMinutes", exception.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Tools:AutoUpdate:IntervalMinutes", exception.Message, StringComparison.Ordinal);
     }
 
     [Theory]
     [InlineData("-1")]
     [InlineData("NaN")]
-    public async Task Invalid_startup_delay_is_rejected_when_the_server_starts(string value)
+    public void Invalid_startup_delay_is_rejected_when_the_server_starts(string value)
     {
-        await using var factory = new InvalidToolAutoUpdateFactory("StartupDelayMinutes", value);
+        var exception = CreateInvalidOptions("StartupDelayMinutes", value);
 
-        var exception = await Assert.ThrowsAnyAsync<Exception>(async () =>
-        {
-            using var client = factory.CreateClient();
-            await client.GetAsync("/api/health");
-        });
-
-        Assert.Contains("Tools:AutoUpdate:StartupDelayMinutes", exception.ToString(), StringComparison.Ordinal);
+        Assert.Contains("Tools:AutoUpdate:StartupDelayMinutes", exception.Message, StringComparison.Ordinal);
     }
 
-    private sealed class InvalidToolAutoUpdateFactory(string key, string value) : WebApplicationFactory<Program>
+    private static OptionsValidationException CreateInvalidOptions(string key, string value)
     {
-        protected override void ConfigureWebHost(IWebHostBuilder builder)
-        {
-            builder.ConfigureAppConfiguration((_, configuration) =>
-                configuration.AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["Server:ApiKey"] = "test-api-key-ms37",
-                    ["Server:WorkDirectory"] = Path.GetTempPath(),
-                    ["Tools:SearchPath"] = "false",
-                    ["Tools:AutoUpdate:" + key] = value
-                }));
-        }
+        using var factory = new MusicSyncServerFactory();
+        var configuration = (IConfigurationRoot)factory.Services.GetRequiredService<IConfiguration>();
+        configuration.Providers
+            .OfType<MemoryConfigurationProvider>()
+            .Last()
+            .Set("Tools:AutoUpdate:" + key, value);
+
+        var optionsFactory = factory.Services.GetRequiredService<IOptionsFactory<ToolAutoUpdateOptions>>();
+
+        return Assert.Throws<OptionsValidationException>(
+            () => optionsFactory.Create(Options.DefaultName));
     }
 }

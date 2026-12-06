@@ -1,3 +1,6 @@
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace MusicSync.PcServer.Auth;
 
 /// <summary>
@@ -32,4 +35,22 @@ public sealed class ServerOptions
     /// Pozostawiona wyłącznie dla kompatybilności starszych testów 3-argumentowego konstruktora sondy.
     /// </summary>
     public bool SpotifyDirectConfigured { get; set; }
+}
+
+/// <summary>Rejestracja opcji serwera razem z walidacją wykonywaną przy starcie hosta.</summary>
+public static class ServerOptionsRegistration
+{
+    public static IServiceCollection AddMusicSyncServerOptions(
+        this IServiceCollection services,
+        IConfiguration configuration)
+    {
+        services
+            .AddOptions<ServerOptions>()
+            .Bind(configuration.GetSection(ServerOptions.SectionName))
+            .Validate(o => !string.IsNullOrWhiteSpace(o.ApiKey), ServerOptions.MissingApiKeyMessage)
+            .Validate(o => o.EngineProbeTimeoutSeconds > 0, "Server:EngineProbeTimeoutSeconds musi być liczbą dodatnią.")
+            .ValidateOnStart();
+
+        return services;
+    }
 }
