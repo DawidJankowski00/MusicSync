@@ -17,4 +17,7 @@
 	<uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
 	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
 	<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+	<!-- Odtwarzacz (MS-42): usługa pierwszego planu typu mediaPlayback i blokada wybudzenia procesora przy wygaszonym ekranie. -->
+	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
+	<uses-permission android:name="android.permission.WAKE_LOCK" />
 </manifest>
