@@ -5,71 +5,90 @@
              xmlns:services="clr-namespace:MusicSync.AndroidApp.Services"
              x:Class="MusicSync.AndroidApp.Views.SettingsPage"
              x:DataType="vm:SettingsViewModel"
-             Title="Ustawienia">
+             Title="Ustawienia"
+             BackgroundColor="{StaticResource PageBackground}">
 
     <ScrollView>
-        <VerticalStackLayout Padding="20" Spacing="12">
+        <VerticalStackLayout Padding="20" Spacing="16">
 
-            <Label Text="Serwer PC"
-                   Style="{StaticResource Headline}"
-                   SemanticProperties.HeadingLevel="Level1" />
+            <Border BackgroundColor="{StaticResource Surface}"
+                    Stroke="{StaticResource SurfaceBorder}"
+                    StrokeShape="RoundRectangle 12"
+                    Padding="16">
+                <VerticalStackLayout Spacing="12">
 
-            <Label Text="Adres serwera (LAN lub Tailscale)" />
-            <Entry Text="{Binding ServerUrl}"
-                   Placeholder="http://192.168.1.10:5000"
-                   Keyboard="Url"
-                   SemanticProperties.Hint="Adres serwera MusicSync na komputerze PC" />
+                    <Label Text="Serwer PC"
+                           Style="{StaticResource Headline}"
+                           SemanticProperties.HeadingLevel="Level1" />
 
-            <Label Text="Klucz X-Api-Key" />
-            <Entry Text="{Binding ApiKey}"
-                   Placeholder="klucz z appsettings.Local.json serwera PC"
-                   IsPassword="True"
-                   SemanticProperties.Hint="Klucz API wymagany przez serwer PC" />
+                    <Label Text="Adres serwera (LAN lub Tailscale)" />
+                    <Entry Text="{Binding ServerUrl}"
+                           Placeholder="http://192.168.1.10:5000"
+                           Keyboard="Url"
+                           BackgroundColor="{StaticResource SurfaceElevated}"
+                           SemanticProperties.Hint="Adres serwera MusicSync na komputerze PC" />
 
-            <VerticalStackLayout Spacing="8" Margin="0,8,0,0">
-                <Button Text="Zapisz"
-                        Clicked="OnSaveClicked"
-                        IsEnabled="{Binding IsNotBusy}" />
-                <Button Text="Testuj połączenie"
-                        Clicked="OnTestConnectionClicked"
-                        IsEnabled="{Binding IsNotBusy}" />
-                <Button Text="Aktualizuj narzędzia na PC"
-                        Clicked="OnUpdateToolsClicked"
-                        IsEnabled="{Binding IsNotBusy}" />
-            </VerticalStackLayout>
+                    <Label Text="Klucz X-Api-Key" />
+                    <Entry Text="{Binding ApiKey}"
+                           Placeholder="klucz z appsettings.Local.json serwera PC"
+                           IsPassword="True"
+                           BackgroundColor="{StaticResource SurfaceElevated}"
+                           SemanticProperties.Hint="Klucz API wymagany przez serwer PC" />
 
-            <ActivityIndicator IsRunning="{Binding IsBusy}"
-                               IsVisible="{Binding IsBusy}"
-                               HorizontalOptions="Center" />
+                    <VerticalStackLayout Spacing="8" Margin="0,8,0,0">
+                        <Button Text="Zapisz"
+                                Clicked="OnSaveClicked"
+                                IsEnabled="{Binding IsNotBusy}" />
+                        <Button Text="Testuj połączenie"
+                                Clicked="OnTestConnectionClicked"
+                                IsEnabled="{Binding IsNotBusy}" />
+                        <Button Text="Aktualizuj narzędzia na PC"
+                                Clicked="OnUpdateToolsClicked"
+                                IsEnabled="{Binding IsNotBusy}" />
+                    </VerticalStackLayout>
 
-            <Label Text="{Binding StatusMessage}"
-                   LineBreakMode="WordWrap"
-                   SemanticProperties.HeadingLevel="Level2" />
+                    <ActivityIndicator IsRunning="{Binding IsBusy}"
+                                       IsVisible="{Binding IsBusy}"
+                                       HorizontalOptions="Center" />
 
-            <Label Text="{Binding HealthDetails}"
-                   LineBreakMode="WordWrap" />
+                    <Label Text="{Binding StatusMessage}"
+                           LineBreakMode="WordWrap"
+                           SemanticProperties.HeadingLevel="Level2" />
+
+                    <Label Text="{Binding HealthDetails}"
+                           TextColor="{StaticResource TextSecondary}"
+                           LineBreakMode="WordWrap" />
+
+                </VerticalStackLayout>
+            </Border>
 
             <!-- Automatyczna aktualizacja playlist (MS-29): własny view-model, ustawiany w SettingsPage.xaml.cs. -->
-            <VerticalStackLayout x:Name="AutoUpdateSection"
-                                 x:DataType="services:PlaylistScheduleSettingsViewModel"
-                                 Spacing="8"
-                                 Margin="0,16,0,0">
-                <Label Text="Playlisty"
-                       Style="{StaticResource SubHeadline}"
-                       SemanticProperties.HeadingLevel="Level1" />
-                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                    <Label Text="Aktualizuj playlisty automatycznie raz dziennie"
-                           VerticalOptions="Center"
+            <Border BackgroundColor="{StaticResource Surface}"
+                    Stroke="{StaticResource SurfaceBorder}"
+                    StrokeShape="RoundRectangle 12"
+                    Padding="16">
+                <VerticalStackLayout x:Name="AutoUpdateSection"
+                                     x:DataType="services:PlaylistScheduleSettingsViewModel"
+                                     Spacing="8">
+                    <Label Text="Playlisty"
+                           Style="{StaticResource SubHeadline}"
+                           SemanticProperties.HeadingLevel="Level1" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                        <Label Text="Aktualizuj playlisty automatycznie raz dziennie"
+                               VerticalOptions="Center"
+                               LineBreakMode="WordWrap" />
+                        <Switch Grid.Column="1"
+                                IsToggled="{Binding AutoUpdateEnabled}"
+                                SemanticProperties.Description="Automatyczna aktualizacja playlist raz dziennie" />
+                    </Grid>
+                    <Label Text="{Binding LastAutoUpdateText}"
+                           TextColor="{StaticResource TextSecondary}"
                            LineBreakMode="WordWrap" />
-                    <Switch Grid.Column="1"
-                            IsToggled="{Binding AutoUpdateEnabled}"
-                            SemanticProperties.Description="Automatyczna aktualizacja playlist raz dziennie" />
-                </Grid>
-                <Label Text="{Binding LastAutoUpdateText}"
-                       LineBreakMode="WordWrap" />
-                <Label Text="{Binding StatusMessage}"
-                       LineBreakMode="WordWrap" />
-            </VerticalStackLayout>
+                    <Label Text="{Binding StatusMessage}"
+                           TextColor="{StaticResource TextSecondary}"
+                           LineBreakMode="WordWrap" />
+                </VerticalStackLayout>
+            </Border>
 
         </VerticalStackLayout>
     </ScrollView>
