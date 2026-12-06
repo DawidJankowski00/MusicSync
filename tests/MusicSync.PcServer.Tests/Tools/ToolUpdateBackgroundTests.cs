@@ -72,14 +72,14 @@ public sealed class ToolUpdateBackgroundTests : IDisposable
                 if (args.SequenceEqual(["-U"]))
                 {
                     ytDlpStarted.TrySetResult();
-                    await releaseYtDlp.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+                    await releaseYtDlp.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
                     return new ToolProcessOutput(0, "yt-dlp updated", string.Empty);
                 }
 
                 if (args.SequenceEqual(["install", "-U", "spotdl"]))
                 {
                     pipStarted.TrySetResult();
-                    await releasePip.Task.WaitAsync(TimeSpan.FromSeconds(5), ct);
+                    await releasePip.Task.WaitAsync(TimeSpan.FromSeconds(15), ct);
                     return new ToolProcessOutput(0, "Successfully installed spotdl", string.Empty);
                 }
 
@@ -89,17 +89,19 @@ public sealed class ToolUpdateBackgroundTests : IDisposable
 
         await using var factory = new ToolUpdateServerFactory(ToolsDir, WorkDir, runner);
 
-        // 1. Zlecamy aktualizację z krótkim limitem czasu klienta — odpowiedź 202 wraca od razu, zanim yt-dlp skończy,
-        //    a następnie zrywamy/zamykamy połączenie klienta podczas gdy yt-dlp nadal jest zablokowany w tle.
+        // 1. Zlecamy aktualizację z bezpiecznym limitem czasu żądania (5 s vs 15 s blokady yt-dlp) — odpowiedź 202
+        //    wraca od razu, zanim yt-dlp skończy, a następnie jawnie zrywamy połączenie klienta po starcie yt-dlp w tle.
         using (var postClient = CreateAuthorizedClient(factory))
-        using (var postCts = new CancellationTokenSource(TimeSpan.FromMilliseconds(300)))
+        using (var postCts = new CancellationTokenSource(TimeSpan.FromSeconds(5)))
         {
             using var postResp = await postClient.PostAsync("/api/tools/update", content: null, postCts.Token);
             Assert.Equal(HttpStatusCode.Accepted, postResp.StatusCode);
-            using var postDoc = JsonDocument.Parse(await postResp.Content.ReadAsStringAsync());
+            using var postDoc = JsonDocument.Parse(await postResp.Content.ReadAsStringAsync(postCts.Token));
             Assert.Equal("running", postDoc.RootElement.GetProperty("state").GetString());
 
             await ytDlpStarted.Task.WaitAsync(TimeSpan.FromSeconds(5));
+            Assert.False(postCts.IsCancellationRequested);
+            Assert.False(releaseYtDlp.Task.IsCompleted);
             postCts.Cancel();
         }
 
@@ -268,7 +270,8 @@ public sealed class ToolUpdateBackgroundTests : IDisposable
                     ["Server:ApiKey"] = "test-api-key-ms22",
                     ["Server:WorkDirectory"] = workDir,
                     ["Tools:SearchPath"] = "false",
-                    ["Tools:ToolsDirectory"] = toolsDir
+                    ["Tools:ToolsDirectory"] = toolsDir,
+                    ["Tools:AutoUpdate:Enabled"] = "false"
                 }));
 
             builder.ConfigureTestServices(services =>
