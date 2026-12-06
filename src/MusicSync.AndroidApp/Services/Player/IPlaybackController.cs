@@ -90,3 +90,17 @@ public interface IPlaybackController
     /// </summary>
     Task RestoreAsync(CancellationToken cancellationToken = default);
 }
+
+/// <summary>
+/// Reguły przycisku odtwórz/pauza, wspólne z interfejsem Media3 (<c>Util.shouldShowPlayButton</c>).
+/// </summary>
+public static class PlaybackToggle
+{
+    /// <summary>
+    /// <c>true</c>, gdy przełącznik ma wznowić odtwarzanie, a <c>false</c>, gdy ma je wstrzymać.
+    /// Buforowanie z zamiarem grania (<paramref name="playWhenReady"/>) to „gra”, więc przycisk wstrzymuje.
+    /// Koniec kolejki, błąd (stan bezczynny) i wstrzymanie przez system (np. chwilowa utrata fokusu audio) to „nie gra”.
+    /// </summary>
+    public static bool ShouldResume(bool playWhenReady, bool idleOrEnded, bool suppressed) =>
+        !playWhenReady || idleOrEnded || suppressed;
+}

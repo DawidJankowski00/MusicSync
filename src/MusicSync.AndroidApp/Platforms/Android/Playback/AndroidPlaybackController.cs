@@ -20,7 +20,9 @@ public sealed class AndroidPlaybackController : IPlaybackController
     private const string LogTag = "MusicSyncPlayback";
 
     // Stałe Player.STATE_* i Player.REPEAT_MODE_* z Media3.
+    private const int StateIdle = 1;
     private const int StateBuffering = 2;
+    private const int SuppressionNone = 0;
     private const int StateEnded = 4;
     private const int RepeatModeOff = 0;
     private const int RepeatModeOne = 1;
@@ -43,7 +45,11 @@ public sealed class AndroidPlaybackController : IPlaybackController
     private DateTime _lastSnapshotUtc = DateTime.MinValue;
     private bool _tickerRunning;
     private int _consecutiveErrors;
-    private bool _restoreAttempted;
+    private int _restoreAttempted;
+
+    // Ostatni błąd odtwarzania. ExoPlayer po onPlayerError zawsze woła jeszcze onEvents, więc komunikat musi
+    // przetrwać kolejne publikacje stanu — do następnej akcji użytkownika (nowa kolejka albo wznowienie).
+    private string? _lastError;
     private bool _serviceBound;
 
     public AndroidPlaybackController(
@@ -116,13 +122,30 @@ public sealed class AndroidPlaybackController : IPlaybackController
 
     public Task PauseAsync() => WithPlayer(p => p.Pause());
 
-    public Task ResumeAsync() => WithPlayer(p =>
+    public Task ResumeAsync() => WithPlayer(ResumeCore);
+
+    // Cały odczyt stanu na wątku głównym (ExoPlayer rzuca przy dostępie z innego wątku).
+    public Task TogglePlayPauseAsync() => WithPlayer(p =>
+    {
+        var idleOrEnded = p.PlaybackState is StateIdle or StateEnded;
+        if (PlaybackToggle.ShouldResume(p.PlayWhenReady, idleOrEnded, p.PlaybackSuppressionReason != SuppressionNone))
+        {
+            ResumeCore(p);
+        }
+        else
+        {
+            p.Pause();
+        }
+    });
+
+    private void ResumeCore(IExoPlayer p)
     {
         if (p.MediaItemCount == 0)
         {
             return;
         }
 
+        _lastError = null;
         EnsureServiceRunning();
         if (p.PlaybackState == StateEnded)
         {
@@ -131,9 +154,7 @@ public sealed class AndroidPlaybackController : IPlaybackController
 
         p.Prepare();
         p.Play();
-    });
-
-    public Task TogglePlayPauseAsync() => _player?.IsPlaying == true ? PauseAsync() : ResumeAsync();
+    }
 
     public Task NextAsync() => WithPlayer(p => p.SeekToNext());
 
@@ -161,16 +182,21 @@ public sealed class AndroidPlaybackController : IPlaybackController
         p.ShuffleModeEnabled = enabled;
     });
 
-    public Task SetRepeatAsync(PlaybackRepeatMode mode) => WithPlayer(p => p.RepeatMode = ToExoRepeatMode(mode));
+    public Task SetRepeatAsync(PlaybackRepeatMode mode) => WithPlayer(p =>
+    {
+        // Także przy pustej kolejce: tryb przechodzi na następną włączoną playlistę albo utwór.
+        _queue = _queue.WithRepeat(mode);
+        p.RepeatMode = ToExoRepeatMode(mode);
+    });
 
     public async Task RestoreAsync(CancellationToken cancellationToken = default)
     {
-        if (_restoreAttempted)
+        // Atomowo: inicjalizator woła to z wątku w tle, a Android Auto może równocześnie z innego.
+        if (Interlocked.Exchange(ref _restoreAttempted, 1) != 0)
         {
             return;
         }
 
-        _restoreAttempted = true;
         try
         {
             var snapshot = await _queueStore.LoadAsync(cancellationToken).ConfigureAwait(false);
@@ -221,11 +247,13 @@ public sealed class AndroidPlaybackController : IPlaybackController
         var player = GetOrCreatePlayer();
         if (queue.IsEmpty)
         {
-            Publish(_status with { ErrorMessage = "Brak plików do odtworzenia na tym telefonie." });
+            _lastError = "Brak plików do odtworzenia na tym telefonie.";
+            Publish(BuildStatus(player));
             return false;
         }
 
         _consecutiveErrors = 0;
+        _lastError = null;
         SetMediaItems(player, queue.Tracks.Select(ToMediaItem).ToList(), queue.CurrentIndex, (long)position.TotalMilliseconds);
         if (player.MediaItemCount != queue.Tracks.Count)
         {
@@ -266,7 +294,9 @@ public sealed class AndroidPlaybackController : IPlaybackController
 
         if (player.IsPlaying)
         {
+            // Gra (także po „Odtwórz” z powiadomienia, które omija kontroler) — błąd już nieaktualny.
             _consecutiveErrors = 0;
+            _lastError = null;
         }
 
         Publish(BuildStatus(player));
@@ -293,7 +323,8 @@ public sealed class AndroidPlaybackController : IPlaybackController
             return;
         }
 
-        Publish(BuildStatus(player) with { ErrorMessage = "Nie udało się odtworzyć utworu." });
+        _lastError = "Nie udało się odtworzyć utworu.";
+        Publish(BuildStatus(player));
     }
 
     private void StartTickerIfNeeded()
@@ -339,11 +370,17 @@ public sealed class AndroidPlaybackController : IPlaybackController
             player.PlaybackState == StateBuffering,
             player.ShuffleModeEnabled,
             FromExoRepeatMode(player.RepeatMode),
-            _queue.SourcePlaylistId);
+            _queue.SourcePlaylistId,
+            _lastError);
     }
 
     private void Publish(PlaybackStatus status)
     {
+        if (status.ErrorMessage != _status.ErrorMessage)
+        {
+            AndroidLog.Info(LogTag, $"Komunikat błędu: {status.ErrorMessage ?? "(brak)"}");
+        }
+
         _status = status;
         StatusChanged?.Invoke(this, status);
     }
