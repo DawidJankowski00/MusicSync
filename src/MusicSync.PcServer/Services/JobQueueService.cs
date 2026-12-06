@@ -66,6 +66,13 @@ public sealed class JobQueueService : BackgroundService
         }
     }
 
+    /// <summary>
+    /// Czy kolejka ma zadanie oczekujące albo właśnie wykonywane. Automatyczna aktualizacja narzędzi
+    /// czeka z przebiegiem, dopóki ta wartość jest <c>true</c>.
+    /// </summary>
+    public bool HasJobInProgress =>
+        _stateStore.ListAll().Any(job => job.Status is JobStatus.Queued or JobStatus.Running);
+
     public JobStatusResponse? GetJob(Guid jobId) =>
         _stateStore.TryGetStatus(jobId, out var status) ? status : null;
 

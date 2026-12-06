@@ -8,6 +8,15 @@ using MusicSync.Shared;
 namespace MusicSync.PcServer.Services;
 
 /// <summary>
+/// Uruchamia jedną aktualizację narzędzi CLI. Wydzielone, żeby harmonogram i testy mogły
+/// podstawić własną implementację zamiast prawdziwego <see cref="ToolBootstrapper"/>.
+/// </summary>
+public interface IToolUpdateRunner
+{
+    Task<ToolUpdateReport> UpdateToolsAsync(CancellationToken cancellationToken = default);
+}
+
+/// <summary>
 /// Stan zadania aktualizacji narzędzi CLI (<c>yt-dlp</c> i <c>spotdl</c>) wykonywanego w tle.
 /// </summary>
 [JsonConverter(typeof(CamelCaseEnumConverter<ToolUpdateState>))]
@@ -28,7 +37,9 @@ public sealed record ToolUpdateStatus(
     ToolCommandResult? SpotDl,
     string? ErrorMessage,
     DateTimeOffset? StartedAtUtc,
-    DateTimeOffset? CompletedAtUtc)
+    DateTimeOffset? CompletedAtUtc,
+    bool? Automatic = null,
+    DateTimeOffset? NextAutomaticRunAtUtc = null)
 {
     public static ToolUpdateStatus Idle { get; } = new(
         ToolUpdateState.Idle,
@@ -46,7 +57,7 @@ public sealed record ToolUpdateStatus(
 /// </summary>
 public sealed class ToolUpdateService : BackgroundService
 {
-    private readonly ToolBootstrapper _bootstrapper;
+    private readonly IToolUpdateRunner _runner;
     private readonly ILogger<ToolUpdateService> _logger;
     private readonly Lock _gate = new();
     private readonly Channel<byte> _triggerChannel = Channel.CreateBounded<byte>(new BoundedChannelOptions(1)
@@ -59,10 +70,10 @@ public sealed class ToolUpdateService : BackgroundService
     private ToolUpdateStatus _status = ToolUpdateStatus.Idle;
 
     public ToolUpdateService(
-        ToolBootstrapper bootstrapper,
+        IToolUpdateRunner runner,
         ILogger<ToolUpdateService>? logger = null)
     {
-        _bootstrapper = bootstrapper ?? throw new ArgumentNullException(nameof(bootstrapper));
+        _runner = runner ?? throw new ArgumentNullException(nameof(runner));
         _logger = logger ?? NullLogger<ToolUpdateService>.Instance;
     }
 
@@ -74,13 +85,34 @@ public sealed class ToolUpdateService : BackgroundService
         }
     }
 
-    public ToolUpdateStatus StartOrGetCurrent()
+    /// <summary>Zleca aktualizację z żądania HTTP albo zwraca trwającą (nigdy nie dubluje przebiegu).</summary>
+    public ToolUpdateStatus StartOrGetCurrent() => StartOrGetCurrent(automatic: false);
+
+    /// <summary>
+    /// Zleca aktualizację z harmonogramu. Zwraca <c>false</c>, gdy aktualizacja już trwa
+    /// (np. zlecona ręcznie) — wtedy harmonogram nie uruchamia drugiej.
+    /// </summary>
+    public bool TryStartAutomatic() => StartCore(automatic: true) is not null;
+
+    /// <summary>Ustawia datę następnej automatycznej próby widoczną w statusie; <c>null</c> = wyłączona.</summary>
+    public void SetNextAutomaticRun(DateTimeOffset? nextRunAtUtc)
+    {
+        lock (_gate)
+        {
+            _status = _status with { NextAutomaticRunAtUtc = nextRunAtUtc };
+        }
+    }
+
+    private ToolUpdateStatus StartOrGetCurrent(bool automatic) =>
+        StartCore(automatic) ?? GetStatus();
+
+    private ToolUpdateStatus? StartCore(bool automatic)
     {
         lock (_gate)
         {
             if (_status.State == ToolUpdateState.Running)
             {
-                return _status;
+                return null;
             }
 
             _status = new ToolUpdateStatus(
@@ -90,7 +122,9 @@ public sealed class ToolUpdateService : BackgroundService
                 SpotDl: null,
                 ErrorMessage: null,
                 StartedAtUtc: DateTimeOffset.UtcNow,
-                CompletedAtUtc: null);
+                CompletedAtUtc: null,
+                Automatic: automatic,
+                NextAutomaticRunAtUtc: _status.NextAutomaticRunAtUtc);
 
             _triggerChannel.Writer.TryWrite(0);
             return _status;
@@ -104,52 +138,63 @@ public sealed class ToolUpdateService : BackgroundService
             try
             {
                 // Używamy wyłącznie tokena zamykania serwera (stoppingToken), nigdy CancellationToken żądania HTTP.
-                var report = await _bootstrapper.UpdateToolsAsync(stoppingToken).ConfigureAwait(false);
+                var report = await _runner.UpdateToolsAsync(stoppingToken).ConfigureAwait(false);
                 var errorMessage = report.Succeeded ? null : FormatCombinedErrors(report);
 
-                lock (_gate)
-                {
-                    _status = new ToolUpdateStatus(
-                        ToolUpdateState.Completed,
-                        report.Succeeded,
-                        report.YtDlp,
-                        report.SpotDl,
-                        errorMessage,
-                        _status.StartedAtUtc,
-                        DateTimeOffset.UtcNow);
-                }
+                Complete(ToolUpdateState.Completed, report.Succeeded, report.YtDlp, report.SpotDl, errorMessage);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
-                lock (_gate)
-                {
-                    _status = new ToolUpdateStatus(
-                        ToolUpdateState.Completed,
-                        Succeeded: false,
-                        YtDlp: null,
-                        SpotDl: null,
-                        ErrorMessage: "Aktualizacja narzędzi została przerwana podczas zamykania serwera.",
-                        StartedAtUtc: _status.StartedAtUtc,
-                        CompletedAtUtc: DateTimeOffset.UtcNow);
-                }
-
+                Complete(
+                    ToolUpdateState.Completed,
+                    succeeded: false,
+                    ytDlp: null,
+                    spotDl: null,
+                    errorMessage: "Aktualizacja narzędzi została przerwana podczas zamykania serwera.");
                 throw;
             }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Nieoczekiwany błąd podczas aktualizacji narzędzi w tle.");
-                lock (_gate)
-                {
-                    _status = new ToolUpdateStatus(
-                        ToolUpdateState.Completed,
-                        Succeeded: false,
-                        YtDlp: null,
-                        SpotDl: null,
-                        ErrorMessage: ex.Message,
-                        StartedAtUtc: _status.StartedAtUtc,
-                        CompletedAtUtc: DateTimeOffset.UtcNow);
-                }
+                Complete(ToolUpdateState.Completed, succeeded: false, ytDlp: null, spotDl: null, errorMessage: ex.Message);
             }
+        }
+    }
+
+    private void Complete(
+        ToolUpdateState state,
+        bool? succeeded,
+        ToolCommandResult? ytDlp,
+        ToolCommandResult? spotDl,
+        string? errorMessage)
+    {
+        ToolUpdateStatus completed;
+        lock (_gate)
+        {
+            completed = _status with
+            {
+                State = state,
+                Succeeded = succeeded,
+                YtDlp = ytDlp,
+                SpotDl = spotDl,
+                ErrorMessage = errorMessage,
+                CompletedAtUtc = DateTimeOffset.UtcNow
+            };
+            _status = completed;
+        }
+
+        // Wynik każdego przebiegu (także automatycznego) musi zostać w logu serwera.
+        var trigger = completed.Automatic == true ? "automatyczna" : "ręczna";
+        if (completed.Succeeded == true)
+        {
+            _logger.LogInformation("Aktualizacja narzędzi ({Trigger}) zakończona sukcesem.", trigger);
+        }
+        else
+        {
+            _logger.LogWarning(
+                "Aktualizacja narzędzi ({Trigger}) zakończona błędem: {Error}",
+                trigger,
+                completed.ErrorMessage ?? "nieznany błąd");
         }
     }
 

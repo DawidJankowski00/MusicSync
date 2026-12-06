@@ -29,17 +29,32 @@ builder.Services
     .AddOptions<ToolBootstrapperOptions>()
     .Bind(builder.Configuration.GetSection("Tools"));
 
+builder.Services
+    .AddOptions<ToolAutoUpdateOptions>()
+    .Bind(builder.Configuration.GetSection(ToolAutoUpdateOptions.SectionName))
+    .Validate(
+        o => double.IsFinite(o.IntervalMinutes) && o.IntervalMinutes > 0,
+        "Tools:AutoUpdate:IntervalMinutes musi być liczbą dodatnią (domyślnie 1440 = 24 h).")
+    .Validate(
+        o => double.IsFinite(o.StartupDelayMinutes) && o.StartupDelayMinutes >= 0,
+        "Tools:AutoUpdate:StartupDelayMinutes nie może być liczbą ujemną.")
+    .ValidateOnStart();
+
 builder.Services.AddSpotifyDirect(builder.Configuration);
 
 builder.Services.AddHttpClient();
+builder.Services.AddSingleton(TimeProvider.System);
 builder.Services.AddSingleton<IToolProcessRunner, SystemToolProcessRunner>();
 builder.Services.AddSingleton(sp => new ToolBootstrapper(
     sp.GetRequiredService<IHttpClientFactory>().CreateClient(),
     sp.GetRequiredService<IOptions<ToolBootstrapperOptions>>().Value,
     sp.GetRequiredService<IToolProcessRunner>(),
     sp.GetRequiredService<ILogger<ToolBootstrapper>>()));
+builder.Services.AddSingleton<IToolUpdateRunner>(sp => sp.GetRequiredService<ToolBootstrapper>());
 builder.Services.AddSingleton<ToolUpdateService>();
 builder.Services.AddHostedService(sp => sp.GetRequiredService<ToolUpdateService>());
+builder.Services.AddSingleton<ToolAutoUpdateScheduler>();
+builder.Services.AddHostedService(sp => sp.GetRequiredService<ToolAutoUpdateScheduler>());
 builder.Services.AddSingleton<IEngineAvailabilityProbe, ToolEngineAvailabilityProbe>();
 builder.Services.AddMusicSyncJobQueue();
 // Bezpiecznik: zadania, których telefon nie usunął, znikają z dysku po JobCleanup:MaxAgeHours (domyślnie 24 h).

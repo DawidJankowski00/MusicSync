@@ -9,7 +9,7 @@ namespace MusicSync.PcServer.Services;
 /// Wykrywa narzędzia CLI (yt-dlp, FFmpeg, spotDL), pobiera brakujące binaria z weryfikacją SHA-256
 /// i uruchamia ich aktualizacje.
 /// </summary>
-public sealed class ToolBootstrapper
+public sealed class ToolBootstrapper : IToolUpdateRunner
 {
     private static readonly string[] YtDlpLocalCandidates = ["yt-dlp.exe", "yt-dlp"];
     private static readonly string[] YtDlpPathNames = ["yt-dlp.exe", "yt-dlp"];

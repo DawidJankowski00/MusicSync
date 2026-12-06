@@ -5,7 +5,7 @@ Dokument opisuje strukturę rozwiązania, przepływ danych między telefonem i s
 ## Struktura rozwiązania (`MusicSync.sln`)
 
 - `src/MusicSync.Shared` (`net10.0`) — wspólne kontrakty HTTP/JSON (`CreateJobRequest`, `HealthResponse`, `JobStatusResponse`, `TrackFileDto`, `PlaylistSnapshotResponse`, `PlaylistTrackDto`, `DownloadEngine`, `JobStatus`, `MusicSyncJson`, `CamelCaseEnumConverter`).
-- `src/MusicSync.PcServer` (`net10.0`) — serwer ASP.NET Core Minimal API na Windows: uwierzytelnianie `ApiKeyMiddleware`, endpointy REST (`Health`, `Jobs`, `Playlists`, `Tools`), kolejka `JobQueueService`, magazynowanie stanu `JobStateStore`, silniki pobierania (`SpotDlProvider`, `SpotifyDirectProvider`), odczyt składu playlisty (`PlaylistSnapshotService`, `PlaylistReader`, `PlaylistSnapshotParser`), obsługa narzędzi (`ToolBootstrapper`, `ToolUpdateService`).
+- `src/MusicSync.PcServer` (`net10.0`) — serwer ASP.NET Core Minimal API na Windows: uwierzytelnianie `ApiKeyMiddleware`, endpointy REST (`Health`, `Jobs`, `Playlists`, `Tools`), kolejka `JobQueueService`, magazynowanie stanu `JobStateStore`, silniki pobierania (`SpotDlProvider`, `SpotifyDirectProvider`), odczyt składu playlisty (`PlaylistSnapshotService`, `PlaylistReader`, `PlaylistSnapshotParser`), obsługa narzędzi (`ToolBootstrapper`, `IToolUpdateRunner`, `ToolUpdateService`, `ToolAutoUpdateScheduler`).
 - `src/MusicSync.AndroidApp` (`net10.0-android`) — aplikacja .NET MAUI (Android 10+): odbieranie linków z akcji **Udostępnij** (`MainActivity`), ekran główny i ustawień (`MainViewModel`, `SettingsViewModel`), klient HTTP z obsługą wznowienia `Range` i SHA-256 (`SyncApiClient`), orkiestrator synchronizacji albumów i utworów (`SyncOrchestrator`), zapis do biblioteki przez `MediaStore` (`MediaStoreSaver`), aktualizacja playlist (`PlaylistUpdateService`, `LibraryIndex`, `PlaylistDiff`, `M3uWriter`, `MediaStorePlaylistWriter`) także raz dziennie w tle (`PlaylistUpdateWorker` na WorkManager, `PlaylistAutoUpdateRunner`) i przeniesienie starych folderów playlist do `All` (`LibraryMigrationPlan`, `LegacyTrackMatcher`, `AndroidLibraryMigrationMediaStore`).
 - `tests/MusicSync.Shared.Tests`, `tests/MusicSync.PcServer.Tests`, `tests/MusicSync.AndroidApp.Tests`, `tests/MusicSync.Repository.Tests` — testy jednostkowe, kontraktowe, integracyjne i repozytorium.
 
@@ -190,7 +190,9 @@ Wymaga `X-Api-Key`. Zleca (lub zwraca bieżący stan) asynchronicznej aktualizac
   "spotDl": null,
   "errorMessage": null,
   "startedAtUtc": "2026-12-02T11:00:00Z",
-  "completedAtUtc": null
+  "completedAtUtc": null,
+  "automatic": false,
+  "nextAutomaticRunAtUtc": "2026-12-02T11:05:00Z"
 }
 ```
 
@@ -220,9 +222,39 @@ Wymaga `X-Api-Key`. Zwraca aktualny lub ostatni wynik aktualizacji narzędzi (`T
   },
   "errorMessage": null,
   "startedAtUtc": "2026-12-02T11:00:00Z",
-  "completedAtUtc": "2026-12-02T11:00:18Z"
+  "completedAtUtc": "2026-12-02T11:00:18Z",
+  "automatic": true,
+  "nextAutomaticRunAtUtc": "2026-12-03T11:00:00Z"
 }
 ```
+
+`automatic` mówi, czy bieżący lub ostatni przebieg zlecił harmonogram (`true`) czy żądanie HTTP (`false`); `nextAutomaticRunAtUtc` to data następnej automatycznej próby albo `null`, gdy harmonogram jest wyłączony.
+
+### Automatyczna aktualizacja narzędzi (`Tools:AutoUpdate`)
+
+Serwer sam uruchamia tę samą aktualizację (`yt-dlp -U` i `pip install -U spotdl`) według harmonogramu realizowanego przez `ToolAutoUpdateScheduler`:
+
+- pierwsza próba wypada `StartupDelayMinutes` po starcie serwera (domyślnie 5 minut), kolejne co `IntervalMinutes` (domyślnie 1440 = 24 h),
+- gdy `JobQueueService` ma zadanie w kolejce albo w toku, przebieg czeka na zakończenie kolejki (sprawdza stan co 30 s) i dopiero wtedy startuje,
+- aktualizację wykonuje ten sam `ToolUpdateService`, więc ręczne `POST /api/tools/update` w trakcie przebiegu automatycznego (i odwrotnie) nie uruchamia drugiego przebiegu,
+- wynik każdego przebiegu trafia do logu serwera (`Aktualizacja narzędzi (automatyczna) zakończona sukcesem/błędem`) oraz do `GET /api/tools/update/status`,
+- błąd narzędzia albo nieoczekiwany wyjątek jest zapisywany i nie zatrzymuje serwera ani kolejnych przebiegów.
+
+Konfiguracja w `appsettings.json` (można nadpisać w `appsettings.Local.json`):
+
+```json
+{
+  "Tools": {
+    "AutoUpdate": {
+      "Enabled": true,
+      "IntervalMinutes": 1440,
+      "StartupDelayMinutes": 5
+    }
+  }
+}
+```
+
+`IntervalMinutes` musi być liczbą dodatnią, a `StartupDelayMinutes` nieujemną; złe wartości zatrzymują start serwera (`OptionsValidationException`). `Enabled: false` wyłącza tylko harmonogram — ręczne `POST /api/tools/update` dalej działa.
 
 ### `GET /api/playlists/snapshot`
 
