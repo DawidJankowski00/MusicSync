@@ -8,6 +8,21 @@ Przewodnik opisuje konfigurację aplikacji `MusicSync` na telefonach Xiaomi (Hyp
 2. **Brak szerokich uprawnień do pamięci:** MusicSync zapisuje utwory przez Android `MediaStore` bezpośrednio do publicznego katalogu `Music/MusicSync/{folder}`, dlatego **nie wymaga** i nie prosi o uprawnienia `MANAGE_EXTERNAL_STORAGE` ani `WRITE_EXTERNAL_STORAGE`.
 3. Na Androidzie 13+ przy pierwszym uruchomieniu zaakceptuj prośbę o **Powiadomienia** (`POST_NOTIFICATIONS`), aby widzieć powiadomienia o postępie pracy w tle.
 
+### 1.1. Aktualizacja aplikacji z GitHub Releases
+
+Nową wersję instaluje się z samej aplikacji: menu boczne → **Ustawienia** → sekcja **Aktualizacja aplikacji**.
+
+1. Sekcja pokazuje zainstalowaną wersję. **Sprawdź aktualizacje** pyta GitHub o najnowsze wydanie (`releases/latest`, bez logowania). Wydania testowe (tag z sufiksem, np. `v1.3.0-rc1`, albo oznaczone jako pre-release) są pomijane.
+2. Gdy jest nowsza wersja, pojawia się przycisk **Pobierz i zainstaluj X.Y.Z**. Aplikacja pobiera `MusicSync.apk` i `SHA256SUMS.txt`, sprawdza rozmiar i sumę SHA-256, i dopiero wtedy otwiera systemowy instalator. Plik z błędną sumą jest od razu usuwany i nic nie jest instalowane.
+3. Za pierwszym razem Android poprosi o zgodę **Instalowanie nieznanych aplikacji** dla MusicSync (na Xiaomi: **Ustawienia → Aplikacje → Uprawnienia specjalne → Instaluj nieznane aplikacje → MusicSync**). Włącz ją, wróć do MusicSync i naciśnij przycisk jeszcze raz — pobrany i sprawdzony plik nie jest pobierany ponownie. HyperOS może przed instalacją dodatkowo przeskanować plik; to zwykłe okno systemu.
+4. Instalację zawsze potwierdzasz w oknie systemu — aplikacja nie może zainstalować niczego po cichu (ma tylko uprawnienie `REQUEST_INSTALL_PACKAGES`).
+5. Włącznik **Sprawdzaj przy starcie (najwyżej raz dziennie)** (domyślnie włączony) sprawdza GitHub w tle przy otwarciu aplikacji, najwyżej raz na dobę, i pokazuje powiadomienie o nowej wersji — tylko raz dla danej wersji. Start bez sieci nie liczy się jako sprawdzenie.
+6. Komunikat „GitHub chwilowo ogranicza zapytania” oznacza limit anonimowego API GitHub (60 zapytań na godzinę z jednego adresu IP); spróbuj później.
+
+**Co zostaje po aktualizacji.** Aktualizacja do wersji podpisanej **tym samym kluczem** zachowuje wszystkie dane aplikacji: adres serwera PC, klucz `X-Api-Key`, ustawienia, indeks biblioteki i pobrane utwory w `Music/MusicSync`.
+
+**Wyjątek — przejście z wersji zbudowanej lokalnie.** Wersja wdrożona z Visual Studio / `dotnet build` jest podpisana kluczem debug, a wydanie z GitHub Releases kluczem wydania. Android nie pozwoli zainstalować jednej na drugiej („Aplikacja nie została zainstalowana” / konflikt pakietu). Wtedy jeden raz odinstaluj MusicSync, zainstaluj `MusicSync.apk` z Releases i wpisz ponownie adres serwera i klucz `X-Api-Key` w **Ustawieniach**. Pliki muzyki w `Music/MusicSync` zostają na telefonie. Kolejne aktualizacje z Releases działają już bez odinstalowania.
+
 ## 2. Ustawienia Xiaomi (HyperOS / MIUI) — praca w tle
 
 Systemy HyperOS i MIUI agresywnie zatrzymują procesy w tle i przycinają transfery przy zablokowanym ekranie. Przed dłuższym pobieraniem ustaw dla aplikacji **MusicSync**:

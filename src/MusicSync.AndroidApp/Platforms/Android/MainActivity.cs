@@ -24,6 +24,8 @@ public class MainActivity : MauiAppCompatActivity
         }
 
         Services.NotificationPermissionHelper.RequestIfNeeded(this);
+        // Nowa wersja w GitHub Releases: najwyżej raz dziennie, w tle, z powiadomieniem (MS-38).
+        AppUpdate.AppUpdateComposition.CheckOnStartup(this);
         HandleShareIntent(Intent);
     }
 

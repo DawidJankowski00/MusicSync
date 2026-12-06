@@ -21,13 +21,19 @@ public partial class SettingsPage : ContentPage
             new PreferencesPlaylistScheduleStore(),
             new WorkManagerPlaylistScheduler(Android.App.Application.Context));
         AutoUpdateSection.BindingContext = _autoUpdate;
+        _appUpdate = new AppUpdateSettingsViewModel(
+            MusicSync.AndroidApp.AppUpdate.AppUpdateComposition.CreateService(Android.App.Application.Context),
+            action => MainThread.BeginInvokeOnMainThread(action));
+        AppUpdateSection.BindingContext = _appUpdate;
 #else
         AutoUpdateSection.IsVisible = false;
+        AppUpdateSection.IsVisible = false;
 #endif
     }
 
 #if ANDROID
     private readonly PlaylistScheduleSettingsViewModel _autoUpdate;
+    private readonly AppUpdateSettingsViewModel _appUpdate;
 #endif
 
     protected override async void OnAppearing()
@@ -35,6 +41,7 @@ public partial class SettingsPage : ContentPage
         base.OnAppearing();
 #if ANDROID
         _autoUpdate.Load();
+        _appUpdate.Load();
 #endif
         await _viewModel.LoadAsync();
     }
@@ -47,4 +54,22 @@ public partial class SettingsPage : ContentPage
 
     private async void OnUpdateToolsClicked(object? sender, EventArgs e) =>
         await _viewModel.UpdateToolsAsync();
+
+    private async void OnCheckAppUpdateClicked(object? sender, EventArgs e)
+    {
+#if ANDROID
+        await _appUpdate.CheckAsync();
+#else
+        await Task.CompletedTask;
+#endif
+    }
+
+    private async void OnInstallAppUpdateClicked(object? sender, EventArgs e)
+    {
+#if ANDROID
+        await _appUpdate.InstallAsync();
+#else
+        await Task.CompletedTask;
+#endif
+    }
 }
