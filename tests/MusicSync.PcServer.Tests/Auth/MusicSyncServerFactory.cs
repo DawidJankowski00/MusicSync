@@ -1,9 +1,11 @@
+using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Options;
 using MusicSync.PcServer.Endpoints.Health;
 
 namespace MusicSync.PcServer.Tests.Auth;
@@ -69,5 +71,60 @@ internal sealed class MusicSyncServerFactory : WebApplicationFactory<Program>
     {
         public Task<EngineAvailability> GetAsync(CancellationToken cancellationToken = default) =>
             Task.FromResult(new EngineAvailability(spotDl, spotifyDirect));
+    }
+
+    /// <summary>
+    /// Buduje realny host przez <see cref="Program.BuildApp"/> w izolowanym katalogu tymczasowym
+    /// i sprawdza zarówno jawnie walidację startową (<see cref="IStartupValidator"/> / <c>ValidateOnStart</c>),
+    /// jak i odmowę startu hosta (<c>app.StartAsync</c>) — bez podatnego na wyścig <c>WebApplicationFactory</c>.
+    /// </summary>
+    public static async Task<OptionsValidationException> AssertRejectedOnStartupAsync(
+        IDictionary<string, string?> overrides)
+    {
+        var tempRoot = Path.Combine(
+            Path.GetTempPath(),
+            "musicsync-startup-tests-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempRoot);
+
+        try
+        {
+            var settings = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase)
+            {
+                ["Server:ApiKey"] = TestApiKey,
+                ["Server:Port"] = string.Empty,
+                ["Server:WorkDirectory"] = Path.Combine(tempRoot, "downloads"),
+                ["Tools:SearchPath"] = "false",
+                ["Tools:ToolsDirectory"] = Path.Combine(tempRoot, "tools")
+            };
+
+            foreach (var (key, value) in overrides)
+            {
+                settings[key] = value;
+            }
+
+            await using var app = Program.BuildApp(
+                [],
+                new WebApplicationOptions { ContentRootPath = tempRoot },
+                builder =>
+                {
+                    builder.WebHost.UseTestServer();
+                    builder.Configuration.AddInMemoryCollection(settings);
+                });
+
+            var startupValidator = app.Services.GetService<IStartupValidator>();
+            Assert.NotNull(startupValidator);
+            var validatorException = Assert.Throws<OptionsValidationException>(() => startupValidator.Validate());
+
+            var startException = await Assert.ThrowsAsync<OptionsValidationException>(() => app.StartAsync());
+            Assert.Equal(validatorException.Message, startException.Message);
+            return startException;
+        }
+        finally
+        {
+            if (Directory.Exists(tempRoot))
+            {
+                Directory.Delete(tempRoot, recursive: true);
+            }
+        }
     }
 }
