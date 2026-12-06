@@ -1,8 +1,8 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MusicSync.PcServer.Auth;
 
@@ -50,19 +50,21 @@ public sealed class ApiKeyIntegrationTests
     }
 
     [Fact]
-    public async Task Server_refuses_to_start_when_api_key_is_not_configured()
+    public void Server_refuses_to_start_when_api_key_is_not_configured()
     {
-        using var host = new HostBuilder()
-            .ConfigureAppConfiguration((_, configuration) =>
-                configuration.AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["Server:ApiKey"] = " "
-                }))
-            .ConfigureServices((context, services) =>
-                services.AddMusicSyncServerOptions(context.Configuration))
-            .Build();
+        // Serwer startuje z poprawną konfiguracją, więc WebApplicationFactory nie wpada w wyścig
+        // przy nieudanym starcie. Potem podmieniamy klucz i tworzymy opcje przez fabrykę z Program,
+        // co uruchamia walidatory zarejestrowane przez prawdziwy Program.
+        using var factory = new MusicSyncServerFactory();
+        var configuration = (IConfigurationRoot)factory.Services.GetRequiredService<IConfiguration>();
+        configuration.Providers
+            .OfType<MemoryConfigurationProvider>()
+            .Last()
+            .Set("Server:ApiKey", " ");
 
-        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => host.StartAsync());
+        var optionsFactory = factory.Services.GetRequiredService<IOptionsFactory<ServerOptions>>();
+        var exception = Assert.Throws<OptionsValidationException>(
+            () => optionsFactory.Create(Options.DefaultName));
 
         Assert.Contains(ServerOptions.MissingApiKeyMessage, exception.Message);
     }

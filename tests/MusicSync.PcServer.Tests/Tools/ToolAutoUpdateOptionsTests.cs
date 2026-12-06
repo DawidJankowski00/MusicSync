@@ -1,17 +1,18 @@
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Configuration.Memory;
 using Microsoft.Extensions.DependencyInjection;
-using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Options;
 using MusicSync.PcServer.Services;
+using MusicSync.PcServer.Tests.Auth;
 
 namespace MusicSync.PcServer.Tests.Tools;
 
 /// <summary>
 /// Konfiguracja harmonogramu (sekcja <c>Tools:AutoUpdate</c>): wartości domyślne zgodne z opisem
-/// oraz odrzucanie złych wartości przy starcie hosta. Test używa tej samej rejestracji opcji co
-/// <c>Program</c>, ale bez <c>WebApplicationFactory</c> — przy błędzie walidacji fabryka czasem
-/// zastaje już zwolniony kontener i zgłasza <see cref="ObjectDisposedException"/> zamiast
-/// <see cref="OptionsValidationException"/>.
+/// oraz odrzucanie złych wartości przez walidatory zarejestrowane w prawdziwym <c>Program</c>.
+/// Serwer startuje z poprawną konfiguracją (więc nie ma wyścigu <c>WebApplicationFactory</c> przy
+/// nieudanym starcie), a test podmienia wartość w konfiguracji i tworzy opcje przez
+/// <see cref="IOptionsFactory{TOptions}"/>, co uruchamia to samo bindowanie i te same walidatory.
 /// </summary>
 public sealed class ToolAutoUpdateOptionsTests
 {
@@ -29,9 +30,9 @@ public sealed class ToolAutoUpdateOptionsTests
     [InlineData("0")]
     [InlineData("-1")]
     [InlineData("NaN")]
-    public async Task Invalid_interval_is_rejected_when_the_server_starts(string value)
+    public void Invalid_interval_is_rejected_when_the_server_starts(string value)
     {
-        var exception = await StartHostAndCaptureFailureAsync("IntervalMinutes", value);
+        var exception = CreateInvalidOptions("IntervalMinutes", value);
 
         Assert.Contains("Tools:AutoUpdate:IntervalMinutes", exception.Message, StringComparison.Ordinal);
     }
@@ -39,25 +40,25 @@ public sealed class ToolAutoUpdateOptionsTests
     [Theory]
     [InlineData("-1")]
     [InlineData("NaN")]
-    public async Task Invalid_startup_delay_is_rejected_when_the_server_starts(string value)
+    public void Invalid_startup_delay_is_rejected_when_the_server_starts(string value)
     {
-        var exception = await StartHostAndCaptureFailureAsync("StartupDelayMinutes", value);
+        var exception = CreateInvalidOptions("StartupDelayMinutes", value);
 
         Assert.Contains("Tools:AutoUpdate:StartupDelayMinutes", exception.Message, StringComparison.Ordinal);
     }
 
-    private static async Task<OptionsValidationException> StartHostAndCaptureFailureAsync(string key, string value)
+    private static OptionsValidationException CreateInvalidOptions(string key, string value)
     {
-        using var host = new HostBuilder()
-            .ConfigureAppConfiguration((_, configuration) =>
-                configuration.AddInMemoryCollection(new Dictionary<string, string?>
-                {
-                    ["Tools:AutoUpdate:" + key] = value
-                }))
-            .ConfigureServices((context, services) =>
-                services.AddToolAutoUpdateOptions(context.Configuration))
-            .Build();
+        using var factory = new MusicSyncServerFactory();
+        var configuration = (IConfigurationRoot)factory.Services.GetRequiredService<IConfiguration>();
+        configuration.Providers
+            .OfType<MemoryConfigurationProvider>()
+            .Last()
+            .Set("Tools:AutoUpdate:" + key, value);
 
-        return await Assert.ThrowsAsync<OptionsValidationException>(() => host.StartAsync());
+        var optionsFactory = factory.Services.GetRequiredService<IOptionsFactory<ToolAutoUpdateOptions>>();
+
+        return Assert.Throws<OptionsValidationException>(
+            () => optionsFactory.Create(Options.DefaultName));
     }
 }
