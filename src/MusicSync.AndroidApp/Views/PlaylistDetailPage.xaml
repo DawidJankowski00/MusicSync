@@ -1,0 +1,109 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:views="clr-namespace:MusicSync.AndroidApp.Views"
+             xmlns:vm="clr-namespace:MusicSync.AndroidApp.ViewModels"
+             x:Class="MusicSync.AndroidApp.Views.PlaylistDetailPage"
+             x:DataType="vm:PlaylistDetailViewModel"
+             Title="{Binding Title}"
+             BackgroundColor="{StaticResource PageBackground}">
+
+    <Grid>
+        <Label Text="Nie znaleziono playlisty"
+               TextColor="{StaticResource TextSecondary}"
+               HorizontalOptions="Center"
+               VerticalOptions="Center"
+               IsVisible="{Binding IsNotFound}" />
+
+        <CollectionView ItemsSource="{Binding Tracks}"
+                        IsVisible="{Binding IsFound}"
+                        SelectionMode="None">
+            <CollectionView.Header>
+                <VerticalStackLayout Spacing="14" Padding="16,8,16,12" x:DataType="vm:PlaylistDetailViewModel">
+                    <views:CoverView Cover="{Binding Cover}"
+                                     WidthRequest="180"
+                                     HeightRequest="180"
+                                     HorizontalOptions="Center"
+                                     CornerRadius="12" />
+                    <Label Text="{Binding Title}"
+                           TextColor="{StaticResource TextPrimary}"
+                           FontSize="24"
+                           FontAttributes="Bold"
+                           HorizontalTextAlignment="Center" />
+                    <Label Text="{Binding Subtitle}"
+                           TextColor="{StaticResource TextSecondary}"
+                           FontSize="14"
+                           HorizontalTextAlignment="Center" />
+                    <Label Text="{Binding StatusMessage}"
+                           TextColor="{StaticResource ErrorText}"
+                           FontSize="13"
+                           HorizontalTextAlignment="Center"
+                           IsVisible="{Binding HasStatusMessage}" />
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                        <Button Text="&#x25B6;&#xFE0E;  Odtwarzaj"
+                                Clicked="OnPlayClicked"
+                                IsEnabled="{Binding CanPlay}"
+                                CornerRadius="24"
+                                HeightRequest="48"
+                                BackgroundColor="{StaticResource Accent}"
+                                TextColor="{StaticResource OnPrimary}"
+                                FontAttributes="Bold" />
+                        <Button Grid.Column="1"
+                                Text="&#x1F500;&#xFE0E;  Losowo"
+                                Clicked="OnShuffleClicked"
+                                IsEnabled="{Binding CanPlay}"
+                                CornerRadius="24"
+                                HeightRequest="48"
+                                BackgroundColor="{StaticResource SurfaceElevated}"
+                                TextColor="{StaticResource TextPrimary}"
+                                FontAttributes="Bold" />
+                    </Grid>
+                </VerticalStackLayout>
+            </CollectionView.Header>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:PlayerTrackItem">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="16,6">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnTrackTapped" />
+                        </Grid.GestureRecognizers>
+                        <views:CoverView Cover="{Binding Cover}"
+                                         WidthRequest="48"
+                                         HeightRequest="48"
+                                         CornerRadius="6" />
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                            <Label Text="{Binding Title}"
+                                   TextColor="{StaticResource TextPrimary}"
+                                   FontSize="15"
+                                   LineBreakMode="TailTruncation"
+                                   MaxLines="1">
+                                <Label.Triggers>
+                                    <DataTrigger TargetType="Label" Binding="{Binding IsCurrent}" Value="True">
+                                        <Setter Property="TextColor" Value="{StaticResource Accent}" />
+                                        <Setter Property="FontAttributes" Value="Bold" />
+                                    </DataTrigger>
+                                </Label.Triggers>
+                            </Label>
+                            <Label Text="{Binding Artists}"
+                                   TextColor="{StaticResource TextMuted}"
+                                   FontSize="12"
+                                   LineBreakMode="TailTruncation"
+                                   MaxLines="1" />
+                        </VerticalStackLayout>
+                        <Label Grid.Column="2"
+                               Text="{Binding DurationText}"
+                               TextColor="{StaticResource TextMuted}"
+                               FontSize="12"
+                               VerticalOptions="Center">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding IsCurrent}" Value="True">
+                                    <Setter Property="TextColor" Value="{StaticResource Accent}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+    </Grid>
+
+</ContentPage>

@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentView xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:views="clr-namespace:MusicSync.AndroidApp.Views"
+             xmlns:vm="clr-namespace:MusicSync.AndroidApp.ViewModels"
+             x:DataType="vm:MiniPlayerViewModel"
+             x:Class="MusicSync.AndroidApp.Views.MiniPlayerView"
+             IsVisible="{Binding IsVisible}">
+
+    <Border BackgroundColor="{StaticResource SurfaceElevated}"
+            Stroke="{StaticResource SurfaceBorder}"
+            StrokeShape="RoundRectangle 12"
+            Margin="8,4"
+            Padding="0">
+        <Border.GestureRecognizers>
+            <TapGestureRecognizer Tapped="OnOpenTapped" />
+        </Border.GestureRecognizers>
+        <Grid RowDefinitions="Auto,3">
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="8" ColumnSpacing="10">
+                <views:CoverView Grid.Column="0"
+                                 Cover="{Binding Cover}"
+                                 WidthRequest="44"
+                                 HeightRequest="44"
+                                 CornerRadius="6" />
+                <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="1">
+                    <Label Text="{Binding Title}"
+                           TextColor="{StaticResource TextPrimary}"
+                           FontAttributes="Bold"
+                           FontSize="15"
+                           LineBreakMode="TailTruncation"
+                           MaxLines="1" />
+                    <Label Text="{Binding Artists}"
+                           TextColor="{StaticResource TextSecondary}"
+                           FontSize="12"
+                           LineBreakMode="TailTruncation"
+                           MaxLines="1" />
+                </VerticalStackLayout>
+                <Button Grid.Column="2"
+                        Text="{Binding PlayPauseGlyph}"
+                        Clicked="OnPlayPauseClicked"
+                        BackgroundColor="Transparent"
+                        TextColor="{StaticResource Accent}"
+                        FontSize="24"
+                        WidthRequest="52"
+                        HeightRequest="52"
+                        Padding="0"
+                        CornerRadius="26"
+                        SemanticProperties.Description="{Binding PlayPauseDescription}" />
+            </Grid>
+            <ProgressBar Grid.Row="1"
+                         Progress="{Binding Progress}"
+                         ProgressColor="{StaticResource Accent}"
+                         BackgroundColor="{StaticResource SurfaceBorder}"
+                         HeightRequest="3" />
+        </Grid>
+    </Border>
+
+</ContentView>

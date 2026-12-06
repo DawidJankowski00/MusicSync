@@ -7,6 +7,19 @@ namespace MusicSync.AndroidApp;
 
 public static class MauiProgram
 {
+	/// <summary>Zmiany stanu odtwarzacza przychodzą z różnych wątków; widoki aktualizuje się w wątku UI.</summary>
+	private static void RunOnMainThread(Action action)
+	{
+		if (MainThread.IsMainThread)
+		{
+			action();
+		}
+		else
+		{
+			MainThread.BeginInvokeOnMainThread(action);
+		}
+	}
+
 	public static MauiApp CreateMauiApp()
 	{
 		var builder = MauiApp.CreateBuilder();
@@ -72,6 +85,45 @@ public static class MauiProgram
 		builder.Services.AddSingleton<MusicSync.AndroidApp.Services.Player.IPlaybackController>(services =>
 			services.GetRequiredService<MusicSync.AndroidApp.Playback.AndroidPlaybackController>());
 		builder.Services.AddTransient<IMauiInitializeService, MusicSync.AndroidApp.Playback.PlaybackRestoreInitializer>();
+
+		// Ekrany odtwarzacza (MS-43): biblioteka czytana na żądanie, żeby zakładka widziała efekt aktualizacji playlist.
+		builder.Services.AddSingleton<MusicSync.AndroidApp.Services.Player.IPlayerLibraryProvider>(services =>
+			new MusicSync.AndroidApp.Services.Player.DelegatePlayerLibraryProvider(cancellationToken =>
+				MusicSync.AndroidApp.Services.Player.PlayerLibraryBuilder.LoadAsync(
+					services.GetRequiredService<ILibraryIndexStore>(),
+					MusicSync.AndroidApp.Playback.MediaStoreTrackFileResolver.Load(Android.App.Application.Context.ContentResolver!),
+					cancellationToken)));
+		builder.Services.AddSingleton(services => new MusicSync.AndroidApp.ViewModels.PlayerCovers(
+			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.ICoverArtSource>()));
+		builder.Services.AddSingleton<MusicSync.AndroidApp.ViewModels.IPlayerNavigator, MusicSync.AndroidApp.Views.ShellPlayerNavigator>();
+		builder.Services.AddSingleton(services => new MusicSync.AndroidApp.ViewModels.MiniPlayerViewModel(
+			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlaybackController>(),
+			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.IPlayerNavigator>(),
+			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.PlayerCovers>(),
+			RunOnMainThread));
+		builder.Services.AddSingleton(services => new MusicSync.AndroidApp.ViewModels.PlayerHomeViewModel(
+			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlayerLibraryProvider>(),
+			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlaybackController>(),
+			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlaybackHistoryStore>(),
+			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.IPlayerNavigator>(),
+			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.PlayerCovers>(),
+			dispatch: RunOnMainThread));
+		builder.Services.AddTransient(services => new MusicSync.AndroidApp.ViewModels.SearchViewModel(
+			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlayerLibraryProvider>(),
+			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlaybackController>(),
+			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.IPlayerNavigator>(),
+			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.PlayerCovers>(),
+			RunOnMainThread));
+		builder.Services.AddTransient(services => new MusicSync.AndroidApp.ViewModels.PlaylistDetailViewModel(
+			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlayerLibraryProvider>(),
+			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlaybackController>(),
+			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.PlayerCovers>(),
+			RunOnMainThread));
+		builder.Services.AddSingleton<MusicSync.AndroidApp.Views.PlayerPage>();
+		builder.Services.AddTransient<MusicSync.AndroidApp.Views.SearchPage>();
+		builder.Services.AddTransient<MusicSync.AndroidApp.Views.PlaylistDetailPage>();
+		builder.Services.AddTransient<MusicSync.AndroidApp.Views.NowPlayingPage>();
+		MusicSync.AndroidApp.Views.ShellPlayerNavigator.RegisterRoutes();
 #endif
 		builder.Services.AddSingleton(services => new SyncOrchestrator(
 			services.GetRequiredService<ISyncApiClient>(),

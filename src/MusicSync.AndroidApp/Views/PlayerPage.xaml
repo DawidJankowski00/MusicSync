@@ -1,38 +1,257 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:views="clr-namespace:MusicSync.AndroidApp.Views"
+             xmlns:vm="clr-namespace:MusicSync.AndroidApp.ViewModels"
              x:Class="MusicSync.AndroidApp.Views.PlayerPage"
+             x:DataType="vm:PlayerHomeViewModel"
              Title="Odtwarzacz"
+             Shell.NavBarIsVisible="False"
              BackgroundColor="{StaticResource PageBackground}">
 
-    <Grid Padding="24">
-        <Border VerticalOptions="Center"
-                HorizontalOptions="Fill"
-                BackgroundColor="{StaticResource Surface}"
-                Stroke="{StaticResource SurfaceBorder}"
-                StrokeShape="RoundRectangle 16"
-                Padding="24">
-            <VerticalStackLayout Spacing="16"
-                                 HorizontalOptions="Center">
-                <Label Text="&#x25B6;&#xFE0E;"
-                       FontSize="44"
-                       TextColor="{StaticResource Primary}"
-                       HorizontalTextAlignment="Center"
-                       SemanticProperties.Description="Ikona odtwarzacza" />
-                <Label Text="Odtwarzacz"
-                       Style="{StaticResource SubHeadline}" />
-                <Label Text="Brak pobranych playlist — dodaj pierwszą"
-                       TextColor="{StaticResource TextSecondary}"
-                       FontSize="15"
-                       HorizontalTextAlignment="Center"
-                       LineBreakMode="WordWrap" />
-                <Button Text="Dodaj playlistę"
-                        Clicked="OnAddPlaylistClicked"
-                        HorizontalOptions="Center"
-                        Padding="24,12"
-                        SemanticProperties.Hint="Przechodzi do zakładki Dodaj playlistę" />
-            </VerticalStackLayout>
-        </Border>
+    <Grid RowDefinitions="Auto,Auto,*" Padding="16,12,16,0" RowSpacing="12">
+
+        <!-- Nagłówek: powitanie zależne od pory dnia i ikona wyszukiwania -->
+        <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
+            <Label Text="{Binding Greeting}"
+                   TextColor="{StaticResource TextPrimary}"
+                   FontSize="26"
+                   FontAttributes="Bold"
+                   VerticalOptions="Center" />
+            <Button Grid.Column="1"
+                    Text="&#x1F50D;&#xFE0E;"
+                    Clicked="OnSearchClicked"
+                    BackgroundColor="{StaticResource SurfaceElevated}"
+                    TextColor="{StaticResource TextPrimary}"
+                    FontSize="20"
+                    WidthRequest="48"
+                    HeightRequest="48"
+                    Padding="0"
+                    CornerRadius="24"
+                    SemanticProperties.Description="Szukaj w bibliotece" />
+        </Grid>
+
+        <!-- Filtry -->
+        <HorizontalStackLayout Grid.Row="1" Spacing="8" IsVisible="{Binding HasContent}">
+            <Button Text="Playlisty"
+                    Clicked="OnPlaylistsFilterClicked"
+                    CornerRadius="18"
+                    HeightRequest="36"
+                    Padding="18,0"
+                    FontSize="14"
+                    BackgroundColor="{StaticResource SurfaceElevated}"
+                    TextColor="{StaticResource TextPrimary}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding IsPlaylistsFilter}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
+                        <Setter Property="TextColor" Value="{StaticResource OnPrimary}" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+            <Button Text="Utwory"
+                    Clicked="OnTracksFilterClicked"
+                    CornerRadius="18"
+                    HeightRequest="36"
+                    Padding="18,0"
+                    FontSize="14"
+                    BackgroundColor="{StaticResource SurfaceElevated}"
+                    TextColor="{StaticResource TextPrimary}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding IsTracksFilter}" Value="True">
+                        <Setter Property="BackgroundColor" Value="{StaticResource Accent}" />
+                        <Setter Property="TextColor" Value="{StaticResource OnPrimary}" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+        </HorizontalStackLayout>
+
+        <Grid Grid.Row="2">
+
+            <!-- Filtr „Playlisty”: kafelki, ostatnio odtwarzane, twoje playlisty -->
+            <ScrollView>
+                <ScrollView.Triggers>
+                    <DataTrigger TargetType="ScrollView" Binding="{Binding IsTracksFilter}" Value="True">
+                        <Setter Property="IsVisible" Value="False" />
+                    </DataTrigger>
+                </ScrollView.Triggers>
+                <VerticalStackLayout Spacing="20" Padding="0,0,0,12">
+
+                    <Label Text="{Binding StatusMessage}"
+                           TextColor="{StaticResource ErrorText}"
+                           FontSize="13"
+                           IsVisible="{Binding HasStatusMessage}" />
+
+                    <!-- Stan pusty -->
+                    <Border IsVisible="{Binding IsEmpty}"
+                            BackgroundColor="{StaticResource Surface}"
+                            Stroke="{StaticResource SurfaceBorder}"
+                            StrokeShape="RoundRectangle 16"
+                            Padding="24"
+                            Margin="0,24,0,0">
+                        <VerticalStackLayout Spacing="16" HorizontalOptions="Center">
+                            <Label Text="&#x25B6;&#xFE0E;"
+                                   FontSize="44"
+                                   TextColor="{StaticResource Primary}"
+                                   HorizontalTextAlignment="Center" />
+                            <Label Text="Brak pobranych playlist — dodaj pierwszą"
+                                   TextColor="{StaticResource TextSecondary}"
+                                   FontSize="15"
+                                   HorizontalTextAlignment="Center"
+                                   LineBreakMode="WordWrap" />
+                            <Button Text="Dodaj playlistę"
+                                    Clicked="OnAddPlaylistClicked"
+                                    HorizontalOptions="Center"
+                                    Padding="24,12"
+                                    SemanticProperties.Hint="Przechodzi do zakładki Dodaj playlistę" />
+                        </VerticalStackLayout>
+                    </Border>
+
+                    <!-- Siatka 2×N kafelków -->
+                    <FlexLayout Wrap="Wrap"
+                                Direction="Row"
+                                JustifyContent="SpaceBetween"
+                                AlignItems="Start"
+                                BindableLayout.ItemsSource="{Binding Tiles}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="vm:PlayerPlaylistItem">
+                                <Border FlexLayout.Basis="48.5%"
+                                        BackgroundColor="{StaticResource SurfaceElevated}"
+                                        StrokeThickness="0"
+                                        StrokeShape="RoundRectangle 8"
+                                        Padding="0"
+                                        Margin="0,0,0,8">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="OnTileTapped" />
+                                    </Border.GestureRecognizers>
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                        <views:CoverView Cover="{Binding Cover}"
+                                                         WidthRequest="56"
+                                                         HeightRequest="56"
+                                                         CornerRadius="0" />
+                                        <Label Grid.Column="1"
+                                               Text="{Binding Name}"
+                                               TextColor="{StaticResource TextPrimary}"
+                                               FontAttributes="Bold"
+                                               FontSize="14"
+                                               VerticalOptions="Center"
+                                               Margin="0,0,8,0"
+                                               LineBreakMode="TailTruncation"
+                                               MaxLines="2" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </FlexLayout>
+
+                    <!-- Ostatnio odtwarzane -->
+                    <VerticalStackLayout Spacing="10" IsVisible="{Binding HasRecent}">
+                        <Label Text="Ostatnio odtwarzane"
+                               TextColor="{StaticResource TextPrimary}"
+                               FontSize="20"
+                               FontAttributes="Bold" />
+                        <ScrollView Orientation="Horizontal" HorizontalScrollBarVisibility="Never">
+                            <HorizontalStackLayout Spacing="12"
+                                                   BindableLayout.ItemsSource="{Binding Recent}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:PlayerRecentItem">
+                                        <VerticalStackLayout WidthRequest="120" Spacing="4">
+                                            <VerticalStackLayout.GestureRecognizers>
+                                                <TapGestureRecognizer Tapped="OnRecentTapped" />
+                                            </VerticalStackLayout.GestureRecognizers>
+                                            <views:CoverView Cover="{Binding Cover}"
+                                                             WidthRequest="120"
+                                                             HeightRequest="120" />
+                                            <Label Text="{Binding Title}"
+                                                   TextColor="{StaticResource TextPrimary}"
+                                                   FontSize="13"
+                                                   FontAttributes="Bold"
+                                                   LineBreakMode="TailTruncation"
+                                                   MaxLines="1" />
+                                            <Label Text="{Binding Subtitle}"
+                                                   TextColor="{StaticResource TextMuted}"
+                                                   FontSize="12"
+                                                   LineBreakMode="TailTruncation"
+                                                   MaxLines="1" />
+                                        </VerticalStackLayout>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </HorizontalStackLayout>
+                        </ScrollView>
+                    </VerticalStackLayout>
+
+                    <!-- Twoje playlisty -->
+                    <VerticalStackLayout Spacing="10" IsVisible="{Binding HasPlaylists}">
+                        <Label Text="Twoje playlisty"
+                               TextColor="{StaticResource TextPrimary}"
+                               FontSize="20"
+                               FontAttributes="Bold" />
+                        <VerticalStackLayout Spacing="8"
+                                             BindableLayout.ItemsSource="{Binding Playlists}">
+                            <BindableLayout.ItemTemplate>
+                                <DataTemplate x:DataType="vm:PlayerPlaylistItem">
+                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                                        <Grid.GestureRecognizers>
+                                            <TapGestureRecognizer Tapped="OnPlaylistRowTapped" />
+                                        </Grid.GestureRecognizers>
+                                        <views:CoverView Cover="{Binding Cover}"
+                                                         WidthRequest="56"
+                                                         HeightRequest="56" />
+                                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                                            <Label Text="{Binding Name}"
+                                                   TextColor="{StaticResource TextPrimary}"
+                                                   FontSize="16"
+                                                   FontAttributes="Bold"
+                                                   LineBreakMode="TailTruncation"
+                                                   MaxLines="1" />
+                                            <Label Text="{Binding CountText}"
+                                                   TextColor="{StaticResource TextMuted}"
+                                                   FontSize="13" />
+                                        </VerticalStackLayout>
+                                    </Grid>
+                                </DataTemplate>
+                            </BindableLayout.ItemTemplate>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+
+                </VerticalStackLayout>
+            </ScrollView>
+
+            <!-- Filtr „Utwory”: wirtualizowana lista wszystkich utworów -->
+            <CollectionView ItemsSource="{Binding Tracks}"
+                            IsVisible="{Binding IsTracksFilter}"
+                            SelectionMode="None">
+                <CollectionView.ItemTemplate>
+                    <DataTemplate x:DataType="vm:PlayerTrackItem">
+                        <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,5">
+                            <Grid.GestureRecognizers>
+                                <TapGestureRecognizer Tapped="OnTrackTapped" />
+                            </Grid.GestureRecognizers>
+                            <views:CoverView Cover="{Binding Cover}"
+                                             WidthRequest="48"
+                                             HeightRequest="48"
+                                             CornerRadius="6" />
+                            <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                                <Label Text="{Binding Title}"
+                                       TextColor="{StaticResource TextPrimary}"
+                                       FontSize="15"
+                                       LineBreakMode="TailTruncation"
+                                       MaxLines="1" />
+                                <Label Text="{Binding Artists}"
+                                       TextColor="{StaticResource TextMuted}"
+                                       FontSize="12"
+                                       LineBreakMode="TailTruncation"
+                                       MaxLines="1" />
+                            </VerticalStackLayout>
+                            <Label Grid.Column="2"
+                                   Text="{Binding DurationText}"
+                                   TextColor="{StaticResource TextMuted}"
+                                   FontSize="12"
+                                   VerticalOptions="Center" />
+                        </Grid>
+                    </DataTemplate>
+                </CollectionView.ItemTemplate>
+            </CollectionView>
+        </Grid>
     </Grid>
 
 </ContentPage>
