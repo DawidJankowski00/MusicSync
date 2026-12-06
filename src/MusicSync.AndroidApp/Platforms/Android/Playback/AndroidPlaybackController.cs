@@ -230,6 +230,45 @@ public sealed class AndroidPlaybackController : IPlaybackController
         }
     }
 
+    /// <summary>Biblioteka z dysku (drzewo przeglądania Android Auto).</summary>
+    public Task<PlayerLibrary> LoadLibraryAsync(CancellationToken cancellationToken = default) =>
+        _loadLibrary(cancellationToken);
+
+    /// <summary>
+    /// Kolejka wybrana w Android Auto (albo poleceniem głosowym). Media3 sama ustawi zwrócone elementy
+    /// w odtwarzaczu, więc kontroler tylko przejmuje kolejkę i zwraca elementy z adresami plików.
+    /// <c>null</c>, gdy nie ma czego grać.
+    /// </summary>
+    public BrowserQueue? AdoptBrowserPlay(BrowsePlayRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        EnsureMainThread();
+
+        // Tryby losowania i powtarzania jak przy wyborze w aplikacji.
+        var queue = request.Playlist is { } playlist
+            ? PlaybackQueue.FromPlaylist(playlist, request.StartTrackId, _queue.Shuffle, _queue.Repeat)
+            : request.Track is { } track
+                ? PlaybackQueue.FromTrack(track, _queue.Repeat)
+                : PlaybackQueue.Empty;
+        if (queue.IsEmpty)
+        {
+            return null;
+        }
+
+        GetOrCreatePlayer();
+        _consecutiveErrors = 0;
+        _lastError = null;
+        _queue = queue;
+        EnsureServiceRunning();
+        return new BrowserQueue(queue.Tracks.Select(ToMediaItem).ToList(), queue.CurrentIndex);
+    }
+
+    /// <summary>Wpis w „Ostatnio odtwarzanych” po wyborze w aucie (błąd historii nie zatrzymuje muzyki).</summary>
+    public Task RecordBrowserPlayAsync(BrowsePlayRequest request, CancellationToken cancellationToken = default) =>
+        RecordHistoryAsync(() => request.Playlist is { } playlist
+            ? _history.RecordPlaylistAsync(playlist, cancellationToken)
+            : _history.RecordTrackAsync(request.Track!, cancellationToken));
+
     /// <summary>Zapis kolejki od razu (zamknięcie usługi, usunięcie zadania z listy ostatnich).</summary>
     public Task SaveSnapshotNowAsync()
     {
@@ -579,3 +618,6 @@ public sealed class AndroidPlaybackController : IPlaybackController
         }
     }
 }
+
+/// <summary>Elementy kolejki dla Media3 (Android Auto) i indeks utworu, od którego grać.</summary>
+public sealed record BrowserQueue(IReadOnlyList<MediaItem> Items, int StartIndex);

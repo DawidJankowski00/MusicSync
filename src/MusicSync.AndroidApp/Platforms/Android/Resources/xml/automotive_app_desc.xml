@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Android Auto: MusicSync to aplikacja multimedialna (drzewo przeglądania z PlaybackService, MS-45). -->
+<automotiveApp>
+	<uses name="media" />
+</automotiveApp>

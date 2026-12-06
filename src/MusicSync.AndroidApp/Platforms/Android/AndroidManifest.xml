@@ -7,7 +7,12 @@
 		allowBackup=false: klucz z SecureStorage jest zaszyfrowany kluczem keystore urządzenia, więc kopia
 		odtworzona na innym telefonie i tak go nie odszyfruje; użytkownik wpisuje klucz ponownie.
 	-->
-	<application android:allowBackup="false" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:supportsRtl="true" android:usesCleartextTraffic="true"></application>
+	<application android:allowBackup="false" android:icon="@mipmap/appicon" android:roundIcon="@mipmap/appicon_round" android:supportsRtl="true" android:usesCleartextTraffic="true">
+		<!-- Android Auto (MS-45): aplikacja multimedialna; drzewo przeglądania wystawia PlaybackService. -->
+		<meta-data android:name="com.google.android.gms.car.application" android:resource="@xml/automotive_app_desc" />
+		<!-- Mała ikona w Android Auto — ta sama co w powiadomieniu odtwarzania. -->
+		<meta-data android:name="com.google.android.gms.car.notification.SmallIcon" android:resource="@drawable/ic_stat_musicsync" />
+	</application>
 	<!--
 		Zapis do Music/MusicSync odbywa się przez MediaStore (Android 10+), więc aplikacja nie potrzebuje
 		MANAGE_EXTERNAL_STORAGE ani WRITE_EXTERNAL_STORAGE.

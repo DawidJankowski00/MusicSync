@@ -11,10 +11,11 @@ namespace MusicSync.AndroidApp.Playback;
 /// Usługa odtwarzania Media3: wystawia współdzielony ExoPlayer w sesji multimedialnej. Media3 sama pokazuje
 /// powiadomienie multimedialne i sterowanie na ekranie blokady, przenosi usługę na pierwszy plan
 /// (typ mediaPlayback) na czas grania i obsługuje przyciski słuchawek. MediaLibraryService (a nie zwykła
-/// MediaSessionService), bo drzewo przeglądania dla Android Auto dopisze MS-45.
+/// MediaSessionService): drzewo przeglądania i wyszukiwanie dla Android Auto (MS-45, AutoLibraryCallback).
 /// </summary>
 [Service(Exported = true, ForegroundServiceType = ForegroundService.TypeMediaPlayback)]
-[IntentFilter(["androidx.media3.session.MediaLibraryService", "androidx.media3.session.MediaSessionService"])]
+// android.media.browse.MediaBrowserService: Android Auto szuka aplikacji multimedialnych po tej akcji.
+[IntentFilter(["androidx.media3.session.MediaLibraryService", "androidx.media3.session.MediaSessionService", "android.media.browse.MediaBrowserService"])]
 public sealed class PlaybackService : MediaLibraryService
 {
     private const string LogTag = "MusicSyncPlayback";
@@ -29,7 +30,12 @@ public sealed class PlaybackService : MediaLibraryService
         _controller = IPlatformApplication.Current!.Services.GetRequiredService<AndroidPlaybackController>();
         var player = _controller.GetOrCreatePlayer();
 
-        var builder = new MediaLibrarySession.Builder(this, player, new LibraryCallback());
+        var services = IPlatformApplication.Current.Services;
+        var callback = new Auto.AutoLibraryCallback(
+            _controller,
+            services.GetRequiredService<Services.Player.IPlaybackHistoryStore>(),
+            services.GetRequiredService<Services.Player.ICoverArtSource>());
+        var builder = new MediaLibrarySession.Builder(this, player, callback);
         if (CreateOpenAppIntent() is { } openApp)
         {
             // Dotknięcie powiadomienia albo kafelka na ekranie blokady otwiera aplikację.
@@ -89,12 +95,5 @@ public sealed class PlaybackService : MediaLibraryService
 
         launch.SetFlags(ActivityFlags.SingleTop | ActivityFlags.ClearTop);
         return PendingIntent.GetActivity(this, 0, launch, PendingIntentFlags.Immutable | PendingIntentFlags.UpdateCurrent);
-    }
-
-    /// <summary>
-    /// Domyślne zachowanie Media3 (bez drzewa przeglądania) — dopisze je MS-45 (Android Auto).
-    /// </summary>
-    private sealed class LibraryCallback : Java.Lang.Object, MediaLibrarySession.ICallback
-    {
     }
 }
