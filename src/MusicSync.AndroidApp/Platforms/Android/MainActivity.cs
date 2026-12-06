@@ -15,89 +15,16 @@ public class MainActivity : MauiAppCompatActivity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
-        ApplyDarkSystemBars();
-        Services.NotificationPermissionHelper.RequestIfNeeded(this);
-        HandleShareIntent(Intent);
-    }
-
-    protected override void OnPostResume()
-    {
-        base.OnPostResume();
-        ApplyDarkSystemBars();
-    }
-
-    public override void OnWindowFocusChanged(bool hasFocus)
-    {
-        base.OnWindowFocusChanged(hasFocus);
-        if (hasFocus)
+        if (Window is { } window &&
+            WindowCompat.GetInsetsController(window, window.DecorView) is { } controller)
         {
-            ApplyDarkSystemBars();
-        }
-    }
-
-    private void ApplyDarkSystemBars()
-    {
-        if (Window is not { } window)
-        {
-            return;
-        }
-
-        var topColor = Android.Graphics.Color.ParseColor("#0D0D0D");
-        var bottomColor = Android.Graphics.Color.ParseColor("#121212");
-
-        // Czarny pasek stanu i dolny pasek nawigacji z jasnymi ikonami, niezależnie od motywu systemu.
-        window.DecorView.SetBackgroundColor(topColor);
-        if (OperatingSystem.IsAndroidVersionAtLeast(23))
-        {
-#pragma warning disable CA1422 // Zapewnia ciemne paski również na telefonach i emulatorze bez względu na colors.xml.
-            window.SetStatusBarColor(topColor);
-            window.SetNavigationBarColor(bottomColor);
-#pragma warning restore CA1422
-        }
-
-        var controller = WindowCompat.GetInsetsController(window, window.DecorView);
-        if (controller is not null)
-        {
+            // Jasne ikony paska stanu i nawigacji na ciemnym tle #0D0D0D z colors.xml.
             controller.AppearanceLightStatusBars = false;
             controller.AppearanceLightNavigationBars = false;
         }
 
-        // MAUI Shell tworzy DrawerLayout dopiero po zbudowaniu strony; ustawiamy też jego tło paska stanu.
-        ApplyDrawerStatusBarColor(window.DecorView, topColor, bottomColor);
-        window.DecorView.Post(() => ApplyDrawerStatusBarColor(window.DecorView, topColor, bottomColor));
-        window.DecorView.PostDelayed(() => ApplyDrawerStatusBarColor(window.DecorView, topColor, bottomColor), 150);
-    }
-
-    private static void ApplyDrawerStatusBarColor(
-        Android.Views.View root,
-        Android.Graphics.Color topColor,
-        Android.Graphics.Color bottomColor)
-    {
-        root.FindViewById(Android.Resource.Id.StatusBarBackground)?.SetBackgroundColor(topColor);
-        root.FindViewById(Android.Resource.Id.NavigationBarBackground)?.SetBackgroundColor(bottomColor);
-
-        if (root is AndroidX.DrawerLayout.Widget.DrawerLayout drawer)
-        {
-            drawer.SetStatusBarBackgroundColor(topColor);
-        }
-
-        if (root.Background is Android.Graphics.Drawables.ColorDrawable colorDrawable &&
-            (colorDrawable.Color == Android.Graphics.Color.ParseColor("#512BD4") ||
-             colorDrawable.Color == Android.Graphics.Color.ParseColor("#2B0B98")))
-        {
-            root.SetBackgroundColor(topColor);
-        }
-
-        if (root is Android.Views.ViewGroup group)
-        {
-            for (var i = 0; i < group.ChildCount; i++)
-            {
-                if (group.GetChildAt(i) is { } child)
-                {
-                    ApplyDrawerStatusBarColor(child, topColor, bottomColor);
-                }
-            }
-        }
+        Services.NotificationPermissionHelper.RequestIfNeeded(this);
+        HandleShareIntent(Intent);
     }
 
     protected override void OnNewIntent(Intent? intent)
