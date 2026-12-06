@@ -255,6 +255,19 @@ public sealed class AppUpdateDownloaderTests
     }
 
     [Fact]
+    public async Task Connection_lost_in_the_middle_of_the_apk_leaves_no_partial_file()
+    {
+        using var temp = new TempDirectory();
+        var release = new FakeRelease { ApkBreaksAfterBytes = 20_000 };
+        var downloader = new AppUpdateDownloader(new HttpClient(release.CreateHandler()), temp.Path);
+
+        var result = await downloader.DownloadAsync(release.ToRelease());
+
+        Assert.Equal(AppUpdateDownloadStatus.NetworkError, result.Status);
+        Assert.Empty(temp.Files);
+    }
+
+    [Fact]
     public async Task Earlier_downloads_are_removed_before_a_new_one()
     {
         using var temp = new TempDirectory();

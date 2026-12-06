@@ -34,6 +34,7 @@ internal sealed class FakeRelease
     public HttpStatusCode LatestStatus { get; set; } = HttpStatusCode.OK;
     public HttpStatusCode ApkStatus { get; set; } = HttpStatusCode.OK;
     public bool ApkThrows { get; set; }
+    public int? ApkBreaksAfterBytes { get; set; }
 
     public string Sha256 => Convert.ToHexStringLower(SHA256.HashData(Apk));
 
@@ -63,6 +64,10 @@ internal sealed class FakeRelease
             },
             ApkUrl when ApkThrows => throw new HttpRequestException("Połączenie zerwane."),
             ApkUrl when ApkStatus != HttpStatusCode.OK => new HttpResponseMessage(ApkStatus),
+            ApkUrl when ApkBreaksAfterBytes is { } limit => new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StreamContent(new BreakingStream(Apk, limit))
+            },
             ApkUrl => new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Apk) },
             _ => new HttpResponseMessage(HttpStatusCode.NotFound)
         };
@@ -70,6 +75,31 @@ internal sealed class FakeRelease
 
     public AppUpdateRelease ToRelease() =>
         ((GitHubReleasesClient.ParseLatest(LatestJson())).Release)!;
+}
+
+/// <summary>Strumień, który po <paramref name="limit"/> bajtach zrywa połączenie (jak utrata sieci w połowie pobierania).</summary>
+internal sealed class BreakingStream(byte[] data, int limit) : MemoryStream(data)
+{
+    public override int Read(byte[] buffer, int offset, int count)
+    {
+        if (Position >= limit)
+        {
+            throw new IOException("Połączenie zerwane w trakcie pobierania.");
+        }
+
+        return base.Read(buffer, offset, (int)Math.Min(count, limit - Position));
+    }
+
+    public override Task<int> ReadAsync(byte[] buffer, int offset, int count, CancellationToken cancellationToken) =>
+        Task.FromResult(Read(buffer, offset, count));
+
+    public override ValueTask<int> ReadAsync(Memory<byte> buffer, CancellationToken cancellationToken = default)
+    {
+        var array = new byte[buffer.Length];
+        var read = Read(array, 0, array.Length);
+        array.AsSpan(0, read).CopyTo(buffer.Span);
+        return ValueTask.FromResult(read);
+    }
 }
 
 internal sealed class FakeInstaller : IAppUpdateInstaller
