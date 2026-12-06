@@ -22,11 +22,30 @@ public sealed class AndroidManifestTests
     [Theory]
     [InlineData("android.permission.MANAGE_EXTERNAL_STORAGE")]
     [InlineData("android.permission.WRITE_EXTERNAL_STORAGE")]
-    [InlineData("android.permission.READ_EXTERNAL_STORAGE")]
     public void Manifest_does_not_request_broad_storage_permissions(string permission)
     {
         Assert.DoesNotContain(permission, ReadManifest(), StringComparison.Ordinal);
     }
+
+    [Fact]
+    public void Reads_other_owners_audio_files_with_read_media_audio_and_legacy_read_only_up_to_api_32()
+    {
+        // MS-51: po ponownej instalacji pliki w Music/MusicSync/All należą do poprzedniej instalacji;
+        // odtwarzacz widzi je tylko ze zgodą na odczyt audio. Stare READ_EXTERNAL_STORAGE tylko do Androida 12.
+        var permissions = System.Xml.Linq.XDocument.Load(ManifestPath).Root!
+            .Elements("uses-permission")
+            .ToDictionary(
+                e => e.Attribute(AndroidName("name"))!.Value,
+                e => e.Attribute(AndroidName("maxSdkVersion"))?.Value);
+
+        Assert.True(permissions.TryGetValue("android.permission.READ_MEDIA_AUDIO", out var mediaMax));
+        Assert.Null(mediaMax);
+        Assert.True(permissions.TryGetValue("android.permission.READ_EXTERNAL_STORAGE", out var legacyMax));
+        Assert.Equal("32", legacyMax);
+    }
+
+    private static System.Xml.Linq.XName AndroidName(string name) =>
+        System.Xml.Linq.XNamespace.Get("http://schemas.android.com/apk/res/android") + name;
 
     [Fact]
     public void Allows_cleartext_http_to_the_local_pc_server()

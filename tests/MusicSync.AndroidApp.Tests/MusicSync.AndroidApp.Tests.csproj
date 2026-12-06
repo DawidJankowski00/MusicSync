@@ -44,6 +44,8 @@
     <!-- MediaStoreSaver.cs i SyncForegroundService.cs kompilują czystą część w testach; kod Androida jest pod #if ANDROID. -->
     <Compile Include="..\..\src\MusicSync.AndroidApp\Platforms\Android\MediaStoreSaver.cs" Link="Platforms\Android\MediaStoreSaver.cs" />
     <Compile Include="..\..\src\MusicSync.AndroidApp\Platforms\Android\SyncForegroundService.cs" Link="Platforms\Android\SyncForegroundService.cs" />
+    <!-- Pasek zgody na odczyt muzyki (MS-51): logika bez Androida; adapter Androida jest w MediaPermissionAndroid.cs. -->
+    <Compile Include="..\..\src\MusicSync.AndroidApp\Platforms\Android\Playback\MediaPermissionPrompt.cs" Link="Platforms\Android\Playback\MediaPermissionPrompt.cs" />
     <!-- Manifest sprawdzany testem: brak MANAGE_EXTERNAL_STORAGE, dozwolony czysty HTTP do serwera PC. -->
     <None Include="..\..\src\MusicSync.AndroidApp\Platforms\Android\AndroidManifest.xml" Link="AndroidManifest.xml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>

@@ -26,6 +26,14 @@
 	<uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
 	<uses-permission android:name="android.permission.WAKE_LOCK" />
 	<!--
+		Odtwarzacz (MS-51): odczyt plików audio, których właścicielem w MediaStore nie jest ta instalacja
+		(utwory w Music/MusicSync/All po ponownej instalacji lub przeniesieniu telefonu). Tylko odczyt audio:
+		READ_MEDIA_AUDIO od Androida 13, wcześniej READ_EXTERNAL_STORAGE ograniczone do API 32.
+		Zapis nadal idzie przez MediaStore, bez WRITE_EXTERNAL_STORAGE i MANAGE_EXTERNAL_STORAGE.
+	-->
+	<uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
+	<uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
+	<!--
 		Aktualizacja aplikacji (MS-38): przekazanie pobranego i zweryfikowanego MusicSync.apk do systemowego
 		instalatora. Instaluje zawsze system, po potwierdzeniu użytkownika; zgodę „Instaluj nieznane aplikacje”
 		użytkownik nadaje sam w ustawieniach.

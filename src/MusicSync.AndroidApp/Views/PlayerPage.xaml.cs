@@ -10,19 +10,62 @@ namespace MusicSync.AndroidApp.Views;
 public partial class PlayerPage : ContentPage
 {
     private readonly PlayerHomeViewModel _viewModel;
+    private readonly MusicSync.AndroidApp.Playback.MediaPermissionPrompt _mediaPermission;
+    private Window? _resumeWindow;
 
     public PlayerPage(PlayerHomeViewModel viewModel)
     {
         InitializeComponent();
         _viewModel = viewModel;
         BindingContext = _viewModel;
+        // MS-51: bez zgody odtwarzacz widzi tylko pliki tej instalacji; pasek prosi o zgodę i pozwala ponowić.
+        _mediaPermission = new MusicSync.AndroidApp.Playback.MediaPermissionPrompt(
+            new MusicSync.AndroidApp.Playback.AndroidMediaPermission(Android.App.Application.Context),
+            new MusicSync.AndroidApp.Playback.PreferencesMediaPermissionPromptStore());
+        MediaPermissionBanner.BindingContext = _mediaPermission;
         MiniPlayerView.AttachTo(this);
     }
 
     protected override async void OnAppearing()
     {
         base.OnAppearing();
+        // Powrót z ustawień aplikacji nie wywołuje OnAppearing, więc zgodę sprawdzamy też po wznowieniu okna.
+        _resumeWindow = Window;
+        if (_resumeWindow is not null)
+        {
+            _resumeWindow.Resumed += OnWindowResumed;
+        }
+
+        await _mediaPermission.OnAppearingAsync();
         await _viewModel.RefreshAsync();
+    }
+
+    protected override void OnDisappearing()
+    {
+        if (_resumeWindow is not null)
+        {
+            _resumeWindow.Resumed -= OnWindowResumed;
+            _resumeWindow = null;
+        }
+
+        base.OnDisappearing();
+    }
+
+    private async void OnWindowResumed(object? sender, EventArgs e)
+    {
+        var wasVisible = _mediaPermission.IsVisible;
+        if (await _mediaPermission.OnAppearingAsync() && wasVisible)
+        {
+            await _viewModel.RefreshAsync();
+        }
+    }
+
+    private async void OnMediaPermissionRetryClicked(object? sender, EventArgs e)
+    {
+        if (await _mediaPermission.RetryAsync())
+        {
+            await _viewModel.RefreshAsync();
+        }
     }
 
     private async void OnAddPlaylistClicked(object? sender, EventArgs e)
