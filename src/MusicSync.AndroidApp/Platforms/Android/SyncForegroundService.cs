@@ -213,7 +213,7 @@ public sealed class SyncForegroundService : Service
         var builder = new Notification.Builder(this, SyncNotificationFormatter.ChannelId)
             .SetContentTitle(state.Title)
             .SetContentText(state.Text)
-            .SetSmallIcon(Android.Resource.Drawable.StatSysDownload)
+            .SetSmallIcon(Resource.Drawable.ic_stat_musicsync)
             .SetOngoing(true)
             .SetOnlyAlertOnce(true)
             .SetCategory(Notification.CategoryProgress);
