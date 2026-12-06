@@ -112,7 +112,8 @@ public static class MauiProgram
 			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlayerLibraryProvider>(),
 			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlaybackController>(),
 			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.IPlayerNavigator>(),
-			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.PlayerCovers>()));
+			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.PlayerCovers>(),
+			RunOnMainThread));
 		builder.Services.AddTransient(services => new MusicSync.AndroidApp.ViewModels.PlaylistDetailViewModel(
 			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlayerLibraryProvider>(),
 			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlaybackController>(),

@@ -13,6 +13,7 @@ public sealed class SearchViewModel : PlayerObservable
     private readonly IPlaybackController _controller;
     private readonly IPlayerNavigator _navigator;
     private readonly PlayerCovers _covers;
+    private readonly Action<Action> _dispatch;
 
     private PlayerLibrary? _library;
     private string _query = string.Empty;
@@ -22,12 +23,14 @@ public sealed class SearchViewModel : PlayerObservable
         IPlayerLibraryProvider libraryProvider,
         IPlaybackController controller,
         IPlayerNavigator navigator,
-        PlayerCovers covers)
+        PlayerCovers covers,
+        Action<Action>? dispatch = null)
     {
         _libraryProvider = libraryProvider ?? throw new ArgumentNullException(nameof(libraryProvider));
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _navigator = navigator ?? throw new ArgumentNullException(nameof(navigator));
         _covers = covers ?? throw new ArgumentNullException(nameof(covers));
+        _dispatch = dispatch ?? (action => action());
     }
 
     public string Query
@@ -76,8 +79,13 @@ public sealed class SearchViewModel : PlayerObservable
     {
         try
         {
-            _library = await _libraryProvider.LoadAsync(cancellationToken).ConfigureAwait(false);
-            Recompute();
+            var library = await _libraryProvider.LoadAsync(cancellationToken).ConfigureAwait(false);
+            // Wczytanie kończy się na wątku puli; kolekcje związane z widokiem zmieniamy w wątku UI.
+            _dispatch(() =>
+            {
+                _library = library;
+                Recompute();
+            });
         }
         catch (OperationCanceledException)
         {
@@ -85,7 +93,7 @@ public sealed class SearchViewModel : PlayerObservable
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Nie udało się wczytać biblioteki: {ex.Message}";
+            _dispatch(() => StatusMessage = $"Nie udało się wczytać biblioteki: {ex.Message}");
         }
     }
 

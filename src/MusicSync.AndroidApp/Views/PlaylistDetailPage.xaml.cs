@@ -20,7 +20,7 @@ public partial class PlaylistDetailPage : ContentPage
     public string? PlaylistId
     {
         get => _playlistId;
-        set => _playlistId = value is null ? null : Uri.UnescapeDataString(value);
+        set => _playlistId = value; // Shell sam dekoduje parametr; drugie dekodowanie psułoby identyfikatory ze znakiem %.
     }
 
     protected override async void OnAppearing()

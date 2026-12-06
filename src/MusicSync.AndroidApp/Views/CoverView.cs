@@ -109,7 +109,14 @@ public sealed class CoverView : ContentView
     {
         if (sender is CoverArtViewModel cover)
         {
-            MainThread.BeginInvokeOnMainThread(() => Render(cover));
+            MainThread.BeginInvokeOnMainThread(() =>
+            {
+                // Komórka mogła zostać w międzyczasie zrecyklingowana na inną okładkę.
+                if (ReferenceEquals(Cover, cover))
+                {
+                    Render(cover);
+                }
+            });
         }
     }
 

@@ -234,6 +234,34 @@ public sealed class SearchViewModelTests
     }
 
     [Fact]
+    public async Task Results_are_applied_through_the_dispatcher_after_a_background_library_load()
+    {
+        var pending = new List<Action>();
+        var provider = new DelegatePlayerLibraryProvider(async _ =>
+        {
+            await Task.Delay(10).ConfigureAwait(false); // kończy się na wątku puli, jak odczyt indeksu na telefonie
+            return VmFixtures.Library();
+        });
+        var vm = new SearchViewModel(provider, _controller, _navigator, new PlayerCovers(new FallbackCoverArtSource()), pending.Add)
+        {
+            Query = "dancing"
+        };
+
+        await vm.LoadAsync();
+
+        // Nic nie zmienia kolekcji widoku, dopóki wątek UI nie wykona zakolejkowanej pracy.
+        Assert.Empty(vm.Tracks);
+        Assert.NotEmpty(pending);
+
+        foreach (var action in pending.ToList())
+        {
+            action();
+        }
+
+        Assert.Single(vm.Tracks);
+    }
+
+    [Fact]
     public async Task Query_typed_before_the_library_loaded_is_applied_after_loading()
     {
         var vm = new SearchViewModel(_provider, _controller, _navigator, new PlayerCovers(new FallbackCoverArtSource()))
