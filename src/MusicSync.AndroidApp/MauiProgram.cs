@@ -119,10 +119,20 @@ public static class MauiProgram
 			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlaybackController>(),
 			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.PlayerCovers>(),
 			RunOnMainThread));
+		builder.Services.AddTransient(services => new MusicSync.AndroidApp.ViewModels.NowPlayingViewModel(
+			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlaybackController>(),
+			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.PlayerCovers>(),
+			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlayerLibraryProvider>(),
+			RunOnMainThread));
+		builder.Services.AddTransient(services => new MusicSync.AndroidApp.ViewModels.QueueViewModel(
+			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlaybackController>(),
+			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.PlayerCovers>(),
+			RunOnMainThread));
 		builder.Services.AddSingleton<MusicSync.AndroidApp.Views.PlayerPage>();
 		builder.Services.AddTransient<MusicSync.AndroidApp.Views.SearchPage>();
 		builder.Services.AddTransient<MusicSync.AndroidApp.Views.PlaylistDetailPage>();
 		builder.Services.AddTransient<MusicSync.AndroidApp.Views.NowPlayingPage>();
+		builder.Services.AddTransient<MusicSync.AndroidApp.Views.QueuePage>();
 		MusicSync.AndroidApp.Views.ShellPlayerNavigator.RegisterRoutes();
 #endif
 		builder.Services.AddSingleton(services => new SyncOrchestrator(

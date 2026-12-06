@@ -8,12 +8,14 @@ public sealed class ShellPlayerNavigator : IPlayerNavigator
     public const string PlaylistRoute = "PlaylistDetail";
     public const string SearchRoute = "PlayerSearch";
     public const string NowPlayingRoute = "NowPlaying";
+    public const string QueueRoute = "PlayerQueue";
 
     public static void RegisterRoutes()
     {
         Routing.RegisterRoute(PlaylistRoute, typeof(PlaylistDetailPage));
         Routing.RegisterRoute(SearchRoute, typeof(SearchPage));
         Routing.RegisterRoute(NowPlayingRoute, typeof(NowPlayingPage));
+        Routing.RegisterRoute(QueueRoute, typeof(QueuePage));
     }
 
     public Task OpenPlaylistAsync(string playlistId) =>
