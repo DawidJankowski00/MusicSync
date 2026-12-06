@@ -2,6 +2,7 @@
 using Android.Content;
 using Android.Content.PM;
 using Android.OS;
+using AndroidX.Core.View;
 using Microsoft.Extensions.DependencyInjection;
 using MusicSync.AndroidApp.Services;
 
@@ -14,6 +15,14 @@ public class MainActivity : MauiAppCompatActivity
     protected override void OnCreate(Bundle? savedInstanceState)
     {
         base.OnCreate(savedInstanceState);
+        if (Window is { } window &&
+            WindowCompat.GetInsetsController(window, window.DecorView) is { } controller)
+        {
+            // Jasne ikony paska stanu i nawigacji na ciemnym tle #0D0D0D z colors.xml.
+            controller.AppearanceLightStatusBars = false;
+            controller.AppearanceLightNavigationBars = false;
+        }
+
         Services.NotificationPermissionHelper.RequestIfNeeded(this);
         HandleShareIntent(Intent);
     }
