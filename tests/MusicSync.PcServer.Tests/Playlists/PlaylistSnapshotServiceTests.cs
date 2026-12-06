@@ -95,15 +95,19 @@ public sealed class PlaylistSnapshotServiceTests
         using var service = CreateService(reader, new ManualTimeProvider(Start));
 
         service.GetOrStart(SpotdlSaveFixtures.PlaylistUrl);
-        service.GetOrStart(OtherUrl);
+        // Czekamy, aż pierwszy odczyt naprawdę wejdzie do ReadAsync, zanim zlecimy drugi —
+        // dwa równoczesne Task.Run ścigałyby się o semafor i drugi mógłby zablokować pierwszy.
         await reader.WaitForReadAsync(SpotdlSaveFixtures.PlaylistUrl, 1);
+        service.GetOrStart(OtherUrl);
 
         // Drugi odczyt czeka, aż pierwszy się skończy (wspólny limit zapytań do Spotify).
         await Task.Delay(200);
         Assert.Equal(0, reader.ReadCount(OtherUrl));
+        Assert.Equal(1, reader.MaxConcurrentReads);
 
         reader.Complete(SpotdlSaveFixtures.PlaylistUrl);
         await reader.WaitForReadAsync(OtherUrl, 1);
+        Assert.Equal(1, reader.MaxConcurrentReads);
         reader.Complete(OtherUrl);
         await service.WhenSettledAsync(OtherUrl).WaitAsync(TimeSpan.FromSeconds(5));
         Assert.Equal(PlaylistSnapshotState.Ready, service.GetOrStart(OtherUrl).State);
@@ -187,12 +191,24 @@ public sealed class PlaylistSnapshotServiceTests
     private sealed class ControlledReader : IPlaylistReader
     {
         private readonly Lock _gate = new();
-        private readonly Dictionary<string, List<TaskCompletionSource<PlaylistSnapshotResponse>>> _reads = [];
+        private readonly Dictionary<string, List<ReadHandle>> _reads = [];
+        private int _activeReads;
+        private int _maxConcurrentReads;
+
+        public int MaxConcurrentReads
+        {
+            get
+            {
+                lock (_gate)
+                {
+                    return _maxConcurrentReads;
+                }
+            }
+        }
 
         public Task<PlaylistSnapshotResponse> ReadAsync(string canonicalUrl, CancellationToken cancellationToken = default)
         {
-            var tcs = new TaskCompletionSource<PlaylistSnapshotResponse>(TaskCreationOptions.RunContinuationsAsynchronously);
-            cancellationToken.Register(() => tcs.TrySetCanceled(cancellationToken));
+            var handle = new ReadHandle(new TaskCompletionSource<PlaylistSnapshotResponse>(TaskCreationOptions.RunContinuationsAsynchronously));
             lock (_gate)
             {
                 if (!_reads.TryGetValue(canonicalUrl, out var list))
@@ -200,10 +216,21 @@ public sealed class PlaylistSnapshotServiceTests
                     _reads[canonicalUrl] = list = [];
                 }
 
-                list.Add(tcs);
+                list.Add(handle);
+                _activeReads++;
+                if (_activeReads > _maxConcurrentReads)
+                {
+                    _maxConcurrentReads = _activeReads;
+                }
             }
 
-            return tcs.Task;
+            cancellationToken.Register(() =>
+            {
+                ReleaseActiveRead(handle);
+                handle.Tcs.TrySetCanceled(cancellationToken);
+            });
+
+            return handle.Tcs.Task;
         }
 
         public int ReadCount(string url)
@@ -219,35 +246,86 @@ public sealed class PlaylistSnapshotServiceTests
             var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
             while (ReadCount(url) < count)
             {
-                Assert.True(DateTime.UtcNow < deadline, $"Brak {count}. odczytu {url}");
+                if (DateTime.UtcNow >= deadline)
+                {
+                    Assert.Fail($"Brak {count}. odczytu {url}. Zarejestrowane: {DescribeReads()}");
+                }
+
                 await Task.Delay(10);
             }
         }
 
-        public void Complete(string url) =>
-            Last(url).SetResult(new PlaylistSnapshotResponse(url, "Snapshot", []));
+        public void Complete(string url)
+        {
+            var handle = TakeLast(url);
+            handle.Tcs.SetResult(new PlaylistSnapshotResponse(url, "Snapshot", []));
+        }
 
-        public void Fail(string url, string message) => Last(url).SetException(new PlaylistReadException(message));
+        public void Fail(string url, string message)
+        {
+            var handle = TakeLast(url);
+            handle.Tcs.SetException(new PlaylistReadException(message));
+        }
 
-        public void Crash(string url) => Last(url).SetException(new InvalidOperationException("boom"));
+        public void Crash(string url)
+        {
+            var handle = TakeLast(url);
+            handle.Tcs.SetException(new InvalidOperationException("boom"));
+        }
 
         // Odczyt startuje w tle (Task.Run), więc czekamy, aż serwis naprawdę wywoła ReadAsync.
-        private TaskCompletionSource<PlaylistSnapshotResponse> Last(string url)
+        private ReadHandle TakeLast(string url)
         {
             var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(5);
             while (true)
             {
                 lock (_gate)
                 {
-                    if (_reads.TryGetValue(url, out var list) && list.Count > 0 && !list[^1].Task.IsCompleted)
+                    if (_reads.TryGetValue(url, out var list) && list.Count > 0 && !list[^1].Tcs.Task.IsCompleted)
                     {
-                        return list[^1];
+                        var handle = list[^1];
+                        if (!handle.Released)
+                        {
+                            handle.Released = true;
+                            _activeReads--;
+                        }
+
+                        return handle;
                     }
                 }
 
                 Assert.True(DateTime.UtcNow < deadline, $"Brak trwającego odczytu {url}");
                 Thread.Sleep(10);
             }
+        }
+
+        private void ReleaseActiveRead(ReadHandle handle)
+        {
+            lock (_gate)
+            {
+                if (!handle.Released)
+                {
+                    handle.Released = true;
+                    _activeReads--;
+                }
+            }
+        }
+
+        private string DescribeReads()
+        {
+            lock (_gate)
+            {
+                return _reads.Count == 0
+                    ? "(brak)"
+                    : string.Join(", ", _reads.Select(p => $"{p.Key}={p.Value.Count}"));
+            }
+        }
+
+        private sealed class ReadHandle(TaskCompletionSource<PlaylistSnapshotResponse> tcs)
+        {
+            public TaskCompletionSource<PlaylistSnapshotResponse> Tcs { get; } = tcs;
+
+            public bool Released { get; set; }
         }
     }
 }
