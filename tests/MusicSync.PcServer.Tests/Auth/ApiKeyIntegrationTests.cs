@@ -1,5 +1,9 @@
 using System.Net;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using Microsoft.Extensions.Options;
 using MusicSync.PcServer.Auth;
 
 namespace MusicSync.PcServer.Tests.Auth;
@@ -46,12 +50,19 @@ public sealed class ApiKeyIntegrationTests
     }
 
     [Fact]
-    public void Server_refuses_to_start_when_api_key_is_not_configured()
+    public async Task Server_refuses_to_start_when_api_key_is_not_configured()
     {
-        using var factory = new MusicSyncServerFactory(apiKey: " ");
+        using var host = new HostBuilder()
+            .ConfigureAppConfiguration((_, configuration) =>
+                configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Server:ApiKey"] = " "
+                }))
+            .ConfigureServices((context, services) =>
+                services.AddMusicSyncServerOptions(context.Configuration))
+            .Build();
 
-        var exception = Assert.Throws<Microsoft.Extensions.Options.OptionsValidationException>(
-            () => factory.CreateClient());
+        var exception = await Assert.ThrowsAsync<OptionsValidationException>(() => host.StartAsync());
 
         Assert.Contains(ServerOptions.MissingApiKeyMessage, exception.Message);
     }
