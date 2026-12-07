@@ -13,6 +13,7 @@ public sealed class NowPlayingViewModel : PlayerObservable
     private readonly PlayerCovers _covers;
     private readonly IPlayerLibraryProvider? _libraryProvider;
     private readonly Action<Action> _dispatch;
+    private readonly IAudioOutputController? _audioOutput;
 
     private IReadOnlyDictionary<string, string>? _playlistNames;
     private string? _trackId;
@@ -33,18 +34,22 @@ public sealed class NowPlayingViewModel : PlayerObservable
     private bool _canSeek;
     private string _errorMessage = string.Empty;
     private string _queueButtonText = "Kolejka";
-    private string _audioOutputName = "Głośnik";
+    private string _audioOutputName = AudioOutputState.DefaultSpeaker.Name;
+    private AudioOutputKind _audioOutputKind = AudioOutputKind.Speaker;
+    private bool _isExternalAudioOutput;
 
     public NowPlayingViewModel(
         IPlaybackController controller,
         PlayerCovers covers,
         IPlayerLibraryProvider? libraryProvider = null,
-        Action<Action>? dispatch = null)
+        Action<Action>? dispatch = null,
+        IAudioOutputController? audioOutput = null)
     {
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _covers = covers ?? throw new ArgumentNullException(nameof(covers));
         _libraryProvider = libraryProvider;
         _dispatch = dispatch ?? (action => action());
+        _audioOutput = audioOutput;
     }
 
     public bool HasTrack
@@ -182,12 +187,32 @@ public sealed class NowPlayingViewModel : PlayerObservable
 
     public bool HasError => _errorMessage.Length > 0;
 
-    /// <summary>Miejsce na nazwę bieżącego wyjścia dźwięku (wypełnia MS-46).</summary>
+    /// <summary>Nazwa bieżącego wyjścia dźwięku (MS-46).</summary>
     public string AudioOutputName
     {
         get => _audioOutputName;
-        private set => SetProperty(ref _audioOutputName, value);
+        private set
+        {
+            if (SetProperty(ref _audioOutputName, value))
+            {
+                Raise(nameof(AudioOutputDescription));
+            }
+        }
     }
+
+    public AudioOutputKind AudioOutputKind
+    {
+        get => _audioOutputKind;
+        private set => SetProperty(ref _audioOutputKind, value);
+    }
+
+    public bool IsExternalAudioOutput
+    {
+        get => _isExternalAudioOutput;
+        private set => SetProperty(ref _isExternalAudioOutput, value);
+    }
+
+    public string AudioOutputDescription => $"Wyjście dźwięku: {AudioOutputName}";
 
     public string QueueButtonText
     {
@@ -220,6 +245,14 @@ public sealed class NowPlayingViewModel : PlayerObservable
         _controller.StatusChanged += OnStatusChanged;
         Apply(_controller.Status);
 
+        if (_audioOutput is not null)
+        {
+            _audioOutput.StateChanged -= OnAudioOutputChanged;
+            _audioOutput.StateChanged += OnAudioOutputChanged;
+            _audioOutput.Refresh();
+            ApplyAudioOutput(_audioOutput.State);
+        }
+
         if (_libraryProvider is not null && _playlistNames is null)
         {
             _ = LoadPlaylistNamesAsync();
@@ -229,6 +262,11 @@ public sealed class NowPlayingViewModel : PlayerObservable
     public void Detach()
     {
         _controller.StatusChanged -= OnStatusChanged;
+        if (_audioOutput is not null)
+        {
+            _audioOutput.StateChanged -= OnAudioOutputChanged;
+        }
+
         _isDragging = false;
     }
 
@@ -292,6 +330,15 @@ public sealed class NowPlayingViewModel : PlayerObservable
     }
 
     private void OnStatusChanged(object? sender, PlaybackStatus status) => _dispatch(() => Apply(status));
+
+    private void OnAudioOutputChanged(object? sender, AudioOutputState state) => _dispatch(() => ApplyAudioOutput(state));
+
+    private void ApplyAudioOutput(AudioOutputState state)
+    {
+        AudioOutputName = state.CurrentDevice.Name;
+        AudioOutputKind = state.CurrentDevice.Kind;
+        IsExternalAudioOutput = state.IsExternalOutput;
+    }
 
     private void Apply(PlaybackStatus status)
     {

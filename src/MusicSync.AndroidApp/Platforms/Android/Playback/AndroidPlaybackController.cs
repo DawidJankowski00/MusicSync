@@ -51,6 +51,7 @@ public sealed class AndroidPlaybackController : IPlaybackController
     // przetrwać kolejne publikacje stanu — do następnej akcji użytkownika (nowa kolejka albo wznowienie).
     private string? _lastError;
     private bool _serviceBound;
+    private Android.Media.AudioDeviceInfo? _preferredAudioDevice;
 
     public AndroidPlaybackController(
         Context context,
@@ -67,6 +68,18 @@ public sealed class AndroidPlaybackController : IPlaybackController
     public PlaybackStatus Status => _status;
 
     public event EventHandler<PlaybackStatus>? StatusChanged;
+
+    /// <summary>
+    /// Kieruje dźwięk na wskazane urządzenie wyjściowe (MS-46) albo wraca do domyślnego (<c>null</c>).
+    /// Zapamiętuje wybór na wypadek leniwego utworzenia instancji ExoPlayera.
+    /// </summary>
+    public Task<bool> SetPreferredAudioDeviceAsync(Android.Media.AudioDeviceInfo? device) =>
+        OnMainThreadAsync(() =>
+        {
+            _preferredAudioDevice = device;
+            _player?.SetPreferredAudioDevice(device);
+            return true;
+        });
 
     /// <summary>
     /// Odtwarzacz współdzielony z usługą. Fokus audio (pauza przy rozmowie, ściszenie przy nawigacji)
@@ -90,6 +103,11 @@ public sealed class AndroidPlaybackController : IPlaybackController
             .SetWakeMode(C.WakeModeLocal)!
             .Build()!;
         _player.AddListener(new PlayerListener(this));
+        if (_preferredAudioDevice is not null)
+        {
+            _player.SetPreferredAudioDevice(_preferredAudioDevice);
+        }
+
         return _player;
     }
 

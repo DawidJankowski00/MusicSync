@@ -16,7 +16,7 @@
             <TapGestureRecognizer Tapped="OnOpenTapped" />
         </Border.GestureRecognizers>
         <Grid RowDefinitions="Auto,3">
-            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto" Padding="8" ColumnSpacing="10">
+            <Grid Grid.Row="0" ColumnDefinitions="Auto,*,Auto,Auto" Padding="8" ColumnSpacing="8">
                 <views:CoverView Grid.Column="0"
                                  Cover="{Binding Cover}"
                                  WidthRequest="44"
@@ -35,7 +35,27 @@
                            LineBreakMode="TailTruncation"
                            MaxLines="1" />
                 </VerticalStackLayout>
-                <Button Grid.Column="2"
+                <Grid Grid.Column="2"
+                      WidthRequest="44"
+                      HeightRequest="44"
+                      VerticalOptions="Center">
+                    <views:AudioOutputIconView Kind="{Binding AudioOutputKind}"
+                                               IsActive="{Binding IsExternalAudioOutput}"
+                                               WidthRequest="20"
+                                               HeightRequest="20"
+                                               HorizontalOptions="Center"
+                                               VerticalOptions="Center"
+                                               InputTransparent="True" />
+                    <Button Clicked="OnAudioOutputClicked"
+                            BackgroundColor="Transparent"
+                            BorderWidth="0"
+                            WidthRequest="44"
+                            HeightRequest="44"
+                            CornerRadius="22"
+                            Padding="0"
+                            SemanticProperties.Description="{Binding AudioOutputDescription}" />
+                </Grid>
+                <Button Grid.Column="3"
                         Text="{Binding PlayPauseGlyph}"
                         Clicked="OnPlayPauseClicked"
                         BackgroundColor="Transparent"

@@ -84,6 +84,13 @@ public static class MauiProgram
 				cancellationToken)));
 		builder.Services.AddSingleton<MusicSync.AndroidApp.Services.Player.IPlaybackController>(services =>
 			services.GetRequiredService<MusicSync.AndroidApp.Playback.AndroidPlaybackController>());
+		builder.Services.AddSingleton<MusicSync.AndroidApp.Services.Player.IAudioOutputPlatform>(services =>
+			new MusicSync.AndroidApp.AudioOutput.AndroidAudioOutputPlatform(
+				Android.App.Application.Context,
+				services.GetRequiredService<MusicSync.AndroidApp.Playback.AndroidPlaybackController>()));
+		builder.Services.AddSingleton<MusicSync.AndroidApp.Services.Player.IAudioOutputController>(services =>
+			new MusicSync.AndroidApp.Services.Player.AudioOutputController(
+				services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IAudioOutputPlatform>()));
 		builder.Services.AddTransient<IMauiInitializeService, MusicSync.AndroidApp.Playback.PlaybackRestoreInitializer>();
 
 		// Ekrany odtwarzacza (MS-43): biblioteka czytana na żądanie, żeby zakładka widziała efekt aktualizacji playlist.
@@ -100,7 +107,8 @@ public static class MauiProgram
 			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlaybackController>(),
 			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.IPlayerNavigator>(),
 			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.PlayerCovers>(),
-			RunOnMainThread));
+			RunOnMainThread,
+			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IAudioOutputController>()));
 		builder.Services.AddSingleton(services => new MusicSync.AndroidApp.ViewModels.PlayerHomeViewModel(
 			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlayerLibraryProvider>(),
 			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlaybackController>(),
@@ -123,7 +131,8 @@ public static class MauiProgram
 			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlaybackController>(),
 			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.PlayerCovers>(),
 			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlayerLibraryProvider>(),
-			RunOnMainThread));
+			RunOnMainThread,
+			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IAudioOutputController>()));
 		builder.Services.AddTransient(services => new MusicSync.AndroidApp.ViewModels.QueueViewModel(
 			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlaybackController>(),
 			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.PlayerCovers>(),

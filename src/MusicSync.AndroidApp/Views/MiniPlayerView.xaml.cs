@@ -1,19 +1,23 @@
+using MusicSync.AndroidApp.Services.Player;
 using MusicSync.AndroidApp.ViewModels;
 
 namespace MusicSync.AndroidApp.Views;
 
 /// <summary>
-/// Pasek bieżącego utworu (okładka, tytuł, wykonawcy, pauza/wznów, cienki pasek postępu).
+/// Pasek bieżącego utworu (okładka, tytuł, wykonawcy, wyjście dźwięku, pauza/wznów, cienki pasek postępu).
 /// Dotknięcie otwiera pełny ekran odtwarzacza. Ukryty, gdy nic nie jest w kolejce.
 /// </summary>
 public partial class MiniPlayerView : ContentView
 {
     private readonly MiniPlayerViewModel? _viewModel;
+    private readonly IAudioOutputController? _audioOutput;
 
     public MiniPlayerView()
     {
         InitializeComponent();
-        _viewModel = IPlatformApplication.Current?.Services?.GetService<MiniPlayerViewModel>();
+        var services = IPlatformApplication.Current?.Services;
+        _viewModel = services?.GetService<MiniPlayerViewModel>();
+        _audioOutput = services?.GetService<IAudioOutputController>();
         if (_viewModel is null)
         {
             IsVisible = false;
@@ -56,5 +60,21 @@ public partial class MiniPlayerView : ContentView
         {
             await _viewModel.TogglePlayPauseAsync();
         }
+    }
+
+    private async void OnAudioOutputClicked(object? sender, EventArgs e)
+    {
+        if (_audioOutput is null)
+        {
+            return;
+        }
+
+        await _audioOutput.OpenSwitcherAsync(async () =>
+        {
+            if (Shell.Current is { } shell)
+            {
+                await shell.Navigation.PushModalAsync(new AudioOutputSheet(_audioOutput));
+            }
+        });
     }
 }
