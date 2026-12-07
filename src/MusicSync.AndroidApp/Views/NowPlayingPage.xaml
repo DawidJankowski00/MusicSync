@@ -1,18 +1,194 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:views="clr-namespace:MusicSync.AndroidApp.Views"
+             xmlns:vm="clr-namespace:MusicSync.AndroidApp.ViewModels"
              x:Class="MusicSync.AndroidApp.Views.NowPlayingPage"
+             x:DataType="vm:NowPlayingViewModel"
              Title="Teraz gra"
+             Shell.NavBarIsVisible="False"
+             Shell.TabBarIsVisible="False"
              BackgroundColor="{StaticResource PageBackground}">
 
-    <!-- Zaślepka do czasu zadania pełnego ekranu odtwarzanego utworu (MS-44). -->
-    <VerticalStackLayout Padding="24" VerticalOptions="Center" Spacing="12">
-        <Label Text="Pełny ekran odtwarzacza"
-               Style="{StaticResource SubHeadline}"
-               HorizontalTextAlignment="Center" />
-        <Label Text="Wkrótce: okładka, suwak, tryby i kolejka."
-               TextColor="{StaticResource TextSecondary}"
-               HorizontalTextAlignment="Center" />
-    </VerticalStackLayout>
+    <Grid RowDefinitions="Auto,*,Auto,Auto,Auto,Auto"
+          Padding="20,16,20,20"
+          RowSpacing="16">
+
+        <!-- Nagłówek: zwiń ekran i nazwa źródła odtwarzania -->
+        <Grid Grid.Row="0" ColumnDefinitions="48,*,48">
+            <Button Grid.Column="0"
+                    Text="&#x2193;"
+                    Clicked="OnCollapseClicked"
+                    BackgroundColor="Transparent"
+                    TextColor="{StaticResource TextPrimary}"
+                    FontSize="24"
+                    WidthRequest="48"
+                    HeightRequest="48"
+                    Padding="0"
+                    SemanticProperties.Description="Zwiń ekran odtwarzacza" />
+            <Label Grid.Column="1"
+                   Text="{Binding SourceLabel}"
+                   TextColor="{StaticResource TextSecondary}"
+                   FontSize="13"
+                   HorizontalTextAlignment="Center"
+                   VerticalOptions="Center"
+                   LineBreakMode="TailTruncation"
+                   MaxLines="1" />
+        </Grid>
+
+        <!-- Duża okładka bieżącego utworu -->
+        <views:CoverView Grid.Row="1"
+                         Cover="{Binding Cover}"
+                         WidthRequest="280"
+                         HeightRequest="280"
+                         CornerRadius="16"
+                         HorizontalOptions="Center"
+                         VerticalOptions="Center" />
+
+        <!-- Tytuł, wykonawcy oraz opcjonalny komunikat błędu -->
+        <VerticalStackLayout Grid.Row="2" Spacing="4">
+            <Label Text="{Binding Title}"
+                   TextColor="{StaticResource TextPrimary}"
+                   FontSize="22"
+                   FontAttributes="Bold"
+                   LineBreakMode="TailTruncation"
+                   MaxLines="2" />
+            <Label Text="{Binding Artists}"
+                   TextColor="{StaticResource TextSecondary}"
+                   FontSize="15"
+                   LineBreakMode="TailTruncation"
+                   MaxLines="1" />
+            <Label Text="{Binding ErrorMessage}"
+                   TextColor="{StaticResource ErrorText}"
+                   FontSize="13"
+                   IsVisible="{Binding HasError}"
+                   LineBreakMode="WordWrap" />
+        </VerticalStackLayout>
+
+        <!-- Pasek postępu z przewijaniem przeciągnięciem i czasami -->
+        <VerticalStackLayout Grid.Row="3" Spacing="2">
+            <Slider x:Name="SeekSlider"
+                    Minimum="0"
+                    Maximum="1"
+                    Value="{Binding Progress, Mode=OneWay}"
+                    IsEnabled="{Binding CanSeek}"
+                    MinimumTrackColor="{StaticResource Accent}"
+                    MaximumTrackColor="{StaticResource SurfaceBorder}"
+                    ThumbColor="{StaticResource Accent}"
+                    DragStarted="OnSeekDragStarted"
+                    ValueChanged="OnSeekValueChanged"
+                    DragCompleted="OnSeekDragCompleted"
+                    SemanticProperties.Description="Postęp utworu" />
+            <Grid ColumnDefinitions="*,*">
+                <Label Grid.Column="0"
+                       Text="{Binding PositionText}"
+                       TextColor="{StaticResource TextMuted}"
+                       FontSize="12"
+                       HorizontalTextAlignment="Start" />
+                <Label Grid.Column="1"
+                       Text="{Binding DurationText}"
+                       TextColor="{StaticResource TextMuted}"
+                       FontSize="12"
+                       HorizontalTextAlignment="End" />
+            </Grid>
+        </VerticalStackLayout>
+
+        <!-- Sterowanie: Losowo, Poprzedni, Pauza/Wznów, Następny, Powtarzaj -->
+        <Grid Grid.Row="4" ColumnDefinitions="*,*,Auto,*,*" ColumnSpacing="8" VerticalOptions="Center">
+            <Button Grid.Column="0"
+                    Text="&#x21C4;&#xFE0E;"
+                    Clicked="OnShuffleClicked"
+                    BackgroundColor="Transparent"
+                    TextColor="{StaticResource TextMuted}"
+                    FontSize="22"
+                    HeightRequest="52"
+                    Padding="0"
+                    SemanticProperties.Description="{Binding ShuffleDescription}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding IsShuffle}" Value="True">
+                        <Setter Property="TextColor" Value="{StaticResource Accent}" />
+                        <Setter Property="FontAttributes" Value="Bold" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+
+            <Button Grid.Column="1"
+                    Text="|&#x25C0;&#xFE0E;"
+                    Clicked="OnPreviousClicked"
+                    BackgroundColor="Transparent"
+                    TextColor="{StaticResource TextPrimary}"
+                    FontSize="22"
+                    HeightRequest="52"
+                    Padding="0"
+                    SemanticProperties.Description="Poprzedni utwór" />
+
+            <Button Grid.Column="2"
+                    Text="{Binding PlayPauseGlyph}"
+                    Clicked="OnPlayPauseClicked"
+                    BackgroundColor="{StaticResource Accent}"
+                    TextColor="{StaticResource OnPrimary}"
+                    FontSize="26"
+                    WidthRequest="68"
+                    HeightRequest="68"
+                    CornerRadius="34"
+                    Padding="0"
+                    SemanticProperties.Description="{Binding PlayPauseDescription}" />
+
+            <Button Grid.Column="3"
+                    Text="&#x25B6;&#xFE0E;|"
+                    Clicked="OnNextClicked"
+                    BackgroundColor="Transparent"
+                    TextColor="{StaticResource TextPrimary}"
+                    FontSize="22"
+                    HeightRequest="52"
+                    Padding="0"
+                    SemanticProperties.Description="Następny utwór" />
+
+            <Button Grid.Column="4"
+                    Text="{Binding RepeatGlyph}"
+                    Clicked="OnRepeatClicked"
+                    BackgroundColor="Transparent"
+                    TextColor="{StaticResource TextMuted}"
+                    FontSize="22"
+                    HeightRequest="52"
+                    Padding="0"
+                    SemanticProperties.Description="{Binding RepeatDescription}">
+                <Button.Triggers>
+                    <DataTrigger TargetType="Button" Binding="{Binding IsRepeatActive}" Value="True">
+                        <Setter Property="TextColor" Value="{StaticResource Accent}" />
+                        <Setter Property="FontAttributes" Value="Bold" />
+                    </DataTrigger>
+                </Button.Triggers>
+            </Button>
+        </Grid>
+
+        <!-- Dolny pasek: miejsce na wybór wyjścia dźwięku (MS-46) i przycisk Kolejka -->
+        <Grid Grid.Row="5" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,4,0,0">
+            <!-- Miejsce na wybór wyjścia dźwięku i nazwę bieżącego wyjścia (wypełnia MS-46). -->
+            <Button x:Name="AudioOutputButton"
+                    Grid.Column="0"
+                    Text="{Binding AudioOutputName, StringFormat='Wyjście: {0}'}"
+                    HorizontalOptions="Start"
+                    BackgroundColor="{StaticResource SurfaceElevated}"
+                    TextColor="{StaticResource TextSecondary}"
+                    FontSize="13"
+                    CornerRadius="18"
+                    HeightRequest="38"
+                    Padding="14,0"
+                    SemanticProperties.Description="Wyjście dźwięku" />
+            <Button Grid.Column="1"
+                    Text="{Binding QueueButtonText}"
+                    Clicked="OnQueueClicked"
+                    BackgroundColor="{StaticResource SurfaceElevated}"
+                    TextColor="{StaticResource TextPrimary}"
+                    FontSize="13"
+                    FontAttributes="Bold"
+                    CornerRadius="18"
+                    HeightRequest="38"
+                    Padding="16,0"
+                    SemanticProperties.Description="Otwórz kolejkę odtwarzania" />
+        </Grid>
+
+    </Grid>
 
 </ContentPage>

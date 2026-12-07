@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:views="clr-namespace:MusicSync.AndroidApp.Views"
+             xmlns:vm="clr-namespace:MusicSync.AndroidApp.ViewModels"
+             x:Class="MusicSync.AndroidApp.Views.QueuePage"
+             x:DataType="vm:QueueViewModel"
+             Title="Kolejka"
+             Shell.TabBarIsVisible="False"
+             BackgroundColor="{StaticResource PageBackground}">
+
+    <Grid RowDefinitions="Auto,*" Padding="16,12" RowSpacing="12">
+
+        <!-- Pusta kolejka -->
+        <Label Grid.RowSpan="2"
+               Text="Kolejka jest pusta"
+               TextColor="{StaticResource TextSecondary}"
+               FontSize="15"
+               HorizontalOptions="Center"
+               VerticalOptions="Center"
+               IsVisible="{Binding IsEmpty}" />
+
+        <!-- Sekcja „Teraz gra” + nagłówek „Następne w kolejce” -->
+        <VerticalStackLayout Grid.Row="0" Spacing="10" IsVisible="{Binding HasCurrent}">
+            <Label Text="Teraz gra"
+                   TextColor="{StaticResource TextSecondary}"
+                   FontSize="13"
+                   FontAttributes="Bold" />
+
+            <Border BackgroundColor="{StaticResource SurfaceElevated}"
+                    Stroke="{StaticResource SurfaceBorder}"
+                    StrokeShape="RoundRectangle 10"
+                    Padding="12,10"
+                    BindingContext="{Binding CurrentItem}"
+                    x:DataType="vm:QueueTrackItem">
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
+                    <views:CoverView Cover="{Binding Cover}"
+                                     WidthRequest="48"
+                                     HeightRequest="48"
+                                     CornerRadius="6" />
+                    <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                        <Label Text="{Binding Title}"
+                               TextColor="{StaticResource Accent}"
+                               FontSize="15"
+                               FontAttributes="Bold"
+                               LineBreakMode="TailTruncation"
+                               MaxLines="1" />
+                        <Label Text="{Binding Artists}"
+                               TextColor="{StaticResource TextSecondary}"
+                               FontSize="12"
+                               LineBreakMode="TailTruncation"
+                               MaxLines="1" />
+                    </VerticalStackLayout>
+                    <Label Grid.Column="2"
+                           Text="{Binding DurationText}"
+                           TextColor="{StaticResource Accent}"
+                           FontSize="12"
+                           VerticalOptions="Center" />
+                </Grid>
+            </Border>
+
+            <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
+                <Label Grid.Column="0"
+                       Text="Następne w kolejce"
+                       TextColor="{StaticResource TextPrimary}"
+                       FontSize="17"
+                       FontAttributes="Bold" />
+                <Label Grid.Column="1"
+                       Text="{Binding Subtitle}"
+                       TextColor="{StaticResource TextMuted}"
+                       FontSize="12"
+                       VerticalOptions="Center" />
+            </Grid>
+        </VerticalStackLayout>
+
+        <!-- Lista następnych utworów; dotknięcie przeskakuje do utworu -->
+        <CollectionView Grid.Row="1"
+                        ItemsSource="{Binding Upcoming}"
+                        IsVisible="{Binding HasCurrent}"
+                        SelectionMode="None">
+            <CollectionView.EmptyView>
+                <Label Text="Brak kolejnych utworów w kolejce"
+                       TextColor="{StaticResource TextMuted}"
+                       FontSize="14"
+                       HorizontalTextAlignment="Center"
+                       Margin="0,24" />
+            </CollectionView.EmptyView>
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="vm:QueueTrackItem">
+                    <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="4,8">
+                        <Grid.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="OnUpcomingTrackTapped" />
+                        </Grid.GestureRecognizers>
+                        <views:CoverView Cover="{Binding Cover}"
+                                         WidthRequest="48"
+                                         HeightRequest="48"
+                                         CornerRadius="6" />
+                        <VerticalStackLayout Grid.Column="1" VerticalOptions="Center" Spacing="2">
+                            <Label Text="{Binding Title}"
+                                   TextColor="{StaticResource TextPrimary}"
+                                   FontSize="15"
+                                   LineBreakMode="TailTruncation"
+                                   MaxLines="1" />
+                            <Label Text="{Binding Artists}"
+                                   TextColor="{StaticResource TextMuted}"
+                                   FontSize="12"
+                                   LineBreakMode="TailTruncation"
+                                   MaxLines="1" />
+                        </VerticalStackLayout>
+                        <Label Grid.Column="2"
+                               Text="{Binding DurationText}"
+                               TextColor="{StaticResource TextMuted}"
+                               FontSize="12"
+                               VerticalOptions="Center" />
+                    </Grid>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+    </Grid>
+
+</ContentPage>
