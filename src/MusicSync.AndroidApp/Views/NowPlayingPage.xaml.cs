@@ -1,3 +1,4 @@
+using MusicSync.AndroidApp.Services.Player;
 using MusicSync.AndroidApp.ViewModels;
 
 namespace MusicSync.AndroidApp.Views;
@@ -6,12 +7,14 @@ namespace MusicSync.AndroidApp.Views;
 public partial class NowPlayingPage : ContentPage
 {
     private readonly NowPlayingViewModel _viewModel;
+    private readonly IAudioOutputController _audioOutput;
     private bool _isUserDragging;
 
-    public NowPlayingPage(NowPlayingViewModel viewModel)
+    public NowPlayingPage(NowPlayingViewModel viewModel, IAudioOutputController audioOutput)
     {
         InitializeComponent();
         _viewModel = viewModel;
+        _audioOutput = audioOutput;
         BindingContext = _viewModel;
     }
 
@@ -65,6 +68,11 @@ public partial class NowPlayingPage : ContentPage
     private async void OnNextClicked(object? sender, EventArgs e) => await _viewModel.NextAsync();
 
     private async void OnRepeatClicked(object? sender, EventArgs e) => await _viewModel.CycleRepeatAsync();
+
+    private async void OnAudioOutputClicked(object? sender, EventArgs e)
+    {
+        await _audioOutput.OpenSwitcherAsync(() => Navigation.PushModalAsync(new AudioOutputSheet(_audioOutput)));
+    }
 
     private async void OnQueueClicked(object? sender, EventArgs e)
     {

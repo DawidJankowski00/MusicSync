@@ -12,6 +12,7 @@ public sealed class MiniPlayerViewModel : PlayerObservable
     private readonly IPlayerNavigator _navigator;
     private readonly PlayerCovers _covers;
     private readonly Action<Action> _dispatch;
+    private readonly IAudioOutputController? _audioOutput;
 
     private string? _trackId;
     private bool _isVisible;
@@ -20,20 +21,30 @@ public sealed class MiniPlayerViewModel : PlayerObservable
     private bool _isPlaying;
     private double _progress;
     private CoverArtViewModel? _cover;
+    private string _audioOutputName = AudioOutputState.DefaultSpeaker.Name;
+    private AudioOutputKind _audioOutputKind = AudioOutputKind.Speaker;
+    private bool _isExternalAudioOutput;
 
     public MiniPlayerViewModel(
         IPlaybackController controller,
         IPlayerNavigator navigator,
         PlayerCovers covers,
-        Action<Action>? dispatch = null)
+        Action<Action>? dispatch = null,
+        IAudioOutputController? audioOutput = null)
     {
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _navigator = navigator ?? throw new ArgumentNullException(nameof(navigator));
         _covers = covers ?? throw new ArgumentNullException(nameof(covers));
         _dispatch = dispatch ?? (action => action());
+        _audioOutput = audioOutput;
 
         Apply(_controller.Status);
         _controller.StatusChanged += (_, status) => _dispatch(() => Apply(status));
+        if (_audioOutput is not null)
+        {
+            ApplyAudioOutput(_audioOutput.State);
+            _audioOutput.StateChanged += (_, state) => _dispatch(() => ApplyAudioOutput(state));
+        }
     }
 
     public bool IsVisible
@@ -85,9 +96,42 @@ public sealed class MiniPlayerViewModel : PlayerObservable
         private set => SetProperty(ref _cover, value);
     }
 
+    public string AudioOutputName
+    {
+        get => _audioOutputName;
+        private set
+        {
+            if (SetProperty(ref _audioOutputName, value))
+            {
+                Raise(nameof(AudioOutputDescription));
+            }
+        }
+    }
+
+    public AudioOutputKind AudioOutputKind
+    {
+        get => _audioOutputKind;
+        private set => SetProperty(ref _audioOutputKind, value);
+    }
+
+    public bool IsExternalAudioOutput
+    {
+        get => _isExternalAudioOutput;
+        private set => SetProperty(ref _isExternalAudioOutput, value);
+    }
+
+    public string AudioOutputDescription => $"Wyjście dźwięku: {AudioOutputName}";
+
     public Task TogglePlayPauseAsync() => _controller.TogglePlayPauseAsync();
 
     public Task OpenAsync() => _navigator.OpenNowPlayingAsync();
+
+    private void ApplyAudioOutput(AudioOutputState state)
+    {
+        AudioOutputName = state.CurrentDevice.Name;
+        AudioOutputKind = state.CurrentDevice.Kind;
+        IsExternalAudioOutput = state.IsExternalOutput;
+    }
 
     private void Apply(PlaybackStatus status)
     {

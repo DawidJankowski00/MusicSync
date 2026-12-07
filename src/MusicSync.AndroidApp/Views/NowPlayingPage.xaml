@@ -162,20 +162,49 @@
             </Button>
         </Grid>
 
-        <!-- Dolny pasek: miejsce na wybór wyjścia dźwięku (MS-46) i przycisk Kolejka -->
+        <!-- Dolny pasek: wybór wyjścia dźwięku (MS-46) i przycisk Kolejka -->
         <Grid Grid.Row="5" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,4,0,0">
-            <!-- Miejsce na wybór wyjścia dźwięku i nazwę bieżącego wyjścia (wypełnia MS-46). -->
-            <Button x:Name="AudioOutputButton"
+            <Border x:Name="AudioOutputButton"
                     Grid.Column="0"
-                    Text="{Binding AudioOutputName, StringFormat='Wyjście: {0}'}"
                     HorizontalOptions="Start"
                     BackgroundColor="{StaticResource SurfaceElevated}"
-                    TextColor="{StaticResource TextSecondary}"
-                    FontSize="13"
-                    CornerRadius="18"
+                    Stroke="{StaticResource SurfaceBorder}"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 19"
                     HeightRequest="38"
-                    Padding="14,0"
-                    SemanticProperties.Description="Wyjście dźwięku" />
+                    Padding="12,0,14,0"
+                    SemanticProperties.Description="{Binding AudioOutputDescription}">
+                <Border.Triggers>
+                    <DataTrigger TargetType="Border" Binding="{Binding IsExternalAudioOutput}" Value="True">
+                        <Setter Property="Stroke" Value="{StaticResource Accent}" />
+                    </DataTrigger>
+                </Border.Triggers>
+                <Border.GestureRecognizers>
+                    <TapGestureRecognizer Tapped="OnAudioOutputClicked" />
+                </Border.GestureRecognizers>
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                    <views:AudioOutputIconView Grid.Column="0"
+                                               Kind="{Binding AudioOutputKind}"
+                                               IsActive="{Binding IsExternalAudioOutput}"
+                                               WidthRequest="18"
+                                               HeightRequest="18"
+                                               VerticalOptions="Center" />
+                    <Label Grid.Column="1"
+                           Text="{Binding AudioOutputName}"
+                           TextColor="{StaticResource TextSecondary}"
+                           FontSize="13"
+                           LineBreakMode="TailTruncation"
+                           MaxLines="1"
+                           VerticalOptions="Center">
+                        <Label.Triggers>
+                            <DataTrigger TargetType="Label" Binding="{Binding IsExternalAudioOutput}" Value="True">
+                                <Setter Property="TextColor" Value="{StaticResource Accent}" />
+                                <Setter Property="FontAttributes" Value="Bold" />
+                            </DataTrigger>
+                        </Label.Triggers>
+                    </Label>
+                </Grid>
+            </Border>
             <Button Grid.Column="1"
                     Text="{Binding QueueButtonText}"
                     Clicked="OnQueueClicked"

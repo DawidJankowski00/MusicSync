@@ -51,6 +51,10 @@
 		<!-- Odtwarzacz lokalny (MS-42): ExoPlayer i MediaLibraryService (powiadomienie, ekran blokady, Android Auto). -->
 		<PackageReference Include="Xamarin.AndroidX.Media3.ExoPlayer" Version="1.11.1" />
 		<PackageReference Include="Xamarin.AndroidX.Media3.Session" Version="1.11.1" />
+		<!-- Wybór wyjścia dźwięku (MS-46): systemowe okno MediaRouter (SystemOutputSwitcherDialogController). -->
+		<PackageReference Include="Xamarin.AndroidX.MediaRouter" Version="1.8.1.4" />
+		<PackageReference Include="Xamarin.AndroidX.Fragment.Ktx" Version="1.8.9.3" />
+		<PackageReference Include="Xamarin.AndroidX.Activity.Ktx" Version="1.13.0.1" />
 		<!--
 			Media3 1.11 podnosi AndroidX Core do 1.19 i Lifecycle do 2.11, a MAUI ciągnie starsze pakiety -ktx
 			(Core.Core.Ktx 1.16 zawiera klasy przeniesione już do Core → „defined multiple times” w D8).
