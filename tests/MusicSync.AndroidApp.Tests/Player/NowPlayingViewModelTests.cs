@@ -302,6 +302,95 @@ public sealed class QueueViewModelTests
         _controller.SetStatus(PlaybackStatus.Empty);
         Assert.Empty(dispatched);
     }
+
+    [Fact]
+    public void Position_ticks_do_not_rebuild_upcoming_or_replace_current_item_but_track_change_rebuilds()
+    {
+        var tracks = PlayableTracks();
+        _controller.SetStatus(new PlaybackStatus(
+            tracks,
+            CurrentIndex: 1,
+            PlayOrder: [0, 1, 2, 3],
+            Position: TimeSpan.FromSeconds(10),
+            Duration: TimeSpan.FromSeconds(355),
+            IsPlaying: true,
+            IsBuffering: false,
+            Shuffle: false,
+            PlaybackRepeatMode.Off,
+            PlayerLibrary.AllTracksPlaylistId));
+
+        var vm = Create();
+        vm.Attach();
+
+        var initialCurrent = vm.CurrentItem;
+        var collectionChanges = 0;
+        var propertyChanges = 0;
+        vm.Upcoming.CollectionChanged += (_, _) => collectionChanges++;
+        vm.PropertyChanged += (_, _) => propertyChanges++;
+
+        // Świeża tablica PlayOrder (jak w PlaybackQueue.PlayOrder bez Shuffle) + tyknięcie pozycji i pauza.
+        _controller.SetStatus(_controller.Status with
+        {
+            Position = TimeSpan.FromSeconds(11),
+            PlayOrder = [0, 1, 2, 3]
+        });
+        _controller.SetStatus(_controller.Status with
+        {
+            Position = TimeSpan.FromSeconds(12),
+            IsPlaying = false
+        });
+
+        Assert.Equal(0, collectionChanges);
+        Assert.Equal(0, propertyChanges);
+        Assert.Same(initialCurrent, vm.CurrentItem);
+        Assert.Equal(["Calling You", "Dancing"], vm.Upcoming.Select(i => i.Title));
+
+        // Zmiana bieżącego utworu przebudowuje listę.
+        _controller.SetStatus(_controller.Status with { CurrentIndex = 2, Position = TimeSpan.Zero });
+        Assert.True(collectionChanges > 0);
+        Assert.Equal("Calling You", vm.CurrentItem!.Title);
+        Assert.Equal(["Dancing"], vm.Upcoming.Select(i => i.Title));
+
+        // Zmiana kolejności (Shuffle) również przebudowuje listę.
+        collectionChanges = 0;
+        _controller.SetStatus(_controller.Status with
+        {
+            Shuffle = true,
+            PlayOrder = [2, 0, 3, 1]
+        });
+        Assert.True(collectionChanges > 0);
+        Assert.Equal(["Call Me Maybe", "Dancing", "Bohemian"], vm.Upcoming.Select(i => i.Title));
+    }
+
+    [Fact]
+    public void Last_track_with_repeat_playlist_does_not_say_end_of_queue()
+    {
+        var tracks = PlayableTracks();
+        _controller.SetStatus(new PlaybackStatus(
+            tracks,
+            CurrentIndex: 3,
+            PlayOrder: [0, 1, 2, 3],
+            Position: TimeSpan.FromSeconds(5),
+            Duration: TimeSpan.FromSeconds(240),
+            IsPlaying: true,
+            IsBuffering: false,
+            Shuffle: false,
+            PlaybackRepeatMode.Off,
+            PlayerLibrary.AllTracksPlaylistId));
+
+        var vm = Create();
+        vm.Attach();
+
+        Assert.Empty(vm.Upcoming);
+        Assert.Equal("Koniec kolejki", vm.Subtitle);
+
+        var collectionChanges = 0;
+        vm.Upcoming.CollectionChanged += (_, _) => collectionChanges++;
+
+        _controller.SetStatus(_controller.Status with { Repeat = PlaybackRepeatMode.Playlist });
+        Assert.Equal(0, collectionChanges);
+        Assert.Equal("Powtarzanie playlisty", vm.Subtitle);
+    }
 }
 
 internal sealed class RecordingPlaybackController : IPlaybackController

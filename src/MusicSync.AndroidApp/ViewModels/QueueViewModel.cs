@@ -109,19 +109,28 @@ public sealed class QueueViewModel : PlayerObservable
 
     private void Apply(PlaybackStatus status)
     {
+        var hadUpcoming = HasUpcoming;
+        var hadNoUpcoming = HasNoUpcoming;
+
         if (!status.HasQueue || status.CurrentTrack is not { } currentTrack)
         {
             _coverCache.Clear();
-            Upcoming.Clear();
+            if (Upcoming.Count > 0)
+            {
+                Upcoming.Clear();
+            }
+
             CurrentItem = null;
             Subtitle = "Kolejka jest pusta";
-            Raise(nameof(HasUpcoming));
-            Raise(nameof(HasNoUpcoming));
+            RaiseUpcomingFlagsIfChanged(hadUpcoming, hadNoUpcoming);
             return;
         }
 
         var currentIndex = status.CurrentIndex;
-        CurrentItem = new QueueTrackItem(currentIndex, currentTrack, GetCover(currentTrack), isCurrent: true);
+        if (!MatchesCurrent(currentIndex, currentTrack))
+        {
+            CurrentItem = new QueueTrackItem(currentIndex, currentTrack, GetCover(currentTrack), isCurrent: true);
+        }
 
         var order = status.PlayOrder.Count == status.Queue.Count
             ? status.PlayOrder
@@ -137,28 +146,90 @@ public sealed class QueueViewModel : PlayerObservable
             }
         }
 
-        Upcoming.Clear();
-        if (positionInOrder >= 0)
+        if (!UpcomingMatches(status.Queue, order, positionInOrder))
         {
-            for (var i = positionInOrder + 1; i < order.Count; i++)
+            Upcoming.Clear();
+            if (positionInOrder >= 0)
             {
-                var queueIdx = order[i];
-                if (queueIdx >= 0 && queueIdx < status.Queue.Count)
+                for (var i = positionInOrder + 1; i < order.Count; i++)
                 {
-                    var track = status.Queue[queueIdx];
-                    Upcoming.Add(new QueueTrackItem(queueIdx, track, GetCover(track), isCurrent: false));
+                    var queueIdx = order[i];
+                    if (queueIdx >= 0 && queueIdx < status.Queue.Count)
+                    {
+                        var track = status.Queue[queueIdx];
+                        Upcoming.Add(new QueueTrackItem(queueIdx, track, GetCover(track), isCurrent: false));
+                    }
                 }
             }
         }
 
         Subtitle = Upcoming.Count == 0
-            ? "Koniec kolejki"
+            ? status.Repeat == PlaybackRepeatMode.Playlist
+                ? "Powtarzanie playlisty"
+                : "Koniec kolejki"
             : status.Shuffle
                 ? $"Losowo · {FormatRemaining(Upcoming.Count)}"
                 : FormatRemaining(Upcoming.Count);
 
-        Raise(nameof(HasUpcoming));
-        Raise(nameof(HasNoUpcoming));
+        RaiseUpcomingFlagsIfChanged(hadUpcoming, hadNoUpcoming);
+    }
+
+    private bool MatchesCurrent(int currentIndex, PlayerTrack currentTrack) =>
+        _currentItem is not null
+        && _currentItem.QueueIndex == currentIndex
+        && string.Equals(_currentItem.Track.TrackId, currentTrack.TrackId, StringComparison.Ordinal)
+        && string.Equals(_currentItem.Track.Title, currentTrack.Title, StringComparison.Ordinal);
+
+    private bool UpcomingMatches(
+        IReadOnlyList<PlayerTrack> queue,
+        IReadOnlyList<int> order,
+        int positionInOrder)
+    {
+        if (positionInOrder < 0)
+        {
+            return Upcoming.Count == 0;
+        }
+
+        var expectedIndex = 0;
+        for (var i = positionInOrder + 1; i < order.Count; i++)
+        {
+            var queueIdx = order[i];
+            if (queueIdx < 0 || queueIdx >= queue.Count)
+            {
+                continue;
+            }
+
+            if (expectedIndex >= Upcoming.Count)
+            {
+                return false;
+            }
+
+            var existing = Upcoming[expectedIndex];
+            var track = queue[queueIdx];
+            if (existing.QueueIndex != queueIdx
+                || !string.Equals(existing.Track.TrackId, track.TrackId, StringComparison.Ordinal)
+                || !string.Equals(existing.Track.Title, track.Title, StringComparison.Ordinal))
+            {
+                return false;
+            }
+
+            expectedIndex++;
+        }
+
+        return expectedIndex == Upcoming.Count;
+    }
+
+    private void RaiseUpcomingFlagsIfChanged(bool hadUpcoming, bool hadNoUpcoming)
+    {
+        if (HasUpcoming != hadUpcoming)
+        {
+            Raise(nameof(HasUpcoming));
+        }
+
+        if (HasNoUpcoming != hadNoUpcoming)
+        {
+            Raise(nameof(HasNoUpcoming));
+        }
     }
 
     private CoverArtViewModel GetCover(PlayerTrack track)
