@@ -10,7 +10,7 @@ Przewodnik opisuje konfigurację aplikacji `MusicSync` na telefonach Xiaomi (Hyp
 
 ### 1.1. Aktualizacja aplikacji z GitHub Releases
 
-Nową wersję instaluje się z samej aplikacji: menu boczne → **Ustawienia** → sekcja **Aktualizacja aplikacji**.
+Nową wersję instaluje się z samej aplikacji: zakładka **Ustawienia** (na dole ekranu) → sekcja **Aktualizacja aplikacji**.
 
 1. Sekcja pokazuje zainstalowaną wersję. **Sprawdź aktualizacje** pyta GitHub o najnowsze wydanie (`releases/latest`, bez logowania). Wydania testowe (tag z sufiksem, np. `v1.3.0-rc1`, albo oznaczone jako pre-release) są pomijane.
 2. Gdy jest nowsza wersja, pojawia się przycisk **Pobierz i zainstaluj X.Y.Z**. Aplikacja pobiera `MusicSync.apk` i `SHA256SUMS.txt`, sprawdza rozmiar i sumę SHA-256, i dopiero wtedy otwiera systemowy instalator. Plik z błędną sumą jest od razu usuwany i nic nie jest instalowane.
@@ -36,6 +36,11 @@ Systemy HyperOS i MIUI agresywnie zatrzymują procesy w tle i przycinają transf
 3. **Blokada w widoku ostatnich aplikacji (opcjonalnie, zalecane na HyperOS):**
    - Otwórz widok ostatnich aplikacji, przytrzymaj kartę **MusicSync** i dotknij ikony **kłódki**, żeby system nie zamykał aplikacji przy czyszczeniu pamięci.
 
+Te same ustawienia dotyczą **odtwarzania w tle** wbudowanym odtwarzaczem (zakładka **Odtwarzacz**). Usługa odtwarzania trzyma się na pierwszym planie z powiadomieniem multimedialnym, ale HyperOS bez Autostartu i baterii **Bez ograniczeń** potrafi ją zatrzymać po kilku minutach przy wygaszonym ekranie — muzyka cichnie, a powiadomienie znika. Jeśli tak się dzieje, sprawdź też:
+
+4. **Powiadomienia:** **Ustawienia → Aplikacje → MusicSync → Powiadomienia** włączone (bez nich Android 13+ ukrywa sterowanie na ekranie blokady).
+5. **Dostęp do muzyki:** przy pierwszym uruchomieniu nowej instalacji odtwarzacz pyta o dostęp do plików audio. Bez zgody widzi tylko utwory pobrane w tej instalacji; utwory z poprzedniej (`Music/MusicSync/All`) pojawią się po przyciśnięciu **Zezwól na dostęp do muzyki** na banerze albo po włączeniu **Muzyka i dźwięk** w **Ustawienia → Aplikacje → MusicSync → Uprawnienia**.
+
 ## 3. Połączenie sieciowe, Tailscale i bezpieczeństwo klucza API
 
 ### Uwagi bezpieczeństwa (zgodne z `AndroidManifest.xml`)
@@ -54,7 +59,7 @@ Systemy HyperOS i MIUI agresywnie zatrzymują procesy w tle i przycinają transf
    - Zaloguj się na obu urządzeniach tym samym kontem.
    - Skopiuj adres IPv4 lub nazwę MagicDNS komputera z panelu Tailscale (np. `http://100.64.0.12:5222`).
 3. **W aplikacji MusicSync na telefonie:**
-   - Otwórz menu boczne → **Ustawienia**.
+   - Otwórz zakładka **Ustawienia** (na dole ekranu).
    - Wpisz **Adres serwera** (np. `http://192.168.1.10:5222` w LAN albo `http://100.64.0.12:5222` w Tailscale).
    - Wpisz **Klucz X-Api-Key** dokładnie taki sam jak w `Server:ApiKey` na PC.
    - Kliknij **Zapisz**, a następnie **Testuj połączenie** — komunikat powinien potwierdzić wersję serwera i dostępność silnika `spotDL` (oraz opcjonalnie `Spotify Direct`).
@@ -77,15 +82,15 @@ Music/MusicSync/
 
 ### 4.2. Aktualizacja playlist
 
-1. Na ekranie głównym MusicSync dotknij **Aktualizuj playlisty** (PC musi być włączony i osiągalny, jak w części 3).
+1. Na zakładce **Dodaj playlistę** dotknij **Aktualizuj playlisty** (PC musi być włączony i osiągalny, jak w części 3).
 2. Dla każdej zapamiętanej playlisty PC odczytuje aktualny skład ze Spotify (od kilkudziesięciu sekund do kilku minut na playlistę), telefon pobiera tylko utwory, których brakuje w `All`, i przepisuje plik `.m3u8`.
-3. **Utwór usunięty z playlisty w Spotify** znika z jej `.m3u8`, ale plik **zostaje** w `Music/MusicSync/All` — aplikacja niczego nie kasuje z telefonu. Liczbę takich utworów (nienależących do żadnej playlisty) widać na ekranie głównym: „Utwory spoza playlist: N”. Jeśli ich nie chcesz, usuń je ręcznie menedżerem plików.
+3. **Utwór usunięty z playlisty w Spotify** znika z jej `.m3u8`, ale plik **zostaje** w `Music/MusicSync/All` — aplikacja niczego nie kasuje z telefonu. Liczbę takich utworów (nienależących do żadnej playlisty) widać na zakładce **Dodaj playlistę**: „Utwory spoza playlist: N”. Jeśli ich nie chcesz, usuń je ręcznie menedżerem plików.
 4. **Zmiana nazwy playlisty w Spotify** — po aktualizacji jest plik `.m3u8` z nową nazwą, a stary znika.
 5. Jeśli plik `.m3u8` się nie zmienił (ten sam skład i kolejność), aplikacja go nie przepisuje.
 
 **Automatycznie raz dziennie.** Bez dotykania przycisku aplikacja aktualizuje playlisty sama raz na dobę, w tle (także gdy jest zamknięta), jeśli telefon ma jakąkolwiek sieć:
 
-- Włącznik: menu boczne → **Ustawienia** → sekcja **Playlisty** → „Aktualizuj playlisty automatycznie raz dziennie” (domyślnie włączony). Pod nim data i wynik ostatniej automatycznej aktualizacji.
+- Włącznik: zakładka **Ustawienia** (na dole ekranu) → sekcja **Playlisty** → „Aktualizuj playlisty automatycznie raz dziennie” (domyślnie włączony). Pod nim data i wynik ostatniej automatycznej aktualizacji.
 - Gdy PC jest wyłączony albo telefon jest poza domem (bez Tailscale), aplikacja nic nie pokazuje i próbuje ponownie później (najpierw po ok. 30 min).
 - Gdy coś się zmieniło, przychodzi powiadomienie „MusicSync — playlisty zaktualizowane”, np. `Road Trip: +3, −1`. Bez zmian — bez powiadomienia. Na Androidzie 13+ potrzebna jest zgoda na powiadomienia (część 1).
 - Na Xiaomi zadanie w tle działa pewnie tylko z **Autostartem** i baterią **Bez ograniczeń** (część 2); bez tego HyperOS potrafi je odkładać o wiele godzin.
@@ -104,6 +109,20 @@ Plik `.m3u8` jest zwykłym plikiem tekstowym (UTF-8) ze ścieżkami **względnym
 Zachowanie odtwarzaczy zależy od ich wersji; wynik na telefonie właściciela jest zapisany w [TESTING_DEVICE.md](TESTING_DEVICE.md) (część F i tabela wyników). Jeśli Twój odtwarzacz zachowuje się inaczej, dopisz to tam.
 
 ### 4.4. Android Auto
+
+**MusicSync jako odtwarzacz w aucie.** Wbudowany odtwarzacz jest aplikacją multimedialną Android Auto: w aucie widać **Ostatnio odtwarzane**, **Playlisty** (każda z utworami) i **Wszystkie utwory**, działa wyszukiwanie, a wybór gra przez tę samą kolejkę co na telefonie. Odświeżanie biblioteki nie jest potrzebne — po **Aktualizuj playlisty** auto widzi nowy skład przy następnym otwarciu listy.
+
+Android Auto pokazuje tylko aplikacje ze Sklepu Play, chyba że włączysz **Nieznane źródła** (MusicSync instaluje się z pliku APK):
+
+1. Na telefonie otwórz ustawienia Android Auto (**Ustawienia → Połączone urządzenia → Preferencje połączenia → Android Auto**; na HyperOS możesz też wpisać „Android Auto” w wyszukiwarce ustawień).
+2. Przewiń na dół i dotknij **Wersja** kilka razy (około 10), aż pojawi się pytanie o włączenie ustawień programisty → **OK**.
+3. Menu (trzy kropki u góry) → **Ustawienia programisty** → zaznacz **Nieznane źródła**.
+4. Wróć do ustawień Android Auto → **Dostosuj menu aplikacji** (albo **Launcher**) i upewnij się, że **MusicSync** jest zaznaczony.
+5. Odłącz i podłącz auto ponownie; MusicSync jest w launcherze Android Auto obok innych odtwarzaczy.
+
+Ustawienie **Nieznane źródła** dotyczy tylko Android Auto i zostaje po aktualizacji aplikacji. Jeśli po włączeniu MusicSync nadal nie ma w aucie, wymuś zatrzymanie Android Auto (Ustawienia → Aplikacje → Android Auto → Wymuś zatrzymanie) i podłącz auto jeszcze raz.
+
+**Zewnętrzny odtwarzacz w aucie** (Poweramp, VLC, Musicolet z plikami `.m3u8`):
 
 1. Odtwarzacz musi być na liście aplikacji **Android Auto** w ustawieniach telefonu (**Ustawienia → Połączone urządzenia → Preferencje połączenia → Android Auto → Dostosuj menu aplikacji**) i musi mieć dostęp do plików audio.
 2. Android Auto pokazuje to, co odtwarzacz zgłosi jako swoją bibliotekę — playlisty `.m3u8` widać w samochodzie tylko wtedy, gdy są widoczne w odtwarzaczu na telefonie. Najpierw dodaj folder / zaimportuj playlisty **na telefonie**, potem podłącz auto.
