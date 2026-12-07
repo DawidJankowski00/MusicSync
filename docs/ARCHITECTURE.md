@@ -1,12 +1,12 @@
 # Architektura MusicSync
 
-Dokument opisuje strukturę rozwiązania, przepływ danych między telefonem i serwerem PC, kontrakt REST API z przykładami JSON opartymi o DTO z `MusicSync.Shared`, aktualizację playlist (wspólna biblioteka `All` + pliki `.m3u8`) oraz sposób dodania nowego silnika pobierania (`IDownloadProvider`).
+Dokument opisuje strukturę rozwiązania, przepływ danych między telefonem i serwerem PC, kontrakt REST API z przykładami JSON opartymi o DTO z `MusicSync.Shared`, aktualizację playlist (wspólna biblioteka `All` + pliki `.m3u8`), wbudowany odtwarzacz (Media3, Android Auto, wyjście dźwięku) oraz sposób dodania nowego silnika pobierania (`IDownloadProvider`).
 
 ## Struktura rozwiązania (`MusicSync.sln`)
 
 - `src/MusicSync.Shared` (`net10.0`) — wspólne kontrakty HTTP/JSON (`CreateJobRequest`, `HealthResponse`, `JobStatusResponse`, `TrackFileDto`, `PlaylistSnapshotResponse`, `PlaylistTrackDto`, `DownloadEngine`, `JobStatus`, `MusicSyncJson`, `CamelCaseEnumConverter`).
 - `src/MusicSync.PcServer` (`net10.0`) — serwer ASP.NET Core Minimal API na Windows: uwierzytelnianie `ApiKeyMiddleware`, endpointy REST (`Health`, `Jobs`, `Playlists`, `Tools`), kolejka `JobQueueService`, magazynowanie stanu `JobStateStore`, silniki pobierania (`SpotDlProvider`, `SpotifyDirectProvider`), odczyt składu playlisty (`PlaylistSnapshotService`, `PlaylistReader`, `PlaylistSnapshotParser`), obsługa narzędzi (`ToolBootstrapper`, `IToolUpdateRunner`, `ToolUpdateService`, `ToolAutoUpdateScheduler`).
-- `src/MusicSync.AndroidApp` (`net10.0-android`) — aplikacja .NET MAUI (Android 10+): odbieranie linków z akcji **Udostępnij** (`MainActivity`), ekran główny i ustawień (`MainViewModel`, `SettingsViewModel`), klient HTTP z obsługą wznowienia `Range` i SHA-256 (`SyncApiClient`), orkiestrator synchronizacji albumów i utworów (`SyncOrchestrator`), zapis do biblioteki przez `MediaStore` (`MediaStoreSaver`), aktualizacja playlist (`PlaylistUpdateService`, `LibraryIndex`, `PlaylistDiff`, `M3uWriter`, `MediaStorePlaylistWriter`) także raz dziennie w tle (`PlaylistUpdateWorker` na WorkManager, `PlaylistAutoUpdateRunner`) i przeniesienie starych folderów playlist do `All` (`LibraryMigrationPlan`, `LegacyTrackMatcher`, `AndroidLibraryMigrationMediaStore`).
+- `src/MusicSync.AndroidApp` (`net10.0-android`) — aplikacja .NET MAUI (Android 10+): odbieranie linków z akcji **Udostępnij** (`MainActivity`), ekran główny i ustawień (`MainViewModel`, `SettingsViewModel`), klient HTTP z obsługą wznowienia `Range` i SHA-256 (`SyncApiClient`), orkiestrator synchronizacji albumów i utworów (`SyncOrchestrator`), zapis do biblioteki przez `MediaStore` (`MediaStoreSaver`), aktualizacja playlist (`PlaylistUpdateService`, `LibraryIndex`, `PlaylistDiff`, `M3uWriter`, `MediaStorePlaylistWriter`) także raz dziennie w tle (`PlaylistUpdateWorker` na WorkManager, `PlaylistAutoUpdateRunner`) i przeniesienie starych folderów playlist do `All` (`LibraryMigrationPlan`, `LegacyTrackMatcher`, `AndroidLibraryMigrationMediaStore`) oraz wbudowany odtwarzacz (`PlaybackService` na Media3, `AndroidPlaybackController`, `AutoLibraryCallback`, `AudioOutputController` — część [Odtwarzacz](#odtwarzacz-media3-android-auto-wyjście-dźwięku)).
 - `tests/MusicSync.Shared.Tests`, `tests/MusicSync.PcServer.Tests`, `tests/MusicSync.AndroidApp.Tests`, `tests/MusicSync.Repository.Tests` — testy jednostkowe, kontraktowe, integracyjne i repozytorium.
 
 ## Przepływ danych (end-to-end)
@@ -299,12 +299,12 @@ Music/MusicSync/
 - **Utwory usunięte z playlisty w Spotify** znikają z jej `.m3u8`, ale plik zostaje w `All` (nic nie jest kasowane z telefonu). Utwory, których nie ma już na żadnej playliście, ekran główny pokazuje jako „Utwory spoza playlist: N (zostają w Music/MusicSync/All)”.
 - **Zmiana nazwy playlisty w Spotify** — powstaje plik `.m3u8` pod nową nazwą, stary jest usuwany.
 - **Przeniesienie starych folderów** (`LibraryMigrationPlan`, `AndroidLibraryMigrationMediaStore`): przy pierwszym uruchomieniu nowej wersji pliki z `Music/MusicSync/<playlista>/` są przenoszone do `All` przez zmianę `RELATIVE_PATH` (bez kopiowania bajtów) i dostają tymczasowe ID `legacy:…`; folder staje się wpisem `legacy-folder:…` z własnym `.m3u8`. Przy pierwszej aktualizacji tej playlisty z linku Spotify `LegacyTrackMatcher` podmienia tymczasowe ID na Spotify ID (jednoznaczne dopasowanie po wykonawcy i tytule), a wpis starego folderu jest zastępowany playlistą Spotify — bez ponownego pobierania tych utworów.
-- **Uruchomienie:** udostępnienie linku playlisty do MusicSync dopisuje ją do indeksu i od razu pobiera (`AddPlaylistAsync`); przycisk **Aktualizuj playlisty** na ekranie głównym aktualizuje po kolei wszystkie playlisty z indeksu (`UpdateAllAsync`). Błąd jednej playlisty (np. PC nie odczytał składu) nie zatrzymuje pozostałych. Albumy i pojedyncze utwory nadal idą zwykłym zadaniem do folderu (diagram wyżej).
+- **Uruchomienie:** udostępnienie linku playlisty do MusicSync dopisuje ją do indeksu i od razu pobiera (`AddPlaylistAsync`); przycisk **Aktualizuj playlisty** na zakładce **Dodaj playlistę** aktualizuje po kolei wszystkie playlisty z indeksu (`UpdateAllAsync`). Błąd jednej playlisty (np. PC nie odczytał składu) nie zatrzymuje pozostałych. Albumy i pojedyncze utwory nadal idą zwykłym zadaniem do folderu (diagram wyżej).
 - **Automatyczna aktualizacja w tle** (`PlaylistAutoUpdateRunner`, `PlaylistUpdateWorker`, `WorkManagerPlaylistScheduler`): domyślnie włączona; okresowe zadanie WorkManager `musicsync-playlist-auto-update` raz na dobę, z jedynym warunkiem „jest jakakolwiek sieć” (bez wymogu Wi-Fi ani ładowania). `MainApplication.OnCreate` przy każdym starcie aplikacji planuje je (`ExistingPeriodicWorkPolicy.Update`, bez dublowania) albo odwołuje, zależnie od włącznika. Przebieg:
   1. włącznik wyłączony → koniec; brak adresu PC lub klucza w Ustawieniach → koniec bez błędu;
   2. `GET /api/health` z limitem 20 s — PC wyłączony albo telefon poza siecią domową → wynik `Retry` bez komunikatu dla użytkownika; WorkManager ponawia z rosnącym liniowo odstępem (pierwszy raz po 30 min), a następny dzienny przebieg i tak przyjdzie;
   3. `UpdateAllAsync` (ten sam kod co przycisk), zapis daty i podsumowania w `Preferences` (`musicsync.playlists.auto_update_last_utc`, `…_last_summary`);
-  4. powiadomienie (kanał „Zmiany w playlistach”) **tylko** gdy któraś playlista się zmieniła: tytuł „MusicSync — playlisty zaktualizowane”, treść np. `Road Trip: +3, −1 · Chill: +1, −0`; playlisty z błędem są pomijane w treści (ich stan widać na ekranie głównym).
+  4. powiadomienie (kanał „Zmiany w playlistach”) **tylko** gdy któraś playlista się zmieniła: tytuł „MusicSync — playlisty zaktualizowane”, treść np. `Road Trip: +3, −1 · Chill: +1, −0`; playlisty z błędem są pomijane w treści (ich stan widać na zakładce **Dodaj playlistę**).
   
   Ekran **Ustawienia** ma sekcję **Playlisty**: włącznik „Aktualizuj playlisty automatycznie raz dziennie” (zapis w `Preferences` i zaplanowanie/odwołanie zadania od razu) i datę ostatniej automatycznej aktualizacji z podsumowaniem. HyperOS/MIUI może opóźniać zadania w tle bez Autostartu i baterii „Bez ograniczeń” ([SETUP_XIAOMI](SETUP_XIAOMI.md), część 2).
 
@@ -343,6 +343,37 @@ sequenceDiagram
     end
     App-->>U: „Zaktualizowano N/M playlist: …” (usunięte utwory zostają w All)
 ```
+
+## Odtwarzacz (Media3, Android Auto, wyjście dźwięku)
+
+Aplikacja ma własny odtwarzacz offline; zewnętrzny odtwarzacz nie jest już potrzebny (pliki `.m3u8` nadal działają w Poweramp, VLC czy Musicolet). Zakładka **Odtwarzacz** jest ekranem startowym; obok są **Dodaj playlistę** (dawny ekran główny z linkami Spotify) i **Ustawienia**.
+
+**Biblioteka do odtwarzania.** `PlayerLibrary` składa playlisty i utwory z indeksu `library-index.json` (ten sam, który prowadzi aktualizacja playlist) i z `MediaStore` (`MediaStoreTrackFileResolver` szuka pliku utworu w `Music/MusicSync/All`). Utwór bez pliku na telefonie nie jest pokazywany. Biblioteka czytana jest na żądanie (`IPlayerLibraryProvider`), więc ekran widzi wynik **Aktualizuj playlisty** bez restartu. Pliki z poprzedniej instalacji aplikacji należą w `MediaStore` do innego właściciela — żeby je widzieć, aplikacja prosi o `READ_MEDIA_AUDIO` (Android 13+; `READ_EXTERNAL_STORAGE` do Androida 12), a bez zgody pokazuje baner z przyciskiem (`MediaPermissionPrompt`).
+
+**Ekrany.** `PlayerHomeViewModel` (kafelki playlist, „Ostatnio odtwarzane”, lista playlist), `SearchViewModel` (`LibrarySearch`: tytuł, wykonawca, playlista, bez polskich znaków i wielkości liter), `PlaylistDetailViewModel` (lista utworów, odtwarzanie od wybranego, losowo), pasek bieżącego utworu `MiniPlayerViewModel` nad zakładkami, pełny ekran `NowPlayingViewModel` (okładka, przewijanie, losowo / powtarzanie) i kolejka `QueueViewModel` (następne utwory w kolejności grania, skok do wybranego).
+
+**Silnik.** `PlaybackService` to `MediaLibraryService` z Media3 i jednym współdzielonym `ExoPlayer`. Media3 sama pokazuje powiadomienie multimedialne i sterowanie na ekranie blokady, trzyma usługę na pierwszym planie (`foregroundServiceType="mediaPlayback"`) na czas grania i obsługuje przyciski słuchawek. ExoPlayer ma fokus audio (pauza przy rozmowie, ściszenie przy nawigacji) i pauzę po odłączeniu słuchawek (`SetHandleAudioBecomingNoisy`). `AndroidPlaybackController` (`IPlaybackController`) jest jedynym miejscem, które steruje odtwarzaczem — ekrany telefonu i Android Auto korzystają z tej samej kolejki (`PlaybackQueue`: kolejność, losowo, powtarzanie).
+
+**Stan na dysku** (katalog danych aplikacji, poza `Music/`):
+
+| Plik | Zawartość | Po co |
+|------|-----------|-------|
+| `library-index.json` | playlisty, utwory (Spotify ID), nazwy plików w `All` | biblioteka i aktualizacja playlist |
+| `playback-queue.json` | kolejka, bieżący utwór, pozycja, losowo / powtarzanie | wznowienie po ponownym uruchomieniu (`PlaybackRestoreInitializer`) |
+| `playback-history.json` | do 20 ostatnio odtwarzanych playlist i utworów (`PlaybackHistory`) | „Ostatnio odtwarzane” na telefonie i w Android Auto |
+
+**Android Auto.** Usługa ma filtry `androidx.media3.session.MediaLibraryService` i `android.media.browse.MediaBrowserService`, a manifest wpis `com.google.android.gms.car.application` — dzięki temu MusicSync pojawia się w aucie jako aplikacja multimedialna. `AutoLibraryCallback` zamienia węzły `BrowseTree` (bez zależności od Androida, testowane jednostkowo) na elementy Media3:
+
+```
+root
+├── recent        „Ostatnio odtwarzane” (z playback-history.json)
+├── playlists     „Playlisty” → playlist|<id> → track|<id>
+└── playlist|all-tracks  „Wszystkie utwory” → track|<id>
+```
+
+Identyfikatory węzłów są stabilne, więc auto może je zapamiętać. Wybór utworu w playliście gra całą playlistę od tego utworu, przez ten sam kontroler co na telefonie (ta sama historia i wznowienie). Wyszukiwanie głosowe i z klawiatury w aucie (`OnSearch` / `OnGetSearchResult`) używa `LibrarySearch`. Aplikacja zainstalowana spoza Sklepu Play pojawia się w Android Auto dopiero po włączeniu **Nieznanych źródeł** w ustawieniach programisty Android Auto ([SETUP_XIAOMI](SETUP_XIAOMI.md#44-android-auto)).
+
+**Wyjście dźwięku.** `AudioOutputController` (bez zależności od Androida) trzyma listę wyjść i bieżące wyjście; `AndroidAudioOutputPlatform` czyta je z `AudioManager.GetDevices` (głośnik, przewodowe, Bluetooth A2DP / LE, USB), słucha podłączeń (`AudioDeviceCallback`) i zmian trasy (`MediaRouter`). Przycisk na pasku bieżącego utworu i na pełnym ekranie otwiera systemowe okno wyboru wyjścia (`SystemOutputSwitcherDialogController`); gdy system go nie pokaże, aplikacja otwiera własny arkusz (`AudioOutputSheet`) i kieruje dźwięk przez `ExoPlayer.setPreferredAudioDevice`. Ikona ma kolor akcentu, gdy dźwięk nie idzie przez głośnik; odłączenie wybranego urządzenia przywraca wyjście domyślne.
 
 ## Jak dopisać nowy `IDownloadProvider`
 
