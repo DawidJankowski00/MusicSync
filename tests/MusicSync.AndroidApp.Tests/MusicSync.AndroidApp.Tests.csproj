@@ -50,6 +50,8 @@
     <Compile Include="..\..\src\MusicSync.AndroidApp\Platforms\Android\Playback\MediaPermissionPrompt.cs" Link="Platforms\Android\Playback\MediaPermissionPrompt.cs" />
     <!-- Manifest sprawdzany testem: brak MANAGE_EXTERNAL_STORAGE, dozwolony czysty HTTP do serwera PC. -->
     <None Include="..\..\src\MusicSync.AndroidApp\Platforms\Android\AndroidManifest.xml" Link="AndroidManifest.xml" CopyToOutputDirectory="PreserveNewest" />
+    <!-- Układ kafelków zakładki Odtwarzacz sprawdzany testem (MS-53). -->
+    <None Include="..\..\src\MusicSync.AndroidApp\Views\PlayerPage.xaml" Link="PlayerPage.xaml" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 
 </Project>

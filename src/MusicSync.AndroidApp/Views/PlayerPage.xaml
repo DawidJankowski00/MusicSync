@@ -138,6 +138,7 @@
                         <BindableLayout.ItemTemplate>
                             <DataTemplate x:DataType="vm:PlayerPlaylistItem">
                                 <Border FlexLayout.Basis="48.5%"
+                                        HeightRequest="56"
                                         BackgroundColor="{StaticResource SurfaceElevated}"
                                         StrokeThickness="0"
                                         StrokeShape="RoundRectangle 8"
@@ -146,7 +147,7 @@
                                     <Border.GestureRecognizers>
                                         <TapGestureRecognizer Tapped="OnTileTapped" />
                                     </Border.GestureRecognizers>
-                                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                    <Grid ColumnDefinitions="56,*" RowDefinitions="56" ColumnSpacing="10">
                                         <views:CoverView Cover="{Binding Cover}"
                                                          WidthRequest="56"
                                                          HeightRequest="56"
@@ -155,11 +156,12 @@
                                                Text="{Binding Name}"
                                                TextColor="{StaticResource TextPrimary}"
                                                FontAttributes="Bold"
-                                               FontSize="14"
-                                               VerticalOptions="Center"
+                                               FontSize="13"
+                                               VerticalOptions="Fill"
+                                               VerticalTextAlignment="Center"
                                                Margin="0,0,8,0"
-                                               LineBreakMode="TailTruncation"
-                                               MaxLines="2" />
+                                               MaxLines="2"
+                                               LineBreakMode="TailTruncation" />
                                     </Grid>
                                 </Border>
                             </DataTemplate>
