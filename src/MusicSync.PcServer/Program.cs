@@ -1,5 +1,6 @@
 using Microsoft.Extensions.Options;
 using MusicSync.PcServer.Auth;
+using MusicSync.PcServer.Configuration;
 using MusicSync.PcServer.Endpoints;
 using MusicSync.PcServer.Endpoints.Health;
 using MusicSync.PcServer.Providers;
@@ -18,14 +19,27 @@ public partial class Program
     public static WebApplication BuildApp(
         string[] args,
         WebApplicationOptions? options = null,
-        Action<WebApplicationBuilder>? configure = null)
+        Action<WebApplicationBuilder>? configure = null,
+        string? userConfigDirectory = null,
+        string? exeDirectory = null,
+        string? localAppDataDirectory = null)
     {
         var builder = options is null
             ? WebApplication.CreateBuilder(args)
             : WebApplication.CreateBuilder(options);
 
-        // appsettings.Local.json (sekrety, ignorowany w gicie) ma pierwszeństwo przed appsettings.json.
-        builder.Configuration.AddLocalMusicSyncSettings();
+        var effectiveUserConfigDir = ServerPaths.GetConfigDirectory(userConfigDirectory);
+        var effectiveExeDir = !string.IsNullOrWhiteSpace(exeDirectory)
+            ? exeDirectory
+            : !string.IsNullOrWhiteSpace(options?.ContentRootPath)
+                ? options.ContentRootPath
+                : AppContext.BaseDirectory;
+        var extraExeSettingsDir = PathsEqual(effectiveExeDir, builder.Environment.ContentRootPath)
+            ? null
+            : effectiveExeDir;
+
+        // Kolejność: appsettings.json -> %APPDATA%\MusicSync\appsettings.Local.json -> plik obok exe / katalog roboczy.
+        builder.Configuration.AddLocalMusicSyncSettings(null, effectiveUserConfigDir, extraExeSettingsDir);
         configure?.Invoke(builder);
 
         var serverOptions = builder.Configuration.GetSection(ServerOptions.SectionName).Get<ServerOptions>() ?? new ServerOptions();
@@ -36,6 +50,13 @@ public partial class Program
         }
 
         builder.Services.AddMusicSyncServerOptions(builder.Configuration);
+        builder.Services.PostConfigure<ServerOptions>(opts =>
+        {
+            if (string.IsNullOrWhiteSpace(builder.Configuration[$"{ServerOptions.SectionName}:{nameof(ServerOptions.WorkDirectory)}"]))
+            {
+                opts.WorkDirectory = ServerPaths.ResolveDefaultWorkDirectory(effectiveExeDir, localAppDataDirectory);
+            }
+        });
 
         builder.Services
             .AddOptions<ToolBootstrapperOptions>()
@@ -154,4 +175,10 @@ public partial class Program
 
     private static string? FirstExisting(string directory, params string[] relativePaths) =>
         relativePaths.Select(relative => Path.Combine(directory, relative)).FirstOrDefault(File.Exists);
+
+    private static bool PathsEqual(string left, string right) =>
+        string.Equals(
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(left)),
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(right)),
+            StringComparison.OrdinalIgnoreCase);
 }
