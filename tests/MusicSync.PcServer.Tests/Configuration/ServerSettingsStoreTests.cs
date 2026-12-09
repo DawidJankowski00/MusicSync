@@ -134,4 +134,17 @@ public sealed class ServerSettingsStoreTests : IDisposable
         Assert.Throws<InvalidDataException>(() => store.Save(new ServerSettings("ABCD2345EFGH6789JKLMNPQR")));
         Assert.Equal(corrupted, File.ReadAllText(filePath));
     }
+
+    [Theory]
+    [InlineData("{ \"Server\": { \"ApiKey\": \"ABC\", }, oops")]
+    [InlineData("[]")]
+    public void Load_throws_invalid_data_exception_on_corrupted_json(string payload)
+    {
+        var filePath = Path.Combine(_tempRoot, ServerPaths.LocalSettingsFileName);
+        File.WriteAllText(filePath, payload);
+
+        var store = new ServerSettingsStore(filePath);
+
+        Assert.Throws<InvalidDataException>(() => store.Load());
+    }
 }

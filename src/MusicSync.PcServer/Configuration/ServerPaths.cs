@@ -62,6 +62,36 @@ public static class ServerPaths
             : GetDefaultLocalAppDataDownloadsDirectory(localAppDataRoot);
     }
 
+    /// <summary>
+    /// Sprawdza, czy istnieje lokalny plik <c>appsettings.Local.json</c> o wyższym priorytecie niż
+    /// <c>%APPDATA%\MusicSync</c> (obok programu lub w katalogu roboczym), żeby GUI (MS-58/MS-59) mogło
+    /// wykryć nadpisanie i ostrzec użytkownika przed edycją nieskutecznego pliku.
+    /// </summary>
+    public static string? FindLocalOverrideSettingsFile(
+        string? contentRootDirectory = null,
+        string? exeDirectory = null)
+    {
+        if (!string.IsNullOrWhiteSpace(contentRootDirectory))
+        {
+            var localCandidate = Path.Combine(contentRootDirectory, LocalSettingsFileName);
+            if (File.Exists(localCandidate))
+            {
+                return Path.GetFullPath(localCandidate);
+            }
+        }
+
+        if (!string.IsNullOrWhiteSpace(exeDirectory))
+        {
+            var exeCandidate = Path.Combine(exeDirectory, LocalSettingsFileName);
+            if (File.Exists(exeCandidate))
+            {
+                return Path.GetFullPath(exeCandidate);
+            }
+        }
+
+        return null;
+    }
+
     public static bool IsDirectoryWritable(string directory)
     {
         if (string.IsNullOrWhiteSpace(directory) || !Directory.Exists(directory))

@@ -7,6 +7,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Options;
 using MusicSync.PcServer.Auth;
 using MusicSync.PcServer.Configuration;
+using MusicSync.PcServer.Tests.Auth;
 
 namespace MusicSync.PcServer.Tests.Configuration;
 
@@ -123,6 +124,8 @@ public sealed class LocalSettingsPrecedenceTests : IDisposable
                 builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["Tools:SearchPath"] = "false",
+                    ["Tools:DownloadMissingOnStartup"] = "false",
+                    ["Tools:SpotDlStandaloneDownload"] = "false",
                     ["Tools:ToolsDirectory"] = Path.Combine(_tempRoot, "tools")
                 });
             },
@@ -155,6 +158,44 @@ public sealed class LocalSettingsPrecedenceTests : IDisposable
         {
             await app.StopAsync();
         }
+    }
+
+    [Fact]
+    public async Task Test_assembly_isolates_default_user_config_directory_to_temp_and_never_reads_real_appdata()
+    {
+        var realAppData = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+            ServerPaths.AppFolderName);
+        var resolved = ServerPaths.GetConfigDirectory();
+
+        Assert.Equal(TestUserConfigIsolation.IsolatedDirectory, resolved);
+        Assert.NotEqual(realAppData, resolved, StringComparer.OrdinalIgnoreCase);
+        Assert.StartsWith(
+            Path.TrimEndingDirectorySeparator(Path.GetFullPath(Path.GetTempPath())),
+            Path.GetFullPath(resolved),
+            StringComparison.OrdinalIgnoreCase);
+
+        using var factory = new MusicSyncServerFactory();
+        using var client = factory.CreateClient();
+        using var response = await client.GetAsync("/api/health");
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
+
+    [Fact]
+    public void FindLocalOverrideSettingsFile_detects_higher_priority_local_file_or_returns_null()
+    {
+        WriteJson(_userConfigDir, LocalSettingsConfiguration.LocalSettingsFileName, """{"Server":{"ApiKey":"appdata"}}""");
+        Assert.Null(ServerPaths.FindLocalOverrideSettingsFile(_contentRoot, _exeDir));
+
+        WriteJson(_exeDir, LocalSettingsConfiguration.LocalSettingsFileName, """{"Server":{"ApiKey":"exe"}}""");
+        Assert.Equal(
+            Path.GetFullPath(Path.Combine(_exeDir, LocalSettingsConfiguration.LocalSettingsFileName)),
+            ServerPaths.FindLocalOverrideSettingsFile(_contentRoot, _exeDir));
+
+        WriteJson(_contentRoot, LocalSettingsConfiguration.LocalSettingsFileName, """{"Server":{"ApiKey":"cwd"}}""");
+        Assert.Equal(
+            Path.GetFullPath(Path.Combine(_contentRoot, LocalSettingsConfiguration.LocalSettingsFileName)),
+            ServerPaths.FindLocalOverrideSettingsFile(_contentRoot, _exeDir));
     }
 
     private ServerOptions BuildServerOptions(bool includeExeDir)

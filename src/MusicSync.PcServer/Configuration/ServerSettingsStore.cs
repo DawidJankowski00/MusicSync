@@ -51,43 +51,55 @@ public sealed class ServerSettingsStore
             return new ServerSettings();
         }
 
-        using var doc = JsonDocument.Parse(json, ParseDocumentOptions);
-        if (doc.RootElement.ValueKind != JsonValueKind.Object)
+        JsonDocument doc;
+        try
         {
-            return new ServerSettings();
+            doc = JsonDocument.Parse(json, ParseDocumentOptions);
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException($"Plik ustawień '{FilePath}' zawiera nieprawidłowy JSON.", ex);
         }
 
-        if (!TryGetPropertyIgnoreCase(doc.RootElement, "Server", out var server)
-            || server.ValueKind != JsonValueKind.Object)
+        using (doc)
         {
-            return new ServerSettings();
-        }
-
-        var apiKey = TryGetPropertyIgnoreCase(server, "ApiKey", out var apiKeyEl)
-            && apiKeyEl.ValueKind == JsonValueKind.String
-                ? apiKeyEl.GetString() ?? string.Empty
-                : string.Empty;
-
-        var port = TryGetValidPort(server, "Port", ServerPaths.DefaultPort);
-
-        var discoveryEnabled = true;
-        var discoveryPort = ServerPaths.DefaultDiscoveryPort;
-        if (TryGetPropertyIgnoreCase(server, "Discovery", out var discovery)
-            && discovery.ValueKind == JsonValueKind.Object)
-        {
-            if (TryGetPropertyIgnoreCase(discovery, "Enabled", out var enabledEl)
-                && enabledEl.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            if (doc.RootElement.ValueKind != JsonValueKind.Object)
             {
-                discoveryEnabled = enabledEl.GetBoolean();
+                throw new InvalidDataException($"Plik ustawień '{FilePath}' musi mieć obiekt JSON jako korzeń.");
             }
 
-            discoveryPort = TryGetValidPort(discovery, "Port", ServerPaths.DefaultDiscoveryPort);
-        }
+            if (!TryGetPropertyIgnoreCase(doc.RootElement, "Server", out var server)
+                || server.ValueKind != JsonValueKind.Object)
+            {
+                return new ServerSettings();
+            }
 
-        return new ServerSettings(
-            apiKey,
-            port,
-            new ServerDiscoverySettings(discoveryEnabled, discoveryPort));
+            var apiKey = TryGetPropertyIgnoreCase(server, "ApiKey", out var apiKeyEl)
+                && apiKeyEl.ValueKind == JsonValueKind.String
+                    ? apiKeyEl.GetString() ?? string.Empty
+                    : string.Empty;
+
+            var port = TryGetValidPort(server, "Port", ServerPaths.DefaultPort);
+
+            var discoveryEnabled = true;
+            var discoveryPort = ServerPaths.DefaultDiscoveryPort;
+            if (TryGetPropertyIgnoreCase(server, "Discovery", out var discovery)
+                && discovery.ValueKind == JsonValueKind.Object)
+            {
+                if (TryGetPropertyIgnoreCase(discovery, "Enabled", out var enabledEl)
+                    && enabledEl.ValueKind is JsonValueKind.True or JsonValueKind.False)
+                {
+                    discoveryEnabled = enabledEl.GetBoolean();
+                }
+
+                discoveryPort = TryGetValidPort(discovery, "Port", ServerPaths.DefaultDiscoveryPort);
+            }
+
+            return new ServerSettings(
+                apiKey,
+                port,
+                new ServerDiscoverySettings(discoveryEnabled, discoveryPort));
+        }
     }
 
     public void Save(ServerSettings settings)
