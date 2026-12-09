@@ -23,6 +23,8 @@
   <ItemGroup>
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\ShareLink*.cs" Link="Services\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\SyncApiClient.cs" Link="Services\SyncApiClient.cs" />
+    <!-- Wyszukiwanie serwera w Wi-Fi (MS-57): logika bez MAUI, testowana z atrapą transportu UDP. -->
+    <Compile Include="..\..\src\MusicSync.AndroidApp\Services\ServerDiscovery*.cs" Link="Services\%(Filename)%(Extension)" />
     <!-- Orkiestrator synchronizacji jest bez MAUI (adapter MediaStore pod #if ANDROID), więc testuje się w net10.0. -->
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\SyncOrchestrator*.cs" Link="Services\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\Retry*.cs" Link="Services\%(Filename)%(Extension)" />
