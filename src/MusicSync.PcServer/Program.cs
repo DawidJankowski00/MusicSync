@@ -69,6 +69,7 @@ public partial class Program
         builder.Services.AddHttpClient();
         builder.Services.AddSingleton(TimeProvider.System);
         builder.Services.AddSingleton<IToolProcessRunner, SystemToolProcessRunner>();
+        builder.Services.AddSingleton<IStreamingProcessRunner, ProcessRunner>();
         builder.Services.AddSingleton(sp => new ToolBootstrapper(
             sp.GetRequiredService<IHttpClientFactory>().CreateClient(),
             sp.GetRequiredService<IOptions<ToolBootstrapperOptions>>().Value,
@@ -92,20 +93,31 @@ public partial class Program
 
         // Silnik 1 (spotDL) jest domyślnym silnikiem serwera: obsługuje zadania z "engine": "spotDl".
         // Sekcja SpotDl w appsettings(.Local).json może nadpisać program i FFmpeg; bez niej używane są
-        // spotdl/FFmpeg z katalogu tools/ (jeśli tam są), a w przeciwnym razie z PATH.
+        // spotdl/FFmpeg z katalogu tools/ (jeśli tam są), a w przeciwnym razie z PATH. Ścieżki są
+        // ustalane przy każdym zadaniu, bo narzędzia mogą zostać pobrane w tle już po starcie.
         builder.Services.AddSingleton(sp =>
         {
-            var section = sp.GetRequiredService<IConfiguration>().GetSection("SpotDl");
-            var spotDlOptions = section.Get<SpotDlProviderOptions>() ?? new SpotDlProviderOptions();
-            var toolsDirectory = sp.GetRequiredService<IOptions<ToolBootstrapperOptions>>().Value.ToolsDirectory;
-            ApplyLocalToolDefaults(spotDlOptions, section, toolsDirectory);
-            return spotDlOptions;
+            var section = sp.GetRequiredService<IConfiguration>().GetSection(SpotDlProviderOptions.SectionName);
+            return section.Get<SpotDlProviderOptions>() ?? new SpotDlProviderOptions();
+        });
+        builder.Services.AddSingleton(sp =>
+        {
+            var configuration = sp.GetRequiredService<IConfiguration>();
+            var explicitExecutablePath = !string.IsNullOrWhiteSpace(
+                configuration[
+                    $"{SpotDlProviderOptions.SectionName}:{nameof(SpotDlProviderOptions.ExecutablePath)}"]);
+
+            return new SpotDlToolPathResolver(
+                sp.GetRequiredService<SpotDlProviderOptions>(),
+                sp.GetRequiredService<IOptions<ToolBootstrapperOptions>>().Value.ToolsDirectory,
+                explicitExecutablePath);
         });
         builder.Services.AddKeyedSingleton<IDownloadProvider>(DownloadEngine.SpotDl, (sp, _) =>
             new SpotDlProvider(
                 sp.GetRequiredService<SpotDlProviderOptions>(),
-                new ProcessRunner(),
-                sp.GetRequiredService<ILogger<SpotDlProvider>>()));
+                sp.GetRequiredService<IStreamingProcessRunner>(),
+                sp.GetRequiredService<ILogger<SpotDlProvider>>(),
+                sp.GetRequiredService<SpotDlToolPathResolver>()));
 
         // Odczyt aktualnego składu playlisty (spotdl save) dla aktualizacji żywych playlist na telefonie.
         builder.Services.AddSingleton(sp =>
@@ -114,8 +126,9 @@ public partial class Program
         builder.Services.AddSingleton<IPlaylistReader>(sp => new PlaylistReader(
             sp.GetRequiredService<SpotDlProviderOptions>(),
             sp.GetRequiredService<PlaylistSnapshotOptions>(),
-            new ProcessRunner(),
-            sp.GetRequiredService<ILogger<PlaylistReader>>()));
+            sp.GetRequiredService<IStreamingProcessRunner>(),
+            sp.GetRequiredService<ILogger<PlaylistReader>>(),
+            sp.GetRequiredService<SpotDlToolPathResolver>()));
         builder.Services.AddSingleton(sp => new PlaylistSnapshotService(
             sp.GetRequiredService<IPlaylistReader>(),
             sp.GetRequiredService<PlaylistSnapshotOptions>(),
@@ -151,30 +164,8 @@ public partial class Program
         return app;
     }
 
-    // Te same lokalizacje w tools/, w których ToolBootstrapper wykrywa narzędzia (GET /api/health),
-    // żeby serwer zgłaszający spotDL jako dostępny uruchamiał właśnie te programy.
-    private static void ApplyLocalToolDefaults(SpotDlProviderOptions options, IConfigurationSection section, string toolsDirectory)
-    {
-        if (string.IsNullOrWhiteSpace(section[nameof(SpotDlProviderOptions.ExecutablePath)]) &&
-            FirstExisting(toolsDirectory, "spotdl.exe", "spotdl") is { } spotDl)
-        {
-            options.ExecutablePath = spotDl;
-        }
-
-        if (string.IsNullOrWhiteSpace(options.FfmpegPath))
-        {
-            options.FfmpegPath = FirstExisting(
-                toolsDirectory,
-                "ffmpeg.exe",
-                Path.Combine("ffmpeg", "bin", "ffmpeg.exe"),
-                Path.Combine("ffmpeg", "ffmpeg.exe"),
-                "ffmpeg",
-                Path.Combine("ffmpeg", "bin", "ffmpeg"));
-        }
-    }
-
-    private static string? FirstExisting(string directory, params string[] relativePaths) =>
-        relativePaths.Select(relative => Path.Combine(directory, relative)).FirstOrDefault(File.Exists);
+    // Te same lokalizacje w tools/, w których ToolBootstrapper wykrywa narzędzia, są używane przez
+    // SpotDlToolPathResolver przy starcie każdego zadania — nie zamrażamy ich w opcjach singletona.
 
     private static bool PathsEqual(string left, string right) =>
         string.Equals(

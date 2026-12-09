@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.Http.Json;
 using System.Text.Json;
+using Microsoft.AspNetCore.Mvc.Testing;
 using MusicSync.PcServer.Tests.Auth;
 using MusicSync.Shared;
 
@@ -9,7 +10,7 @@ namespace MusicSync.PcServer.Tests.E2E;
 /// <summary>Kroki klienta API wspólne dla testów przebiegu zadania: zlecenie, czekanie, pobranie pliku.</summary>
 internal static class JobApi
 {
-    public static HttpClient CreateClient(MusicSyncServerFactory factory)
+    public static HttpClient CreateClient(WebApplicationFactory<Program> factory)
     {
         var client = factory.CreateClient();
         client.DefaultRequestHeaders.Add("X-Api-Key", MusicSyncServerFactory.TestApiKey);

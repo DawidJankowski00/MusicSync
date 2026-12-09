@@ -1,5 +1,8 @@
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using Microsoft.AspNetCore.TestHost;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using MusicSync.PcServer.Providers;
 using MusicSync.PcServer.Tests.Auth;
 using MusicSync.Shared;
@@ -125,6 +128,77 @@ public sealed class SpotDlPipelineTests : IDisposable
             spotDl.BuildArguments(PlaylistUrl, "x", "mp3"));
     }
 
+    [Fact]
+    public async Task Tools_added_after_the_first_job_are_used_by_the_next_job_without_restart()
+    {
+        var runner = new RecordingStreamingProcessRunner();
+        await using var baseFactory = new MusicSyncServerFactory(extraSettings: new Dictionary<string, string?>
+        {
+            ["Tools:ToolsDirectory"] = ToolsDir,
+            ["Server:WorkDirectory"] = Path.Combine(_root, "downloads")
+        });
+        await using var factory = baseFactory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IStreamingProcessRunner>();
+                services.AddSingleton<IStreamingProcessRunner>(runner);
+            }));
+        using var client = JobApi.CreateClient(factory);
+
+        var firstJobId = await JobApi.PostSpotDlJobAsync(client, PlaylistUrl);
+        var firstStatus = await JobApi.WaitForFinishAsync(client, firstJobId, TimeSpan.FromSeconds(30));
+
+        Assert.Equal(JobStatus.Completed, firstStatus.Status);
+        var firstRun = Assert.Single(runner.Runs);
+        Assert.Equal("spotdl", firstRun.FileName);
+        Assert.DoesNotContain("--ffmpeg", firstRun.Arguments);
+
+        // Symulujemy zakończone pobieranie w tle: pliki pojawiają się po pierwszym zadaniu.
+        var spotDl = Path.Combine(ToolsDir, "spotdl.exe");
+        File.WriteAllText(spotDl, string.Empty);
+        var ffmpeg = Path.Combine(ToolsDir, "ffmpeg.exe");
+        File.WriteAllText(ffmpeg, string.Empty);
+
+        var secondJobId = await JobApi.PostSpotDlJobAsync(client, PlaylistUrl);
+        var secondStatus = await JobApi.WaitForFinishAsync(client, secondJobId, TimeSpan.FromSeconds(30));
+
+        Assert.Equal(JobStatus.Completed, secondStatus.Status);
+        var runs = runner.Runs;
+        Assert.Equal(2, runs.Count);
+        Assert.Equal(spotDl, runs[1].FileName);
+
+        var ffmpegIndex = Array.IndexOf(runs[1].Arguments.ToArray(), "--ffmpeg");
+        Assert.True(ffmpegIndex >= 0, "spotdl nie dostał --ffmpeg: " + string.Join(' ', runs[1].Arguments));
+        Assert.Equal(ffmpeg, runs[1].Arguments[ffmpegIndex + 1]);
+    }
+
+    [Fact]
+    public async Task Explicit_spotdl_path_from_config_wins_over_the_tools_copy()
+    {
+        var toolsSpotDl = Path.Combine(ToolsDir, "spotdl.exe");
+        File.WriteAllText(toolsSpotDl, string.Empty);
+        var runner = new RecordingStreamingProcessRunner();
+        await using var baseFactory = new MusicSyncServerFactory(extraSettings: new Dictionary<string, string?>
+        {
+            ["Tools:ToolsDirectory"] = ToolsDir,
+            ["Server:WorkDirectory"] = Path.Combine(_root, "downloads"),
+            ["SpotDl:ExecutablePath"] = "spotdl"
+        });
+        await using var factory = baseFactory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IStreamingProcessRunner>();
+                services.AddSingleton<IStreamingProcessRunner>(runner);
+            }));
+        using var client = JobApi.CreateClient(factory);
+
+        var jobId = await JobApi.PostSpotDlJobAsync(client, PlaylistUrl);
+        var status = await JobApi.WaitForFinishAsync(client, jobId, TimeSpan.FromSeconds(30));
+
+        Assert.Equal(JobStatus.Completed, status.Status);
+        Assert.Equal("spotdl", Assert.Single(runner.Runs).FileName);
+    }
+
     private MusicSyncServerFactory CreateFactory()
     {
         var script = Path.Combine(_root, "fake-spotdl.ps1");
@@ -155,5 +229,49 @@ public sealed class SpotDlPipelineTests : IDisposable
             ["SpotDl:PrefixArguments:4"] = "-File",
             ["SpotDl:PrefixArguments:5"] = script
         });
+    }
+
+    private sealed record ProcessRun(string FileName, IReadOnlyList<string> Arguments);
+
+    private sealed class RecordingStreamingProcessRunner : IStreamingProcessRunner
+    {
+        private readonly ConcurrentQueue<ProcessRun> _runs = new();
+
+        public IReadOnlyList<ProcessRun> Runs => _runs.ToArray();
+
+        public Task<ProcessRunResult> RunAsync(
+            string fileName,
+            IReadOnlyList<string> arguments,
+            string? workingDirectory,
+            Action<string>? onOutputLine = null,
+            CancellationToken cancellationToken = default)
+        {
+            _runs.Enqueue(new ProcessRun(fileName, arguments.ToArray()));
+
+            var outputIndex = -1;
+            for (var i = 0; i + 1 < arguments.Count; i++)
+            {
+                if (arguments[i] == "--output")
+                {
+                    outputIndex = i;
+                    break;
+                }
+            }
+
+            if (outputIndex >= 0)
+            {
+                var outputPath = arguments[outputIndex + 1];
+                var outputDirectory = Path.GetDirectoryName(outputPath) ?? workingDirectory;
+                if (!string.IsNullOrWhiteSpace(outputDirectory))
+                {
+                    Directory.CreateDirectory(outputDirectory);
+                    File.WriteAllText(Path.Combine(outputDirectory, "Track.mp3"), "audio");
+                }
+            }
+
+            onOutputLine?.Invoke("Found 1 songs in Test");
+            onOutputLine?.Invoke("Downloaded 1 songs");
+            return Task.FromResult(new ProcessRunResult(0, "Downloaded 1 songs", null));
+        }
     }
 }

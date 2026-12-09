@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using MusicSync.PcServer.Providers;
 
 namespace MusicSync.PcServer.Tests.SpotDl;
@@ -188,6 +189,23 @@ public sealed class SpotDlProviderTests : IDisposable
     }
 
     [Fact]
+    public async Task DownloadAsync_suggests_retrying_when_spotdl_may_still_be_downloading()
+    {
+        var provider = new SpotDlProvider(
+            new SpotDlProviderOptions { ExecutablePath = "spotdl" },
+            new MissingProcessRunner());
+
+        var result = await provider.DownloadAsync(
+            "https://open.spotify.com/playlist/missing",
+            Path.Combine(_tempRoot, "job-missing"),
+            "mp3");
+
+        Assert.Equal(DownloadOutcome.Failed, result.Outcome);
+        Assert.Contains("spróbuj ponownie za chwilę", result.LastMessage, StringComparison.Ordinal);
+        Assert.Contains("pip install spotdl", result.LastMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task DownloadAsync_kills_process_and_throws_OperationCanceledException_on_cancellation()
     {
         var outputDir = Path.Combine(_tempRoot, "job-cancel");
@@ -226,6 +244,17 @@ public sealed class SpotDlProviderTests : IDisposable
             ExecutablePath = "powershell.exe",
             PrefixArguments = ["-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-File", scriptPath]
         });
+
+    private sealed class MissingProcessRunner : IStreamingProcessRunner
+    {
+        public Task<ProcessRunResult> RunAsync(
+            string fileName,
+            IReadOnlyList<string> arguments,
+            string? workingDirectory,
+            Action<string>? onOutputLine = null,
+            CancellationToken cancellationToken = default) =>
+            throw new Win32Exception("The system cannot find the file specified.");
+    }
 
     private sealed class SyncProgress(Action<DownloadProgress> onReport) : IProgress<DownloadProgress>
     {

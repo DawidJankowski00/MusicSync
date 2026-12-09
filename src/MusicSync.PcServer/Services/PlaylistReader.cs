@@ -52,20 +52,26 @@ public sealed partial class PlaylistReader : IPlaylistReader
     private readonly PlaylistSnapshotOptions _options;
     private readonly IStreamingProcessRunner _processRunner;
     private readonly ILogger<PlaylistReader> _logger;
+    private readonly SpotDlToolPathResolver? _toolPathResolver;
 
     public PlaylistReader(
         SpotDlProviderOptions spotDl,
         PlaylistSnapshotOptions options,
         IStreamingProcessRunner processRunner,
-        ILogger<PlaylistReader>? logger = null)
+        ILogger<PlaylistReader>? logger = null,
+        SpotDlToolPathResolver? toolPathResolver = null)
     {
         _spotDl = spotDl ?? throw new ArgumentNullException(nameof(spotDl));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _processRunner = processRunner ?? throw new ArgumentNullException(nameof(processRunner));
         _logger = logger ?? NullLogger<PlaylistReader>.Instance;
+        _toolPathResolver = toolPathResolver;
     }
 
-    public IReadOnlyList<string> BuildArguments(string canonicalUrl, string saveFile)
+    public IReadOnlyList<string> BuildArguments(string canonicalUrl, string saveFile) =>
+        BuildArguments(canonicalUrl, saveFile, ResolveToolPaths());
+
+    private IReadOnlyList<string> BuildArguments(string canonicalUrl, string saveFile, SpotDlToolPaths toolPaths)
     {
         var args = new List<string>(_spotDl.PrefixArguments.Count + 8);
         args.AddRange(_spotDl.PrefixArguments);
@@ -73,10 +79,10 @@ public sealed partial class PlaylistReader : IPlaylistReader
         args.Add(canonicalUrl);
         args.Add("--save-file");
         args.Add(saveFile);
-        if (!string.IsNullOrWhiteSpace(_spotDl.FfmpegPath))
+        if (!string.IsNullOrWhiteSpace(toolPaths.FfmpegPath))
         {
             args.Add("--ffmpeg");
-            args.Add(_spotDl.FfmpegPath.Trim());
+            args.Add(toolPaths.FfmpegPath.Trim());
         }
 
         args.Add("--lyrics");
@@ -87,6 +93,7 @@ public sealed partial class PlaylistReader : IPlaylistReader
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(canonicalUrl);
 
+        var toolPaths = ResolveToolPaths();
         var workDir = Path.Combine(Path.GetTempPath(), "musicsync-snapshot-" + Guid.NewGuid().ToString("N"));
         var saveFile = Path.Combine(workDir, "playlist.spotdl");
         Directory.CreateDirectory(workDir);
@@ -101,8 +108,8 @@ public sealed partial class PlaylistReader : IPlaylistReader
             try
             {
                 result = await _processRunner.RunAsync(
-                    _spotDl.ExecutablePath,
-                    BuildArguments(canonicalUrl, saveFile),
+                    toolPaths.ExecutablePath,
+                    BuildArguments(canonicalUrl, saveFile, toolPaths),
                     workDir,
                     line =>
                     {
@@ -124,9 +131,10 @@ public sealed partial class PlaylistReader : IPlaylistReader
             }
             catch (Exception ex) when (ex is Win32Exception or FileNotFoundException)
             {
-                _logger.LogWarning(ex, "Nie udało się uruchomić spotDL ({Executable}).", _spotDl.ExecutablePath);
+                _logger.LogWarning(ex, "Nie udało się uruchomić spotDL ({Executable}).", toolPaths.ExecutablePath);
                 throw new PlaylistReadException(
-                    $"Nie znaleziono programu '{_spotDl.ExecutablePath}'. Zainstaluj Python 3.10+ oraz uruchom: pip install spotdl", ex);
+                    $"Nie znaleziono programu '{toolPaths.ExecutablePath}'. Jeśli serwer właśnie pobiera spotDL w tle, " +
+                    "spróbuj ponownie za chwilę. Możesz też zainstalować Python 3.10+ i uruchomić: pip install spotdl.", ex);
             }
 
             string[] output;
@@ -188,6 +196,9 @@ public sealed partial class PlaylistReader : IPlaylistReader
             ? $"spotDL zakończył się kodem {exitCode} bez komunikatu."
             : $"spotDL nie odczytał playlisty (kod {exitCode}): {detail}";
     }
+
+    private SpotDlToolPaths ResolveToolPaths() =>
+        _toolPathResolver?.Resolve() ?? new SpotDlToolPaths(_spotDl.ExecutablePath, _spotDl.FfmpegPath);
 
     private void TryDeleteDirectory(string path)
     {
