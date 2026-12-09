@@ -1,6 +1,7 @@
 using System.Net;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using MusicSync.PcTray.Resources;
 
 namespace MusicSync.PcTray.ViewModels;
 
@@ -165,7 +166,7 @@ public static class NetworkAddressDiscovery
     {
         if (isTailscale)
         {
-            return (ServerAddressKind.Tailscale, "Tailscale (dostęp spoza domu)");
+            return (ServerAddressKind.Tailscale, TrayStrings.Get("AddressKind_Tailscale"));
         }
 
         if (nic.InterfaceType == NetworkInterfaceType.Wireless80211
@@ -173,7 +174,7 @@ public static class NetworkAddressDiscovery
             || nic.Description.Contains("Wi-Fi", StringComparison.OrdinalIgnoreCase)
             || nic.Description.Contains("Wireless", StringComparison.OrdinalIgnoreCase))
         {
-            return (ServerAddressKind.WiFi, "Wi-Fi");
+            return (ServerAddressKind.WiFi, TrayStrings.Get("AddressKind_WiFi"));
         }
 
         if (nic.InterfaceType is NetworkInterfaceType.Ethernet
@@ -182,9 +183,9 @@ public static class NetworkAddressDiscovery
             or NetworkInterfaceType.FastEthernetFx
             or NetworkInterfaceType.GigabitEthernet)
         {
-            return (ServerAddressKind.Ethernet, "Kabel sieciowy (Ethernet)");
+            return (ServerAddressKind.Ethernet, TrayStrings.Get("AddressKind_Ethernet"));
         }
 
-        return (ServerAddressKind.Other, $"Sieć ({nic.Name})");
+        return (ServerAddressKind.Other, TrayStrings.Format("AddressKind_Other", nic.Name));
     }
 }

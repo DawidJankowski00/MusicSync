@@ -1,3 +1,5 @@
+using MusicSync.PcTray.Resources;
+
 namespace MusicSync.PcTray.Hosting;
 
 /// <summary>Kolor ikony w zasobniku.</summary>
@@ -26,42 +28,44 @@ public static class TrayStatusPresenter
 {
     public const int MaxTooltipLength = 127;
 
-    private const string AppName = "MusicSync Server";
-
-    public static TrayPresentation Present(ServerHostStatus status) => status.State switch
+    public static TrayPresentation Present(ServerHostStatus status)
     {
-        ServerHostState.Running => new TrayPresentation(
-            TrayIconKind.Running,
-            Tooltip($"{AppName} — działa{FormatPort(status.Addresses)}"),
-            BalloonTitle: null,
-            BalloonText: null,
-            OpenConfiguration: false),
-        ServerHostState.Starting => new TrayPresentation(
-            TrayIconKind.Starting,
-            Tooltip($"{AppName} — uruchamianie…"),
-            null,
-            null,
-            false),
-        ServerHostState.MissingApiKey => new TrayPresentation(
-            TrayIconKind.Warning,
-            Tooltip($"{AppName} — brak klucza dostępu"),
-            "MusicSync Server: brak klucza",
-            status.Message,
-            OpenConfiguration: true),
-        ServerHostState.Failed => new TrayPresentation(
-            TrayIconKind.Error,
-            Tooltip($"{AppName} — błąd: {status.Message}"),
-            // Błąd zawsze pokazujemy, także po cichym starcie z Windows: inaczej telefon „nie widzi” serwera bez powodu.
-            "MusicSync Server nie działa",
-            status.Message,
-            OpenConfiguration: false),
-        _ => new TrayPresentation(
-            TrayIconKind.Stopped,
-            Tooltip($"{AppName} — zatrzymany"),
-            null,
-            null,
-            false)
-    };
+        var appName = TrayStrings.Get("AppName");
+        return status.State switch
+        {
+            ServerHostState.Running => new TrayPresentation(
+                TrayIconKind.Running,
+                Tooltip(TrayStrings.Format("TrayStatus_RunningTooltip", appName, FormatPort(status.Addresses))),
+                BalloonTitle: null,
+                BalloonText: null,
+                OpenConfiguration: false),
+            ServerHostState.Starting => new TrayPresentation(
+                TrayIconKind.Starting,
+                Tooltip(TrayStrings.Format("TrayStatus_StartingTooltip", appName)),
+                null,
+                null,
+                false),
+            ServerHostState.MissingApiKey => new TrayPresentation(
+                TrayIconKind.Warning,
+                Tooltip(TrayStrings.Format("TrayStatus_MissingKeyTooltip", appName)),
+                TrayStrings.Get("TrayStatus_MissingKeyBalloonTitle"),
+                status.Message,
+                OpenConfiguration: true),
+            ServerHostState.Failed => new TrayPresentation(
+                TrayIconKind.Error,
+                Tooltip(TrayStrings.Format("TrayStatus_FailedTooltip", appName, status.Message)),
+                // Błąd zawsze pokazujemy, także po cichym starcie z Windows: inaczej telefon „nie widzi” serwera bez powodu.
+                TrayStrings.Get("TrayStatus_FailedBalloonTitle"),
+                status.Message,
+                OpenConfiguration: false),
+            _ => new TrayPresentation(
+                TrayIconKind.Stopped,
+                Tooltip(TrayStrings.Format("TrayStatus_StoppedTooltip", appName)),
+                null,
+                null,
+                false)
+        };
+    }
 
     /// <summary>Port z adresu Kestrel, np. http://0.0.0.0:5222 → „ (port 5222)”.</summary>
     private static string FormatPort(IReadOnlyList<string>? addresses)
@@ -73,7 +77,9 @@ public static class TrayStatusPresenter
         }
 
         var normalized = first.Replace("://+", "://localhost").Replace("://*", "://localhost");
-        return Uri.TryCreate(normalized, UriKind.Absolute, out var uri) ? $" (port {uri.Port})" : string.Empty;
+        return Uri.TryCreate(normalized, UriKind.Absolute, out var uri)
+            ? TrayStrings.Format("TrayStatus_PortSuffix", uri.Port)
+            : string.Empty;
     }
 
     private static string Tooltip(string text) =>

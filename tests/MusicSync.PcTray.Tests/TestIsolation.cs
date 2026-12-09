@@ -63,3 +63,17 @@ internal sealed class TempDirectory : IDisposable
         }
     }
 }
+
+/// <summary>Tymczasowo ustawia <see cref="System.Globalization.CultureInfo.CurrentUICulture"/> w zakresie jednego testu.</summary>
+internal sealed class UiCultureScope : IDisposable
+{
+    private readonly System.Globalization.CultureInfo _previous;
+
+    public UiCultureScope(string cultureName)
+    {
+        _previous = System.Globalization.CultureInfo.CurrentUICulture;
+        System.Globalization.CultureInfo.CurrentUICulture = System.Globalization.CultureInfo.GetCultureInfo(cultureName);
+    }
+
+    public void Dispose() => System.Globalization.CultureInfo.CurrentUICulture = _previous;
+}

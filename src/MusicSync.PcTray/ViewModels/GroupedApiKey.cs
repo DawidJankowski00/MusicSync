@@ -1,4 +1,5 @@
 using MusicSync.PcServer.Configuration;
+using MusicSync.PcTray.Resources;
 
 namespace MusicSync.PcTray.ViewModels;
 
@@ -36,12 +37,12 @@ public static class GroupedApiKey
         return string.Join('-', parts);
     }
 
-    /// <summary>Zwraca czytelny komunikat błędu po polsku albo null, gdy klucz jest poprawny.</summary>
+    /// <summary>Zwraca czytelny komunikat błędu albo null, gdy klucz jest poprawny.</summary>
     public static string? Validate(string? key)
     {
         if (string.IsNullOrWhiteSpace(key))
         {
-            return "Klucz dostępu nie może być pusty. Kliknij „Generuj nowy”, aby go utworzyć.";
+            return TrayStrings.Get("ApiKey_EmptyError");
         }
 
         var trimmed = key.Trim();
@@ -49,7 +50,7 @@ public static class GroupedApiKey
         {
             if (char.IsWhiteSpace(ch) || char.IsControl(ch))
             {
-                return "Klucz dostępu nie może zawierać spacji ani znaków specjalnych.";
+                return TrayStrings.Get("ApiKey_WhitespaceError");
             }
         }
 

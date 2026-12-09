@@ -2,6 +2,7 @@ using System.Globalization;
 using MusicSync.PcServer.Configuration;
 using MusicSync.PcServer.Services;
 using MusicSync.PcTray.Hosting;
+using MusicSync.PcTray.Resources;
 
 namespace MusicSync.PcTray.ViewModels;
 
@@ -155,11 +156,11 @@ public sealed class ConfigurationViewModel : IDisposable
 
     public ServerHostState ServerState => _currentHostStatus.State;
 
-    public string ServerStatusText { get; private set; } = "Serwer jest zatrzymany.";
+    public string ServerStatusText { get; private set; } = TrayStrings.Get("Vm_StatusStopped");
 
-    public string SpotDlStatusText { get; private set; } = "Sprawdzanie…";
+    public string SpotDlStatusText { get; private set; } = TrayStrings.Get("Vm_EngineChecking");
 
-    public string SpotifyDirectStatusText { get; private set; } = "Sprawdzanie…";
+    public string SpotifyDirectStatusText { get; private set; } = TrayStrings.Get("Vm_EngineChecking");
 
     public string ToolUpdateStatusText { get; private set; } = string.Empty;
 
@@ -184,7 +185,7 @@ public sealed class ConfigurationViewModel : IDisposable
         && !string.Equals(ApiKey.Trim(), SavedApiKey, StringComparison.Ordinal);
 
     public string KeyWarningText => ShowKeyChangedWarning
-        ? "Uwaga: po zmianie klucza musisz wpisać go ponownie w aplikacji na telefonie."
+        ? TrayStrings.Get("Vm_KeyWarning")
         : string.Empty;
 
     public string? LocalOverrideWarning { get; private set; }
@@ -206,7 +207,7 @@ public sealed class ConfigurationViewModel : IDisposable
         catch (InvalidDataException)
         {
             settings = new ServerSettings();
-            LoadWarning = "Istniejący plik konfiguracji był uszkodzony. Po kliknięciu „Zapisz” zostanie nadpisany nowymi ustawieniami.";
+            LoadWarning = TrayStrings.Get("Vm_CorruptedConfigWarning");
         }
 
         SavedApiKey = settings.ApiKey;
@@ -222,7 +223,7 @@ public sealed class ConfigurationViewModel : IDisposable
 
         LocalOverrideWarning = string.IsNullOrWhiteSpace(_localOverrideFilePath)
             ? null
-            : $"Uwaga: plik „{_localOverrideFilePath}” obok programu nadpisuje ustawienia użytkownika.";
+            : TrayStrings.Format("Vm_LocalOverrideWarning", _localOverrideFilePath);
 
         Validate();
         RefreshAddressesCore();
@@ -235,7 +236,7 @@ public sealed class ConfigurationViewModel : IDisposable
         ApiKeyError = GroupedApiKey.Validate(_apiKey);
         PortError = TryParsePort(_portText, out _)
             ? null
-            : "Port musi być liczbą całkowitą z zakresu od 1 do 65535.";
+            : TrayStrings.Get("Vm_PortError");
         return !HasValidationErrors;
     }
 
@@ -258,25 +259,25 @@ public sealed class ConfigurationViewModel : IDisposable
         var baseUri = LocalServerDiagnosticsClient.TryBuildLoopbackBaseUri(_currentHostStatus.Addresses);
         if (_currentHostStatus.State != ServerHostState.Running || baseUri is null)
         {
-            SpotDlStatusText = "niedostępny (serwer nie działa)";
-            SpotifyDirectStatusText = "niedostępny (serwer nie działa)";
+            SpotDlStatusText = TrayStrings.Get("Vm_EngineUnavailableStopped");
+            SpotifyDirectStatusText = TrayStrings.Get("Vm_EngineUnavailableStopped");
             NotifyChanged();
             return;
         }
 
-        SpotDlStatusText = "Sprawdzanie…";
-        SpotifyDirectStatusText = "Sprawdzanie…";
+        SpotDlStatusText = TrayStrings.Get("Vm_EngineChecking");
+        SpotifyDirectStatusText = TrayStrings.Get("Vm_EngineChecking");
         NotifyChanged();
 
         try
         {
             var health = await _diagnosticsClient.GetHealthAsync(baseUri, cancellationToken).ConfigureAwait(false);
             SpotDlStatusText = health.SpotDlAvailable
-                ? "gotowy"
-                : "niedostępny (pobieranie w tle lub brak w PATH)";
+                ? TrayStrings.Get("Vm_EngineReady")
+                : TrayStrings.Get("Vm_EngineSpotDlMissing");
             SpotifyDirectStatusText = health.SpotifyDirectAvailable
-                ? "gotowy"
-                : "nieskonfigurowany (opcjonalny)";
+                ? TrayStrings.Get("Vm_EngineReady")
+                : TrayStrings.Get("Vm_EngineSpotifyDirectOptional");
         }
         catch (OperationCanceledException)
         {
@@ -284,8 +285,8 @@ public sealed class ConfigurationViewModel : IDisposable
         }
         catch (Exception ex)
         {
-            SpotDlStatusText = $"nie udało się sprawdzić ({ex.Message})";
-            SpotifyDirectStatusText = "nieznany";
+            SpotDlStatusText = TrayStrings.Format("Vm_EngineCheckFailed", ex.Message);
+            SpotifyDirectStatusText = TrayStrings.Get("Vm_EngineUnknown");
         }
 
         NotifyChanged();
@@ -300,7 +301,7 @@ public sealed class ConfigurationViewModel : IDisposable
         }
 
         IsUpdatingTools = true;
-        ToolUpdateStatusText = "Trwa aktualizacja yt-dlp i spotDL w tle…";
+        ToolUpdateStatusText = TrayStrings.Get("Vm_ToolUpdateInProgress");
         NotifyChanged();
 
         try
@@ -318,22 +319,24 @@ public sealed class ConfigurationViewModel : IDisposable
 
             if (status.Succeeded == true)
             {
-                ToolUpdateStatusText = "Narzędzia zostały zaktualizowane.";
+                ToolUpdateStatusText = TrayStrings.Get("Vm_ToolUpdateSucceeded");
                 await RefreshDiagnosticsAsync(cancellationToken).ConfigureAwait(false);
             }
             else
             {
-                ToolUpdateStatusText = "Aktualizacja nie powiodła się: " + (status.ErrorMessage ?? "nieznany błąd.");
+                ToolUpdateStatusText = TrayStrings.Format(
+                    "Vm_ToolUpdateFailed",
+                    status.ErrorMessage ?? TrayStrings.Get("Vm_ToolUpdateUnknownError"));
             }
         }
         catch (OperationCanceledException)
         {
-            ToolUpdateStatusText = "Przerwano podgląd aktualizacji.";
+            ToolUpdateStatusText = TrayStrings.Get("Vm_ToolUpdateCancelled");
             throw;
         }
         catch (Exception ex)
         {
-            ToolUpdateStatusText = "Nie udało się zaktualizować narzędzi: " + ex.Message;
+            ToolUpdateStatusText = TrayStrings.Format("Vm_ToolUpdateException", ex.Message);
         }
         finally
         {
@@ -368,7 +371,7 @@ public sealed class ConfigurationViewModel : IDisposable
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
-            SaveError = "Nie udało się zapisać ustawień: " + ex.Message;
+            SaveError = TrayStrings.Format("Vm_SaveError", ex.Message);
             NotifyChanged();
             return new ConfigurationSaveResult(false, NeedsServerRestart: false, SaveError);
         }
@@ -396,17 +399,17 @@ public sealed class ConfigurationViewModel : IDisposable
         _currentHostStatus = status;
         ServerStatusText = status.State switch
         {
-            ServerHostState.Running => "Serwer działa" + FormatPortSuffix(status.Addresses),
-            ServerHostState.Starting => "Uruchamianie serwera…",
-            ServerHostState.MissingApiKey => status.Message ?? "Brak klucza dostępu.",
-            ServerHostState.Failed => status.Message ?? "Serwer nie działa.",
-            _ => "Serwer jest zatrzymany."
+            ServerHostState.Running => TrayStrings.Get("Vm_StatusRunning") + FormatPortSuffix(status.Addresses),
+            ServerHostState.Starting => TrayStrings.Get("Vm_StatusStarting"),
+            ServerHostState.MissingApiKey => status.Message ?? TrayStrings.Get("Vm_StatusMissingKey"),
+            ServerHostState.Failed => status.Message ?? TrayStrings.Get("Vm_StatusFailed"),
+            _ => TrayStrings.Get("Vm_StatusStopped")
         };
 
         if (status.State != ServerHostState.Running)
         {
-            SpotDlStatusText = "niedostępny (serwer nie działa)";
-            SpotifyDirectStatusText = "niedostępny (serwer nie działa)";
+            SpotDlStatusText = TrayStrings.Get("Vm_EngineUnavailableStopped");
+            SpotifyDirectStatusText = TrayStrings.Get("Vm_EngineUnavailableStopped");
         }
     }
 

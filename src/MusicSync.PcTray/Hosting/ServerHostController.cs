@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MusicSync.PcServer.Auth;
+using MusicSync.PcTray.Resources;
 
 namespace MusicSync.PcTray.Hosting;
 
@@ -119,7 +120,7 @@ public sealed class ServerHostController : IAsyncDisposable
 
     private async Task StartCoreAsync(CancellationToken cancellationToken)
     {
-        SetStatus(new ServerHostStatus(ServerHostState.Starting, "Uruchamianie serwera…"));
+        SetStatus(new ServerHostStatus(ServerHostState.Starting, TrayStrings.Get("Host_Starting")));
 
         IServerInstance? instance = null;
         try
@@ -128,7 +129,7 @@ public sealed class ServerHostController : IAsyncDisposable
             await instance.StartAsync(cancellationToken).ConfigureAwait(false);
             _current = instance;
             _logger.LogInformation("Serwer MusicSync działa: {Addresses}.", string.Join(", ", instance.Addresses));
-            SetStatus(new ServerHostStatus(ServerHostState.Running, "Serwer działa.", instance.Addresses));
+            SetStatus(new ServerHostStatus(ServerHostState.Running, TrayStrings.Get("Host_Running"), instance.Addresses));
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
@@ -196,20 +197,19 @@ public sealed class ServerHostController : IAsyncDisposable
                     when validation.Failures.Any(f => f.Contains(ServerOptions.MissingApiKeyMessage, StringComparison.Ordinal)):
                     return new ServerHostStatus(
                         ServerHostState.MissingApiKey,
-                        "Brak klucza dostępu. Otwórz Konfigurację, wygeneruj klucz i wpisz go w telefonie.");
+                        TrayStrings.Get("Host_MissingApiKey"));
                 case AddressInUseException:
                     return new ServerHostStatus(
                         ServerHostState.Failed,
-                        "Port serwera jest zajęty przez inny program (albo serwer już działa w innym oknie). " +
-                        "Zmień port w Konfiguracji albo zamknij drugi serwer.");
+                        TrayStrings.Get("Host_PortInUse"));
                 case InvalidDataException data when data.Message.Contains("configuration", StringComparison.OrdinalIgnoreCase):
                     return new ServerHostStatus(
                         ServerHostState.Failed,
-                        "Plik konfiguracji jest uszkodzony. Otwórz Konfigurację i zapisz ustawienia ponownie. (" + data.Message + ")");
+                        TrayStrings.Format("Host_BrokenConfig", data.Message));
             }
         }
 
-        return new ServerHostStatus(ServerHostState.Failed, "Serwer nie wystartował: " + ex.Message);
+        return new ServerHostStatus(ServerHostState.Failed, TrayStrings.Format("Host_FailedGeneric", ex.Message));
     }
 
     private static IEnumerable<Exception> Unwrap(Exception ex)

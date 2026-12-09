@@ -1,6 +1,7 @@
 using Microsoft.Extensions.Logging;
 using MusicSync.PcTray.Forms;
 using MusicSync.PcTray.Hosting;
+using MusicSync.PcTray.Resources;
 
 namespace MusicSync.PcTray;
 
@@ -13,17 +14,27 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        var startedByWindows = args.Contains(AutostartManager.AutostartArgument, StringComparer.OrdinalIgnoreCase);
+
         using var instance = new SingleInstanceGuard();
         if (!instance.TryAcquire())
         {
             // Serwer już działa w tej sesji: pokazujemy działającą kopię zamiast drugiego serwera na tym samym porcie.
-            instance.SignalExisting();
+            if (!instance.SignalExisting() && !startedByWindows)
+            {
+                ApplicationConfiguration.Initialize();
+                MessageBox.Show(
+                    TrayStrings.Get("AlreadyRunningMessage"),
+                    TrayStrings.Get("AppName"),
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Information);
+            }
+
             return 0;
         }
 
         using var fileLog = new FileLoggerProvider(TrayPaths.LogsDirectory);
         var logger = fileLog.CreateLogger("MusicSync.PcTray");
-        var startedByWindows = args.Contains(AutostartManager.AutostartArgument, StringComparer.OrdinalIgnoreCase);
         logger.LogInformation(
             "MusicSync Server {Version} uruchomiony{How}.",
             typeof(Program).Assembly.GetName().Version,
@@ -35,20 +46,37 @@ internal static class Program
 
         ApplicationConfiguration.Initialize();
 
-        var controller = new ServerHostController(new WebServerInstanceFactory(fileLog), logger);
-        var autostart = new AutostartManager(new RegistryRunKeyStore(), Environment.ProcessPath ?? Application.ExecutablePath);
+        try
+        {
+            var controller = new ServerHostController(new WebServerInstanceFactory(fileLog), logger);
+            var autostart = new AutostartManager(new RegistryRunKeyStore(), Environment.ProcessPath ?? Application.ExecutablePath);
 
-        using var context = new TrayApplicationContext(
-            controller,
-            autostart,
-            new ConfigurationWindowLauncher(controller, autostart, logger),
-            TrayPaths.LogsDirectory,
-            logger);
+            using var context = new TrayApplicationContext(
+                controller,
+                autostart,
+                new ConfigurationWindowLauncher(controller, autostart, logger),
+                TrayPaths.LogsDirectory,
+                logger);
 
-        instance.StartListening(context.ShowFromSecondInstance);
-        _ = context.StartServerAsync();
+            instance.StartListening(context.ShowFromSecondInstance);
+            _ = context.StartServerAsync();
 
-        Application.Run(context);
+            Application.Run(context);
+        }
+        catch (Exception ex)
+        {
+            logger.LogCritical(ex, "Błąd krytyczny uruchomienia MusicSync Server.");
+            if (!startedByWindows)
+            {
+                MessageBox.Show(
+                    TrayStrings.Format("StartupFailedMessage", ex.Message),
+                    TrayStrings.Get("AppName"),
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
+            }
+
+            return 1;
+        }
 
         logger.LogInformation("MusicSync Server zamknięty.");
         return 0;

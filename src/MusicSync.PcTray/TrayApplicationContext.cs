@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using MusicSync.PcTray.Hosting;
+using MusicSync.PcTray.Resources;
 
 namespace MusicSync.PcTray;
 
@@ -39,20 +40,20 @@ internal sealed class TrayApplicationContext : ApplicationContext
         // Uchwyt okna potrzebny do przełączania zdarzeń z wątków serwera na wątek interfejsu.
         _uiInvoker.CreateControl();
 
-        _restartItem = new ToolStripMenuItem("Uruchom ponownie serwer", null, async (_, _) => await RestartAsync());
-        _autostartItem = new ToolStripMenuItem("Uruchamiaj z Windows", null, (_, _) => ToggleAutostart())
+        _restartItem = new ToolStripMenuItem(TrayStrings.Get("TrayMenu_Restart"), null, async (_, _) => await RestartAsync());
+        _autostartItem = new ToolStripMenuItem(TrayStrings.Get("TrayMenu_Autostart"), null, (_, _) => ToggleAutostart())
         {
             CheckOnClick = false
         };
 
         var menu = new ContextMenuStrip();
-        menu.Items.Add(new ToolStripMenuItem("Konfiguracja…", null, (_, _) => OpenConfiguration()) { Font = new Font(menu.Font, FontStyle.Bold) });
+        menu.Items.Add(new ToolStripMenuItem(TrayStrings.Get("TrayMenu_Configuration"), null, (_, _) => OpenConfiguration()) { Font = new Font(menu.Font, FontStyle.Bold) });
         menu.Items.Add(_restartItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_autostartItem);
-        menu.Items.Add(new ToolStripMenuItem("Otwórz folder logów", null, (_, _) => OpenLogsFolder()));
+        menu.Items.Add(new ToolStripMenuItem(TrayStrings.Get("TrayMenu_OpenLogs"), null, (_, _) => OpenLogsFolder()));
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(new ToolStripMenuItem("Zakończ", null, async (_, _) => await ExitAsync()));
+        menu.Items.Add(new ToolStripMenuItem(TrayStrings.Get("TrayMenu_Exit"), null, async (_, _) => await ExitAsync()));
         menu.Opening += (_, _) => _autostartItem.Checked = SafeIsAutostartEnabled();
 
         _notifyIcon = new NotifyIcon
@@ -84,8 +85,8 @@ internal sealed class TrayApplicationContext : ApplicationContext
     {
         _notifyIcon.ShowBalloonTip(
             5000,
-            "MusicSync Server już działa",
-            "Program jest w zasobniku obok zegara. Kliknij ikonę prawym przyciskiem, żeby zobaczyć menu.",
+            TrayStrings.Get("TraySecondInstanceTitle"),
+            TrayStrings.Get("TraySecondInstanceText"),
             ToolTipIcon.Info);
         OpenConfiguration();
     });
@@ -179,7 +180,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
         catch (Exception ex)
         {
             _logger.LogError(ex, "Nie udało się zmienić uruchamiania z Windows.");
-            _notifyIcon.ShowBalloonTip(5000, "MusicSync Server", "Nie udało się zmienić uruchamiania z Windows: " + ex.Message, ToolTipIcon.Error);
+            _notifyIcon.ShowBalloonTip(
+                5000,
+                TrayStrings.Get("AppName"),
+                TrayStrings.Format("TrayAutostartError", ex.Message),
+                ToolTipIcon.Error);
         }
     }
 

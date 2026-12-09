@@ -4,8 +4,12 @@ using MusicSync.PcTray.ViewModels;
 
 namespace MusicSync.PcTray.Tests.Config;
 
-public sealed class NetworkAddressDiscoveryTests
+public sealed class NetworkAddressDiscoveryTests : IDisposable
 {
+    private readonly UiCultureScope _culture = new("pl-PL");
+
+    public void Dispose() => _culture.Dispose();
+
     [Fact]
     public void Discovers_wifi_ethernet_and_tailscale_addresses_with_selected_port()
     {

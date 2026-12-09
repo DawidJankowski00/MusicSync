@@ -16,6 +16,7 @@ namespace MusicSync.PcTray.Tests;
 /// </summary>
 public sealed class RealServerHostTests : IDisposable
 {
+    private readonly UiCultureScope _culture = new("pl-PL");
     private readonly TempDirectory _root = new("musicsync-tray-host-");
 
     private string ContentRoot => _root.Combine("app");
@@ -28,7 +29,11 @@ public sealed class RealServerHostTests : IDisposable
         Directory.CreateDirectory(UserConfig);
     }
 
-    public void Dispose() => _root.Dispose();
+    public void Dispose()
+    {
+        _root.Dispose();
+        _culture.Dispose();
+    }
 
     [Fact]
     public async Task Started_server_answers_health_and_logs_to_file_instead_of_console()

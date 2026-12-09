@@ -1,4 +1,5 @@
 using MusicSync.PcTray.Hosting;
+using MusicSync.PcTray.Resources;
 using MusicSync.PcTray.ViewModels;
 
 namespace MusicSync.PcTray.Forms;
@@ -54,7 +55,7 @@ internal sealed class ConfigurationForm : Form
     {
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
 
-        Text = "MusicSync — konfiguracja";
+        Text = TrayStrings.Get("Form_Title");
         Font = new Font("Segoe UI", 9.5f);
         _boldFont = new Font(Font, FontStyle.Bold);
         _monoFont = new Font("Consolas", 10.5f, FontStyle.Bold);
@@ -81,7 +82,7 @@ internal sealed class ConfigurationForm : Form
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
         // 1. Stan serwera i narzędzi
-        var statusGroup = CreateGroup("Stan serwera i narzędzi");
+        var statusGroup = CreateGroup(TrayStrings.Get("Form_GroupStatus"));
         var statusLayout = CreateInnerTable();
 
         var serverRow = new FlowLayoutPanel
@@ -131,14 +132,14 @@ internal sealed class ConfigurationForm : Form
         };
         _updateToolsButton = new Button
         {
-            Text = "Aktualizuj narzędzia",
+            Text = TrayStrings.Get("Form_ButtonUpdateTools"),
             AutoSize = true,
             Padding = new Padding(8, 3, 8, 3),
             Margin = new Padding(0, 0, 8, 0)
         };
         _refreshStatusButton = new Button
         {
-            Text = "Odśwież stan",
+            Text = TrayStrings.Get("Form_ButtonRefreshStatus"),
             AutoSize = true,
             Padding = new Padding(8, 3, 8, 3),
             Margin = new Padding(0, 0, 10, 0)
@@ -157,11 +158,11 @@ internal sealed class ConfigurationForm : Form
         statusGroup.Controls.Add(statusLayout);
 
         // 2. Klucz dostępu
-        var keyGroup = CreateGroup("Klucz dostępu");
+        var keyGroup = CreateGroup(TrayStrings.Get("Form_GroupKey"));
         var keyLayout = CreateInnerTable();
         keyLayout.Controls.Add(new Label
         {
-            Text = "Klucz chroni dostęp do serwera. Wpisz go w ustawieniach aplikacji MusicSync na telefonie.",
+            Text = TrayStrings.Get("Form_KeyHint"),
             AutoSize = true,
             MaximumSize = new Size(605, 0),
             ForeColor = SystemColors.ControlDarkDark,
@@ -188,14 +189,14 @@ internal sealed class ConfigurationForm : Form
         };
         _copyKeyButton = new Button
         {
-            Text = "Kopiuj",
+            Text = TrayStrings.Get("Form_ButtonCopy"),
             AutoSize = true,
             Padding = new Padding(8, 3, 8, 3),
             Margin = new Padding(0, 0, 6, 0)
         };
         _generateKeyButton = new Button
         {
-            Text = "Generuj nowy",
+            Text = TrayStrings.Get("Form_ButtonGenerateKey"),
             AutoSize = true,
             Padding = new Padding(8, 3, 8, 3),
             Margin = new Padding(0)
@@ -215,7 +216,7 @@ internal sealed class ConfigurationForm : Form
         keyGroup.Controls.Add(keyLayout);
 
         // 3. Adres dla telefonu i kod QR do sparowania
-        var addressGroup = CreateGroup("Adres dla telefonu");
+        var addressGroup = CreateGroup(TrayStrings.Get("Form_GroupAddress"));
         var addressContentGrid = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
@@ -230,7 +231,7 @@ internal sealed class ConfigurationForm : Form
         var addressLayout = CreateInnerTable();
         addressLayout.Controls.Add(new Label
         {
-            Text = "Zeskanuj kod QR w telefonie albo wpisz jeden z adresów ręcznie (Wi-Fi / kabel / Tailscale 100.x):",
+            Text = TrayStrings.Get("Form_AddressHint"),
             AutoSize = true,
             MaximumSize = new Size(425, 0),
             ForeColor = SystemColors.ControlDarkDark,
@@ -250,8 +251,8 @@ internal sealed class ConfigurationForm : Form
             Dock = DockStyle.Top,
             Margin = new Padding(0, 0, 0, 6)
         };
-        _addressesListView.Columns.Add("Połączenie", 205);
-        _addressesListView.Columns.Add("Adres do wpisania w telefonie", 230);
+        _addressesListView.Columns.Add(TrayStrings.Get("Form_ColumnConnection"), 205);
+        _addressesListView.Columns.Add(TrayStrings.Get("Form_ColumnAddress"), 230);
         addressLayout.Controls.Add(_addressesListView, 0, 1);
 
         var addressButtonRow = new FlowLayoutPanel
@@ -263,14 +264,14 @@ internal sealed class ConfigurationForm : Form
         };
         _copyAddressButton = new Button
         {
-            Text = "Kopiuj adres",
+            Text = TrayStrings.Get("Form_ButtonCopyAddress"),
             AutoSize = true,
             Padding = new Padding(8, 3, 8, 3),
             Margin = new Padding(0, 0, 8, 0)
         };
         _refreshAddressesButton = new Button
         {
-            Text = "Odśwież adresy",
+            Text = TrayStrings.Get("Form_ButtonRefreshAddresses"),
             AutoSize = true,
             Padding = new Padding(8, 3, 8, 3),
             Margin = new Padding(0, 0, 10, 0)
@@ -319,7 +320,7 @@ internal sealed class ConfigurationForm : Form
         addressGroup.Controls.Add(addressContentGrid);
 
         // 4. Ustawienia
-        var settingsGroup = CreateGroup("Ustawienia");
+        var settingsGroup = CreateGroup(TrayStrings.Get("Form_GroupSettings"));
         var settingsLayout = CreateInnerTable();
 
         var portRow = new FlowLayoutPanel
@@ -331,7 +332,7 @@ internal sealed class ConfigurationForm : Form
         };
         portRow.Controls.Add(new Label
         {
-            Text = "Port serwera:",
+            Text = TrayStrings.Get("Form_PortLabel"),
             AutoSize = true,
             Margin = new Padding(0, 5, 8, 0)
         });
@@ -352,13 +353,13 @@ internal sealed class ConfigurationForm : Form
 
         _autostartCheckBox = new CheckBox
         {
-            Text = "Uruchamiaj z Windows (po zalogowaniu, bez okna konsoli)",
+            Text = TrayStrings.Get("Form_CheckAutostart"),
             AutoSize = true,
             Margin = new Padding(0, 2, 0, 4)
         };
         _discoveryCheckBox = new CheckBox
         {
-            Text = "Pozwól telefonowi znaleźć ten komputer w sieci lokalnej",
+            Text = TrayStrings.Get("Form_CheckDiscovery"),
             AutoSize = true,
             Margin = new Padding(0, 2, 0, 4)
         };
@@ -388,7 +389,7 @@ internal sealed class ConfigurationForm : Form
 
         footer.Controls.Add(new Label
         {
-            Text = "Po zapisaniu serwer uruchomi się ponownie z nowymi ustawieniami.",
+            Text = TrayStrings.Get("Form_FooterNote"),
             AutoSize = true,
             ForeColor = SystemColors.ControlDarkDark,
             Font = _smallFont,
@@ -397,14 +398,14 @@ internal sealed class ConfigurationForm : Form
 
         _saveButton = new Button
         {
-            Text = "Zapisz",
+            Text = TrayStrings.Get("Form_ButtonSave"),
             Width = 105,
             Height = 30,
             Margin = new Padding(0, 0, 8, 0)
         };
         _cancelButton = new Button
         {
-            Text = "Anuluj",
+            Text = TrayStrings.Get("Form_ButtonCancel"),
             Width = 95,
             Height = 30,
             DialogResult = DialogResult.Cancel,
@@ -581,8 +582,8 @@ internal sealed class ConfigurationForm : Form
                 _ => Color.FromArgb(0x9E, 0x9E, 0x9E)
             };
             _serverStatusLabel.Text = _viewModel.ServerStatusText;
-            _spotDlLabel.Text = "Silnik spotDL (yt-dlp + FFmpeg): " + _viewModel.SpotDlStatusText;
-            _spotifyDirectLabel.Text = "Silnik Spotify Direct: " + _viewModel.SpotifyDirectStatusText;
+            _spotDlLabel.Text = TrayStrings.Format("Form_SpotDlPrefix", _viewModel.SpotDlStatusText);
+            _spotifyDirectLabel.Text = TrayStrings.Format("Form_SpotifyDirectPrefix", _viewModel.SpotifyDirectStatusText);
 
             _updateToolsButton.Enabled = _viewModel.CanUpdateTools;
             _refreshStatusButton.Enabled = !_viewModel.IsUpdatingTools;
@@ -662,7 +663,7 @@ internal sealed class ConfigurationForm : Form
         if (_viewModel.Addresses.Count == 0)
         {
             _addressFeedbackLabel.ForeColor = Color.FromArgb(0x9A, 0x4A, 0x00);
-            _addressFeedbackLabel.Text = "Nie wykryto aktywnej sieci Wi-Fi, kabla ani Tailscale.";
+            _addressFeedbackLabel.Text = TrayStrings.Get("Form_NoNetworkAddress");
         }
         else if (_transientAddressNotice is not null)
         {
@@ -686,7 +687,7 @@ internal sealed class ConfigurationForm : Form
         else
         {
             _portFeedbackLabel.ForeColor = SystemColors.ControlDarkDark;
-            _portFeedbackLabel.Text = "(domyślnie 5222; zakres 1–65535)";
+            _portFeedbackLabel.Text = TrayStrings.Get("Form_PortHint");
         }
     }
 
@@ -710,7 +711,7 @@ internal sealed class ConfigurationForm : Form
             ReplaceQrImage(null);
             _lastQrPayload = null;
             _qrCaptionLabel.ForeColor = Color.FromArgb(0x9A, 0x4A, 0x00);
-            _qrCaptionLabel.Text = "Popraw port serwera, aby wygenerować kod QR.";
+            _qrCaptionLabel.Text = TrayStrings.Get("Form_QrInvalidPort");
             return;
         }
 
@@ -721,7 +722,7 @@ internal sealed class ConfigurationForm : Form
             ReplaceQrImage(null);
             _lastQrPayload = null;
             _qrCaptionLabel.ForeColor = Color.FromArgb(0x9A, 0x4A, 0x00);
-            _qrCaptionLabel.Text = error ?? "Brak danych do kodu QR.";
+            _qrCaptionLabel.Text = error ?? TrayStrings.Get("Form_QrMissingData");
             return;
         }
 
@@ -733,7 +734,7 @@ internal sealed class ConfigurationForm : Form
         }
 
         _qrCaptionLabel.ForeColor = SystemColors.ControlDarkDark;
-        _qrCaptionLabel.Text = "Zeskanuj w telefonie\n(Ustawienia → Skanuj kod QR)";
+        _qrCaptionLabel.Text = TrayStrings.Get("Form_QrScanCaption");
     }
 
     private string? GetSelectedAddressUrl()
@@ -770,7 +771,7 @@ internal sealed class ConfigurationForm : Form
         }
 
         Clipboard.SetText(key);
-        _transientKeyNotice = "Skopiowano klucz do schowka.";
+        _transientKeyNotice = TrayStrings.Get("Form_KeyCopied");
         SyncFromViewModel();
     }
 
@@ -783,7 +784,7 @@ internal sealed class ConfigurationForm : Form
 
         var url = _addressesListView.SelectedItems[0].SubItems[1].Text;
         Clipboard.SetText(url);
-        _transientAddressNotice = "Skopiowano adres: " + url;
+        _transientAddressNotice = TrayStrings.Format("Form_AddressCopied", url);
         SyncFromViewModel();
     }
 

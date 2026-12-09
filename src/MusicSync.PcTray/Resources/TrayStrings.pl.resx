@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AddressKind_Ethernet" xml:space="preserve">
+    <value>Kabel sieciowy (Ethernet)</value>
+  </data>
+  <data name="AddressKind_Other" xml:space="preserve">
+    <value>Sieć ({0})</value>
+  </data>
+  <data name="AddressKind_Tailscale" xml:space="preserve">
+    <value>Tailscale (dostęp spoza domu)</value>
+  </data>
+  <data name="AddressKind_WiFi" xml:space="preserve">
+    <value>Wi-Fi</value>
+  </data>
+  <data name="AlreadyRunningMessage" xml:space="preserve">
+    <value>Program MusicSync Server już działa w zasobniku obok zegara.</value>
+  </data>
+  <data name="ApiKey_EmptyError" xml:space="preserve">
+    <value>Klucz dostępu nie może być pusty. Kliknij „Generuj nowy”, aby go utworzyć.</value>
+  </data>
+  <data name="ApiKey_WhitespaceError" xml:space="preserve">
+    <value>Klucz dostępu nie może zawierać spacji ani znaków specjalnych.</value>
+  </data>
+  <data name="AppName" xml:space="preserve">
+    <value>MusicSync Server</value>
+  </data>
+  <data name="Form_AddressCopied" xml:space="preserve">
+    <value>Skopiowano adres: {0}</value>
+  </data>
+  <data name="Form_AddressHint" xml:space="preserve">
+    <value>Zeskanuj kod QR w telefonie albo wpisz jeden z adresów ręcznie (Wi-Fi / kabel / Tailscale 100.x):</value>
+  </data>
+  <data name="Form_ButtonCancel" xml:space="preserve">
+    <value>Anuluj</value>
+  </data>
+  <data name="Form_ButtonCopy" xml:space="preserve">
+    <value>Kopiuj</value>
+  </data>
+  <data name="Form_ButtonCopyAddress" xml:space="preserve">
+    <value>Kopiuj adres</value>
+  </data>
+  <data name="Form_ButtonGenerateKey" xml:space="preserve">
+    <value>Generuj nowy</value>
+  </data>
+  <data name="Form_ButtonRefreshAddresses" xml:space="preserve">
+    <value>Odśwież adresy</value>
+  </data>
+  <data name="Form_ButtonRefreshStatus" xml:space="preserve">
+    <value>Odśwież stan</value>
+  </data>
+  <data name="Form_ButtonSave" xml:space="preserve">
+    <value>Zapisz</value>
+  </data>
+  <data name="Form_ButtonUpdateTools" xml:space="preserve">
+    <value>Aktualizuj narzędzia</value>
+  </data>
+  <data name="Form_CheckAutostart" xml:space="preserve">
+    <value>Uruchamiaj z Windows (po zalogowaniu, bez okna konsoli)</value>
+  </data>
+  <data name="Form_CheckDiscovery" xml:space="preserve">
+    <value>Pozwól telefonowi znaleźć ten komputer w sieci lokalnej</value>
+  </data>
+  <data name="Form_ColumnAddress" xml:space="preserve">
+    <value>Adres do wpisania w telefonie</value>
+  </data>
+  <data name="Form_ColumnConnection" xml:space="preserve">
+    <value>Połączenie</value>
+  </data>
+  <data name="Form_FooterNote" xml:space="preserve">
+    <value>Po zapisaniu serwer uruchomi się ponownie z nowymi ustawieniami.</value>
+  </data>
+  <data name="Form_GroupAddress" xml:space="preserve">
+    <value>Adres dla telefonu</value>
+  </data>
+  <data name="Form_GroupKey" xml:space="preserve">
+    <value>Klucz dostępu</value>
+  </data>
+  <data name="Form_GroupSettings" xml:space="preserve">
+    <value>Ustawienia</value>
+  </data>
+  <data name="Form_GroupStatus" xml:space="preserve">
+    <value>Stan serwera i narzędzi</value>
+  </data>
+  <data name="Form_KeyCopied" xml:space="preserve">
+    <value>Skopiowano klucz do schowka.</value>
+  </data>
+  <data name="Form_KeyHint" xml:space="preserve">
+    <value>Klucz chroni dostęp do serwera. Wpisz go w ustawieniach aplikacji MusicSync na telefonie.</value>
+  </data>
+  <data name="Form_NoNetworkAddress" xml:space="preserve">
+    <value>Nie wykryto aktywnej sieci Wi-Fi, kabla ani Tailscale.</value>
+  </data>
+  <data name="Form_PortHint" xml:space="preserve">
+    <value>(domyślnie 5222; zakres 1–65535)</value>
+  </data>
+  <data name="Form_PortLabel" xml:space="preserve">
+    <value>Port serwera:</value>
+  </data>
+  <data name="Form_QrInvalidPort" xml:space="preserve">
+    <value>Popraw port serwera, aby wygenerować kod QR.</value>
+  </data>
+  <data name="Form_QrMissingData" xml:space="preserve">
+    <value>Brak danych do kodu QR.</value>
+  </data>
+  <data name="Form_QrScanCaption" xml:space="preserve">
+    <value>Zeskanuj w telefonie
+(Ustawienia → Skanuj kod QR)</value>
+  </data>
+  <data name="Form_SpotDlPrefix" xml:space="preserve">
+    <value>Silnik spotDL (yt-dlp + FFmpeg): {0}</value>
+  </data>
+  <data name="Form_SpotifyDirectPrefix" xml:space="preserve">
+    <value>Silnik Spotify Direct: {0}</value>
+  </data>
+  <data name="Form_Title" xml:space="preserve">
+    <value>MusicSync — konfiguracja</value>
+  </data>
+  <data name="Host_BrokenConfig" xml:space="preserve">
+    <value>Plik konfiguracji jest uszkodzony. Otwórz Konfigurację i zapisz ustawienia ponownie. ({0})</value>
+  </data>
+  <data name="Host_FailedGeneric" xml:space="preserve">
+    <value>Serwer nie wystartował: {0}</value>
+  </data>
+  <data name="Host_MissingApiKey" xml:space="preserve">
+    <value>Brak klucza dostępu. Otwórz Konfigurację, wygeneruj klucz i wpisz go w telefonie.</value>
+  </data>
+  <data name="Host_PortInUse" xml:space="preserve">
+    <value>Port serwera jest zajęty przez inny program (albo serwer już działa w innym oknie). Zmień port w Konfiguracji albo zamknij drugi serwer.</value>
+  </data>
+  <data name="Host_Running" xml:space="preserve">
+    <value>Serwer działa.</value>
+  </data>
+  <data name="Host_Starting" xml:space="preserve">
+    <value>Uruchamianie serwera…</value>
+  </data>
+  <data name="Pairing_IPv4Only" xml:space="preserve">
+    <value>Kod QR obsługuje wyłącznie numeryczny adres IPv4 (LAN lub Tailscale).</value>
+  </data>
+  <data name="Pairing_InvalidHttpUrl" xml:space="preserve">
+    <value>Kod QR wymaga adresu serwera w formacie http://&lt;IPv4&gt;:&lt;port&gt;.</value>
+  </data>
+  <data name="Pairing_KeyInvalidChars" xml:space="preserve">
+    <value>Klucz dostępu nie może zawierać spacji ani znaków kontrolnych.</value>
+  </data>
+  <data name="Pairing_KeyTooLong" xml:space="preserve">
+    <value>Klucz dostępu jest zbyt długi do zakodowania w QR.</value>
+  </data>
+  <data name="Pairing_MissingKey" xml:space="preserve">
+    <value>Podaj klucz dostępu, aby wygenerować kod QR.</value>
+  </data>
+  <data name="Pairing_NoAddress" xml:space="preserve">
+    <value>Brak adresu sieciowego serwera do wygenerowania kodu QR.</value>
+  </data>
+  <data name="Pairing_PrivateRangeOnly" xml:space="preserve">
+    <value>Kod QR może zawierać tylko prywatny adres sieci LAN lub adres Tailscale (100.64.0.0/10).</value>
+  </data>
+  <data name="Pairing_UrlExtraParts" xml:space="preserve">
+    <value>Adres serwera w kodzie QR nie może zawierać ścieżki, zapytania ani danych logowania.</value>
+  </data>
+  <data name="StartupFailedMessage" xml:space="preserve">
+    <value>Nie udało się uruchomić MusicSync Server: {0}</value>
+  </data>
+  <data name="TrayAutostartError" xml:space="preserve">
+    <value>Nie udało się zmienić uruchamiania z Windows: {0}</value>
+  </data>
+  <data name="TrayMenu_Autostart" xml:space="preserve">
+    <value>Uruchamiaj z Windows</value>
+  </data>
+  <data name="TrayMenu_Configuration" xml:space="preserve">
+    <value>Konfiguracja…</value>
+  </data>
+  <data name="TrayMenu_Exit" xml:space="preserve">
+    <value>Zakończ</value>
+  </data>
+  <data name="TrayMenu_OpenLogs" xml:space="preserve">
+    <value>Otwórz folder logów</value>
+  </data>
+  <data name="TrayMenu_Restart" xml:space="preserve">
+    <value>Uruchom ponownie serwer</value>
+  </data>
+  <data name="TraySecondInstanceText" xml:space="preserve">
+    <value>Program jest w zasobniku obok zegara. Kliknij ikonę prawym przyciskiem, żeby zobaczyć menu.</value>
+  </data>
+  <data name="TraySecondInstanceTitle" xml:space="preserve">
+    <value>MusicSync Server już działa</value>
+  </data>
+  <data name="TrayStatus_FailedBalloonTitle" xml:space="preserve">
+    <value>MusicSync Server nie działa</value>
+  </data>
+  <data name="TrayStatus_FailedTooltip" xml:space="preserve">
+    <value>{0} — błąd: {1}</value>
+  </data>
+  <data name="TrayStatus_MissingKeyBalloonTitle" xml:space="preserve">
+    <value>MusicSync Server: brak klucza</value>
+  </data>
+  <data name="TrayStatus_MissingKeyTooltip" xml:space="preserve">
+    <value>{0} — brak klucza dostępu</value>
+  </data>
+  <data name="TrayStatus_PortSuffix" xml:space="preserve">
+    <value> (port {0})</value>
+  </data>
+  <data name="TrayStatus_RunningTooltip" xml:space="preserve">
+    <value>{0} — działa{1}</value>
+  </data>
+  <data name="TrayStatus_StartingTooltip" xml:space="preserve">
+    <value>{0} — uruchamianie…</value>
+  </data>
+  <data name="TrayStatus_StoppedTooltip" xml:space="preserve">
+    <value>{0} — zatrzymany</value>
+  </data>
+  <data name="Vm_CorruptedConfigWarning" xml:space="preserve">
+    <value>Istniejący plik konfiguracji był uszkodzony. Po kliknięciu „Zapisz” zostanie nadpisany nowymi ustawieniami.</value>
+  </data>
+  <data name="Vm_EngineCheckFailed" xml:space="preserve">
+    <value>nie udało się sprawdzić ({0})</value>
+  </data>
+  <data name="Vm_EngineChecking" xml:space="preserve">
+    <value>Sprawdzanie…</value>
+  </data>
+  <data name="Vm_EngineReady" xml:space="preserve">
+    <value>gotowy</value>
+  </data>
+  <data name="Vm_EngineSpotDlMissing" xml:space="preserve">
+    <value>niedostępny (pobieranie w tle lub brak w PATH)</value>
+  </data>
+  <data name="Vm_EngineSpotifyDirectOptional" xml:space="preserve">
+    <value>nieskonfigurowany (opcjonalny)</value>
+  </data>
+  <data name="Vm_EngineUnavailableStopped" xml:space="preserve">
+    <value>niedostępny (serwer nie działa)</value>
+  </data>
+  <data name="Vm_EngineUnknown" xml:space="preserve">
+    <value>nieznany</value>
+  </data>
+  <data name="Vm_KeyWarning" xml:space="preserve">
+    <value>Uwaga: po zmianie klucza musisz wpisać go ponownie w aplikacji na telefonie.</value>
+  </data>
+  <data name="Vm_LocalOverrideWarning" xml:space="preserve">
+    <value>Uwaga: plik „{0}” obok programu nadpisuje ustawienia użytkownika.</value>
+  </data>
+  <data name="Vm_PortError" xml:space="preserve">
+    <value>Port musi być liczbą całkowitą z zakresu od 1 do 65535.</value>
+  </data>
+  <data name="Vm_SaveError" xml:space="preserve">
+    <value>Nie udało się zapisać ustawień: {0}</value>
+  </data>
+  <data name="Vm_StatusFailed" xml:space="preserve">
+    <value>Serwer nie działa.</value>
+  </data>
+  <data name="Vm_StatusMissingKey" xml:space="preserve">
+    <value>Brak klucza dostępu.</value>
+  </data>
+  <data name="Vm_StatusRunning" xml:space="preserve">
+    <value>Serwer działa</value>
+  </data>
+  <data name="Vm_StatusStarting" xml:space="preserve">
+    <value>Uruchamianie serwera…</value>
+  </data>
+  <data name="Vm_StatusStopped" xml:space="preserve">
+    <value>Serwer jest zatrzymany.</value>
+  </data>
+  <data name="Vm_ToolUpdateCancelled" xml:space="preserve">
+    <value>Przerwano podgląd aktualizacji.</value>
+  </data>
+  <data name="Vm_ToolUpdateException" xml:space="preserve">
+    <value>Nie udało się zaktualizować narzędzi: {0}</value>
+  </data>
+  <data name="Vm_ToolUpdateFailed" xml:space="preserve">
+    <value>Aktualizacja nie powiodła się: {0}</value>
+  </data>
+  <data name="Vm_ToolUpdateInProgress" xml:space="preserve">
+    <value>Trwa aktualizacja yt-dlp i spotDL w tle…</value>
+  </data>
+  <data name="Vm_ToolUpdateSucceeded" xml:space="preserve">
+    <value>Narzędzia zostały zaktualizowane.</value>
+  </data>
+  <data name="Vm_ToolUpdateUnknownError" xml:space="preserve">
+    <value>nieznany błąd.</value>
+  </data>
+</root>
