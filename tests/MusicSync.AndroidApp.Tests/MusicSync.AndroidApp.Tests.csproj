@@ -22,6 +22,7 @@
 
   <ItemGroup>
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\ShareLink*.cs" Link="Services\%(Filename)%(Extension)" />
+    <Compile Include="..\..\src\MusicSync.AndroidApp\Services\Pairing*.cs" Link="Services\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\SyncApiClient.cs" Link="Services\SyncApiClient.cs" />
     <!-- Wyszukiwanie serwera w Wi-Fi (MS-57): logika bez MAUI, testowana z atrapą transportu UDP. -->
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\ServerDiscovery*.cs" Link="Services\%(Filename)%(Extension)" />

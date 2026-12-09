@@ -2,6 +2,7 @@
 using MusicSync.AndroidApp.Services;
 using MusicSync.AndroidApp.ViewModels;
 using MusicSync.AndroidApp.Views;
+using ZXing.Net.Maui.Controls;
 
 namespace MusicSync.AndroidApp;
 
@@ -25,6 +26,7 @@ public static class MauiProgram
 		var builder = MauiApp.CreateBuilder();
 		builder
 			.UseMauiApp<App>()
+			.UseBarcodeReader()
 			.ConfigureFonts(fonts =>
 			{
 				fonts.AddFont("OpenSans-Regular.ttf", "OpenSansRegular");
