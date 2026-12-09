@@ -239,7 +239,10 @@ public sealed class ToolBootstrapperTests : IAsyncLifetime
         YtDlpDownloadUrl = server.YtDlpUrl,
         YtDlpChecksumsUrl = server.YtDlpChecksumsUrl,
         FfmpegDownloadUrl = server.FfmpegUrl,
-        FfmpegChecksumsUrl = server.FfmpegChecksumsUrl
+        FfmpegChecksumsUrl = server.FfmpegChecksumsUrl,
+        // Te testy sprawdzają ścieżkę pip; samodzielny spotDL ma własne testy (StandaloneSpotDlTests).
+        SpotDlStandaloneDownload = false,
+        SpotDlLatestReleaseApiUrl = server.SpotDlApiUrl
     };
 
     private sealed class FakeToolProcessRunner : IToolProcessRunner

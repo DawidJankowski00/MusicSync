@@ -9,7 +9,7 @@ namespace MusicSync.PcServer.Services;
 /// Wykrywa narzędzia CLI (yt-dlp, FFmpeg, spotDL), pobiera brakujące binaria z weryfikacją SHA-256
 /// i uruchamia ich aktualizacje.
 /// </summary>
-public sealed class ToolBootstrapper : IToolUpdateRunner
+public sealed partial class ToolBootstrapper : IToolUpdateRunner
 {
     private static readonly string[] YtDlpLocalCandidates = ["yt-dlp.exe", "yt-dlp"];
     private static readonly string[] YtDlpPathNames = ["yt-dlp.exe", "yt-dlp"];
@@ -42,12 +42,18 @@ public sealed class ToolBootstrapper : IToolUpdateRunner
     };
 
     private const string MissingSpotDlMessage =
-        "spotDL nie został znaleziony w tools/ ani w PATH. Zainstaluj Python 3.10+ oraz uruchom: pip install spotdl";
+        "Nie znaleziono programu spotDL. Zainstaluj Python 3.10+ i uruchom: pip install spotdl";
+
+    private const string MissingSpotDlStandaloneMessage =
+        "Nie znaleziono programu spotDL. Serwer pobiera go sam przy starcie (potrzebny internet, ok. 50 MB); " +
+        "możesz też kliknąć Aktualizuj narzędzia albo uruchomić serwer ponownie.";
 
     private readonly HttpClient _httpClient;
     private readonly ToolBootstrapperOptions _options;
     private readonly IToolProcessRunner _processRunner;
     private readonly ILogger<ToolBootstrapper> _logger;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, ProbeCacheEntry> _probeCache =
+        new(StringComparer.OrdinalIgnoreCase);
 
     public ToolBootstrapper(
         HttpClient httpClient,
@@ -84,7 +90,7 @@ public sealed class ToolBootstrapper : IToolUpdateRunner
             SpotDlLocalCandidates,
             SpotDlPathNames,
             SpotDlVersionArgs,
-            missingMessage: MissingSpotDlMessage,
+            missingMessage: _options.SpotDlStandaloneDownload ? MissingSpotDlStandaloneMessage : MissingSpotDlMessage,
             cancellationToken).ConfigureAwait(false);
 
         return new ToolBootstrapReport(ytDlp, ffmpeg, spotDl);
@@ -109,9 +115,14 @@ public sealed class ToolBootstrapper : IToolUpdateRunner
             ffmpeg = await DownloadFfmpegAsync(cancellationToken).ConfigureAwait(false);
         }
 
+        if (!spotDl.IsAvailable && _options.SpotDlStandaloneDownload)
+        {
+            spotDl = await TryDownloadStandaloneSpotDlAsync(cancellationToken).ConfigureAwait(false);
+        }
+
         if (!spotDl.IsAvailable)
         {
-            _logger.LogWarning("{Message}", MissingSpotDlMessage);
+            _logger.LogWarning("{Message}", spotDl.Message);
         }
 
         return new ToolBootstrapReport(ytDlp, ffmpeg, spotDl);
@@ -131,6 +142,14 @@ public sealed class ToolBootstrapper : IToolUpdateRunner
             ["-U"],
             missingHint: "yt-dlp nie jest dostępny w tools/ ani w PATH.",
             cancellationToken).ConfigureAwait(false);
+
+        // Samodzielny spotDL (z tools/ albo jeszcze brak) podmieniamy na nowszy plik z wydań spotDL;
+        // spotDL znaleziony w PATH to instalacja przez pip, więc dalej aktualizuje go pip.
+        if (_options.SpotDlStandaloneDownload && detected.SpotDl.Source != ToolSource.SystemPath)
+        {
+            var standaloneResult = await UpdateStandaloneSpotDlAsync(detected.SpotDl, cancellationToken).ConfigureAwait(false);
+            return new ToolUpdateReport(ytDlpResult, standaloneResult);
+        }
 
         var pipExecutable = FindExecutableInPath(PipPathNames) ?? "pip";
         var spotDlResult = await RunUpdateCommandAsync(
@@ -194,6 +213,18 @@ public sealed class ToolBootstrapper : IToolUpdateRunner
             return null;
         }
 
+        var fullPath = Path.GetFullPath(executablePath);
+        var stamp = GetFileStamp(fullPath);
+
+        // Samodzielne exe (spotDL, yt-dlp) startują po kilka sekund, a /api/health sprawdza narzędzia przy każdym
+        // zapytaniu. Wersję niezmienionego pliku pamiętamy; nowy lub podmieniony plik jest sprawdzany od nowa.
+        if (stamp is not null &&
+            _probeCache.TryGetValue(fullPath, out var cached) &&
+            cached.Stamp == stamp.Value)
+        {
+            return new ToolInfo(toolName, IsAvailable: true, fullPath, cached.Version, source);
+        }
+
         try
         {
             var output = await _processRunner.RunAsync(executablePath, versionArgs, workingDirectory: null, cancellationToken)
@@ -202,11 +233,17 @@ public sealed class ToolBootstrapper : IToolUpdateRunner
             if (output.ExitCode != 0)
             {
                 _logger.LogDebug("Probing {Tool} at {Path} exited with {ExitCode}.", toolName, executablePath, output.ExitCode);
+                _probeCache.TryRemove(fullPath, out _);
                 return null;
             }
 
             var version = ExtractFirstLine(output.StandardOutput) ?? ExtractFirstLine(output.StandardError);
-            return new ToolInfo(toolName, IsAvailable: true, Path.GetFullPath(executablePath), version, source);
+            if (stamp is not null)
+            {
+                _probeCache[fullPath] = new ProbeCacheEntry(stamp.Value, version);
+            }
+
+            return new ToolInfo(toolName, IsAvailable: true, fullPath, version, source);
         }
         catch (Exception ex) when (ex is Win32Exception or FileNotFoundException or UnauthorizedAccessException)
         {
@@ -432,6 +469,21 @@ public sealed class ToolBootstrapper : IToolUpdateRunner
 
         return $"{stdout.Trim()}{Environment.NewLine}{stderr.Trim()}";
     }
+
+    private static (DateTime WriteTimeUtc, long Length)? GetFileStamp(string path)
+    {
+        try
+        {
+            var info = new FileInfo(path);
+            return info.Exists ? (info.LastWriteTimeUtc, info.Length) : null;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return null;
+        }
+    }
+
+    private sealed record ProbeCacheEntry((DateTime WriteTimeUtc, long Length) Stamp, string? Version);
 
     private static void DeleteIfExists(string path)
     {

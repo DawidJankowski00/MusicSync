@@ -233,7 +233,15 @@ public sealed class SpotifyDirectHealthAndConfigTests : IDisposable
         protected override void ConfigureWebHost(IWebHostBuilder builder)
         {
             builder.ConfigureAppConfiguration((_, configuration) =>
-                configuration.AddLocalMusicSyncSettings(localSettingsPath));
+            {
+                configuration.AddLocalMusicSyncSettings(localSettingsPath);
+                // Test nie może pobierać prawdziwych narzędzi z GitHuba do katalogu testów.
+                configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Tools:DownloadMissingOnStartup"] = "false",
+                    ["Tools:SpotDlStandaloneDownload"] = "false"
+                });
+            });
         }
     }
 }

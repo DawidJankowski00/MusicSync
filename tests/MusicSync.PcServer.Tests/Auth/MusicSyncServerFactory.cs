@@ -35,6 +35,8 @@ internal sealed class MusicSyncServerFactory : WebApplicationFactory<Program>
         {
             ["Server:SpotifyDirectConfigured"] = spotifyDirectAvailable ? "true" : "false",
             ["Tools:SearchPath"] = "false",
+            ["Tools:DownloadMissingOnStartup"] = "false",
+            ["Tools:SpotDlStandaloneDownload"] = "false",
             ["Tools:ToolsDirectory"] = Path.Combine(
                 Path.GetTempPath(),
                 "musicsync-server-tests-" + Guid.NewGuid().ToString("N"))
@@ -94,6 +96,8 @@ internal sealed class MusicSyncServerFactory : WebApplicationFactory<Program>
                 ["Server:Port"] = string.Empty,
                 ["Server:WorkDirectory"] = Path.Combine(tempRoot, "downloads"),
                 ["Tools:SearchPath"] = "false",
+                ["Tools:DownloadMissingOnStartup"] = "false",
+                ["Tools:SpotDlStandaloneDownload"] = "false",
                 ["Tools:ToolsDirectory"] = Path.Combine(tempRoot, "tools")
             };
 
