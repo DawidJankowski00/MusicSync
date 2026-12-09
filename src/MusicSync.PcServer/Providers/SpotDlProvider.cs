@@ -296,7 +296,8 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
             return new DownloadResult(
                 DownloadOutcome.Failed,
                 0,
-                $"Nie znaleziono programu '{executablePath}'. Zainstaluj Python 3.10+ oraz uruchom: pip install spotdl");
+                $"Nie znaleziono programu '{executablePath}'. Jeśli serwer właśnie pobiera spotDL w tle, " +
+                "spróbuj ponownie za chwilę. Możesz też zainstalować Python 3.10+ i uruchomić: pip install spotdl.");
         }
 
         var readyFiles = CountReadyAudioFiles(outputDirectory);

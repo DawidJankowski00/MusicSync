@@ -172,6 +172,33 @@ public sealed class SpotDlPipelineTests : IDisposable
         Assert.Equal(ffmpeg, runs[1].Arguments[ffmpegIndex + 1]);
     }
 
+    [Fact]
+    public async Task Explicit_spotdl_path_from_config_wins_over_the_tools_copy()
+    {
+        var toolsSpotDl = Path.Combine(ToolsDir, "spotdl.exe");
+        File.WriteAllText(toolsSpotDl, string.Empty);
+        var runner = new RecordingStreamingProcessRunner();
+        await using var baseFactory = new MusicSyncServerFactory(extraSettings: new Dictionary<string, string?>
+        {
+            ["Tools:ToolsDirectory"] = ToolsDir,
+            ["Server:WorkDirectory"] = Path.Combine(_root, "downloads"),
+            ["SpotDl:ExecutablePath"] = "spotdl"
+        });
+        await using var factory = baseFactory.WithWebHostBuilder(builder =>
+            builder.ConfigureTestServices(services =>
+            {
+                services.RemoveAll<IStreamingProcessRunner>();
+                services.AddSingleton<IStreamingProcessRunner>(runner);
+            }));
+        using var client = JobApi.CreateClient(factory);
+
+        var jobId = await JobApi.PostSpotDlJobAsync(client, PlaylistUrl);
+        var status = await JobApi.WaitForFinishAsync(client, jobId, TimeSpan.FromSeconds(30));
+
+        Assert.Equal(JobStatus.Completed, status.Status);
+        Assert.Equal("spotdl", Assert.Single(runner.Runs).FileName);
+    }
+
     private MusicSyncServerFactory CreateFactory()
     {
         var script = Path.Combine(_root, "fake-spotdl.ps1");

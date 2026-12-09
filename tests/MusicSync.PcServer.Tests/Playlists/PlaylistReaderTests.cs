@@ -77,6 +77,7 @@ public sealed class PlaylistReaderTests
         var ex = await Assert.ThrowsAsync<PlaylistReadException>(() => reader.ReadAsync(SpotdlSaveFixtures.PlaylistUrl));
 
         Assert.Contains("pip install spotdl", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("spróbuj ponownie za chwilę", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]

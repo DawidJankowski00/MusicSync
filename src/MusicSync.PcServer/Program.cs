@@ -95,18 +95,23 @@ public partial class Program
         // Sekcja SpotDl w appsettings(.Local).json może nadpisać program i FFmpeg; bez niej używane są
         // spotdl/FFmpeg z katalogu tools/ (jeśli tam są), a w przeciwnym razie z PATH. Ścieżki są
         // ustalane przy każdym zadaniu, bo narzędzia mogą zostać pobrane w tle już po starcie.
-        var spotDlExecutableIsExplicit = !string.IsNullOrWhiteSpace(
-            builder.Configuration[
-                $"{SpotDlProviderOptions.SectionName}:{nameof(SpotDlProviderOptions.ExecutablePath)}"]);
         builder.Services.AddSingleton(sp =>
         {
             var section = sp.GetRequiredService<IConfiguration>().GetSection(SpotDlProviderOptions.SectionName);
             return section.Get<SpotDlProviderOptions>() ?? new SpotDlProviderOptions();
         });
-        builder.Services.AddSingleton(sp => new SpotDlToolPathResolver(
-            sp.GetRequiredService<SpotDlProviderOptions>(),
-            sp.GetRequiredService<IOptions<ToolBootstrapperOptions>>().Value.ToolsDirectory,
-            spotDlExecutableIsExplicit));
+        builder.Services.AddSingleton(sp =>
+        {
+            var configuration = sp.GetRequiredService<IConfiguration>();
+            var explicitExecutablePath = !string.IsNullOrWhiteSpace(
+                configuration[
+                    $"{SpotDlProviderOptions.SectionName}:{nameof(SpotDlProviderOptions.ExecutablePath)}"]);
+
+            return new SpotDlToolPathResolver(
+                sp.GetRequiredService<SpotDlProviderOptions>(),
+                sp.GetRequiredService<IOptions<ToolBootstrapperOptions>>().Value.ToolsDirectory,
+                explicitExecutablePath);
+        });
         builder.Services.AddKeyedSingleton<IDownloadProvider>(DownloadEngine.SpotDl, (sp, _) =>
             new SpotDlProvider(
                 sp.GetRequiredService<SpotDlProviderOptions>(),

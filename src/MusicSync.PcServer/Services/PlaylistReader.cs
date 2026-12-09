@@ -133,7 +133,8 @@ public sealed partial class PlaylistReader : IPlaylistReader
             {
                 _logger.LogWarning(ex, "Nie udało się uruchomić spotDL ({Executable}).", toolPaths.ExecutablePath);
                 throw new PlaylistReadException(
-                    $"Nie znaleziono programu '{toolPaths.ExecutablePath}'. Zainstaluj Python 3.10+ oraz uruchom: pip install spotdl", ex);
+                    $"Nie znaleziono programu '{toolPaths.ExecutablePath}'. Jeśli serwer właśnie pobiera spotDL w tle, " +
+                    "spróbuj ponownie za chwilę. Możesz też zainstalować Python 3.10+ i uruchomić: pip install spotdl.", ex);
             }
 
             string[] output;
