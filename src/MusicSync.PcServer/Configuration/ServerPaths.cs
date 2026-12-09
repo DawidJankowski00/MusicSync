@@ -37,14 +37,11 @@ public static class ServerPaths
     public static string GetUserSettingsFilePath(string? configDirectory = null) =>
         Path.Combine(GetConfigDirectory(configDirectory), LocalSettingsFileName);
 
-    public static string GetDefaultLocalAppDataDownloadsDirectory(string? localAppDataRoot = null)
-    {
-        var root = string.IsNullOrWhiteSpace(localAppDataRoot)
-            ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
-            : localAppDataRoot;
+    public static string GetDefaultLocalAppDataDownloadsDirectory(string? localAppDataRoot = null) =>
+        GetDefaultLocalAppDataSubdirectory("downloads", localAppDataRoot);
 
-        return Path.Combine(root, AppFolderName, "downloads");
-    }
+    public static string GetDefaultLocalAppDataToolsDirectory(string? localAppDataRoot = null) =>
+        GetDefaultLocalAppDataSubdirectory("tools", localAppDataRoot);
 
     /// <summary>
     /// Gdy katalog obok pliku wykonywalnego jest zapisywalny (wersja przenośna / uruchomienie deweloperskie),
@@ -54,12 +51,39 @@ public static class ServerPaths
     public static string ResolveDefaultWorkDirectory(
         string baseDirectory,
         string? localAppDataRoot = null,
-        Func<string, bool>? isWritable = null)
+        Func<string, bool>? isWritable = null) =>
+        ResolveDefaultUserWritableDirectory(baseDirectory, "downloads", localAppDataRoot, isWritable);
+
+    /// <summary>
+    /// Gdy katalog obok pliku wykonywalnego jest zapisywalny (wersja przenośna / uruchomienie deweloperskie),
+    /// domyślny katalog narzędzi (yt-dlp, FFmpeg, spotDL) to <c>&lt;baseDirectory&gt;\tools</c>. W przeciwnym razie
+    /// (np. instalacja w Program Files bez praw administratora) zwraca <c>%LOCALAPPDATA%\MusicSync\tools</c>.
+    /// </summary>
+    public static string ResolveDefaultToolsDirectory(
+        string baseDirectory,
+        string? localAppDataRoot = null,
+        Func<string, bool>? isWritable = null) =>
+        ResolveDefaultUserWritableDirectory(baseDirectory, "tools", localAppDataRoot, isWritable);
+
+    private static string GetDefaultLocalAppDataSubdirectory(string subDirectory, string? localAppDataRoot)
+    {
+        var root = string.IsNullOrWhiteSpace(localAppDataRoot)
+            ? Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData)
+            : localAppDataRoot;
+
+        return Path.Combine(root, AppFolderName, subDirectory);
+    }
+
+    private static string ResolveDefaultUserWritableDirectory(
+        string baseDirectory,
+        string subDirectory,
+        string? localAppDataRoot,
+        Func<string, bool>? isWritable)
     {
         var writable = (isWritable ?? IsDirectoryWritable)(baseDirectory);
         return writable && !string.IsNullOrWhiteSpace(baseDirectory)
-            ? Path.Combine(baseDirectory, "downloads")
-            : GetDefaultLocalAppDataDownloadsDirectory(localAppDataRoot);
+            ? Path.Combine(baseDirectory, subDirectory)
+            : GetDefaultLocalAppDataSubdirectory(subDirectory, localAppDataRoot);
     }
 
     /// <summary>

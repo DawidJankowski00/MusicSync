@@ -5,6 +5,13 @@ namespace MusicSync.PcServer.Services;
 /// </summary>
 public sealed class ToolBootstrapperOptions
 {
+    public const string SectionName = "Tools";
+
+    /// <summary>
+    /// Katalog, w którym przechowywane są yt-dlp, FFmpeg i spotDL. Gdy nie ustawiono jawnie w konfiguracji,
+    /// <see cref="Program.BuildApp"/> wylicza go przez <see cref="Configuration.ServerPaths.ResolveDefaultToolsDirectory"/>
+    /// (<c>&lt;exe&gt;\tools</c>, a gdy folder programu nie jest zapisywalny — <c>%LOCALAPPDATA%\MusicSync\tools</c>).
+    /// </summary>
     public string ToolsDirectory { get; set; } = Path.Combine(AppContext.BaseDirectory, "tools");
 
     public bool SearchPath { get; set; } = true;

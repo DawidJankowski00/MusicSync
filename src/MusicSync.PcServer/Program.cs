@@ -22,7 +22,8 @@ public partial class Program
         Action<WebApplicationBuilder>? configure = null,
         string? userConfigDirectory = null,
         string? exeDirectory = null,
-        string? localAppDataDirectory = null)
+        string? localAppDataDirectory = null,
+        Func<string, bool>? isDirectoryWritable = null)
     {
         var builder = options is null
             ? WebApplication.CreateBuilder(args)
@@ -54,13 +55,23 @@ public partial class Program
         {
             if (string.IsNullOrWhiteSpace(builder.Configuration[$"{ServerOptions.SectionName}:{nameof(ServerOptions.WorkDirectory)}"]))
             {
-                opts.WorkDirectory = ServerPaths.ResolveDefaultWorkDirectory(effectiveExeDir, localAppDataDirectory);
+                opts.WorkDirectory = ServerPaths.ResolveDefaultWorkDirectory(effectiveExeDir, localAppDataDirectory, isDirectoryWritable);
             }
         });
 
         builder.Services
             .AddOptions<ToolBootstrapperOptions>()
-            .Bind(builder.Configuration.GetSection("Tools"));
+            .Bind(builder.Configuration.GetSection(ToolBootstrapperOptions.SectionName))
+            .PostConfigure<IConfiguration>((opts, config) =>
+            {
+                if (string.IsNullOrWhiteSpace(config[$"{ToolBootstrapperOptions.SectionName}:{nameof(ToolBootstrapperOptions.ToolsDirectory)}"]))
+                {
+                    opts.ToolsDirectory = ServerPaths.ResolveDefaultToolsDirectory(
+                        effectiveExeDir,
+                        localAppDataDirectory,
+                        isDirectoryWritable);
+                }
+            });
 
         builder.Services.AddToolAutoUpdateOptions(builder.Configuration);
 
