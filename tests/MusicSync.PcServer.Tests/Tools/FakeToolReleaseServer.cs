@@ -34,16 +34,30 @@ internal sealed class FakeToolReleaseServer : IAsyncDisposable
         FfmpegZipPayload = ffmpegZipPayload;
         FfmpegExePayload = ffmpegExePayload;
         YtDlpSha256 = Convert.ToHexStringLower(SHA256.HashData(ytDlpPayload));
-        FfmpegZipSha256 = Convert.ToHexStringLower(SHA256.HashData(ffmpegZipPayload));
         SpotDlPayload = Encoding.UTF8.GetBytes("fake-spotdl-win32-exe-payload-" + SpotDlReleaseVersion);
     }
 
     public Uri BaseUri { get; }
     public byte[] YtDlpPayload { get; }
-    public byte[] FfmpegZipPayload { get; }
+    public byte[] FfmpegZipPayload { get; private set; }
     public byte[] FfmpegExePayload { get; }
     public string YtDlpSha256 { get; }
-    public string FfmpegZipSha256 { get; }
+    public string FfmpegZipSha256 => Convert.ToHexStringLower(SHA256.HashData(FfmpegZipPayload));
+
+    /// <summary>Podmienia archiwum FFmpeg (z poprawną sumą SHA-256) na zip z podanymi plikami.</summary>
+    public void UseFfmpegZip(params (string EntryPath, byte[] Bytes)[] entries)
+    {
+        using var ms = new MemoryStream();
+        using (var archive = new ZipArchive(ms, ZipArchiveMode.Create, leaveOpen: true))
+        {
+            foreach (var (entryPath, bytes) in entries)
+            {
+                WriteEntry(archive, entryPath, bytes);
+            }
+        }
+
+        FfmpegZipPayload = ms.ToArray();
+    }
 
     public string? YtDlpChecksumsOverride { get; set; }
     public string? FfmpegChecksumsOverride { get; set; }
