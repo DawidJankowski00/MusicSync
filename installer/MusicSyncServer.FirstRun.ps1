@@ -38,12 +38,32 @@ param(
     # Nadpisanie ścieżki ustawień używane tylko w testach (żeby nie dotykać profilu właściciela).
     [string]$SettingsPath = '',
 
+    # Język komunikatów z instalatora Inno Setup (ActiveLanguage: english lub polish).
+    [string]$Language = 'english',
+
     [switch]$SkipAutostart,
 
     [switch]$SkipLaunch
 )
 
 $ErrorActionPreference = 'Stop'
+
+$script:UsePolishMessages = $Language -match '^(?i)(pl|polish)$'
+
+function Get-FirstRunMessage {
+    param(
+        [Parameter(Mandatory = $true)]
+        [string]$English,
+        [Parameter(Mandatory = $true)]
+        [string]$Polish
+    )
+
+    if ($script:UsePolishMessages) {
+        return $Polish
+    }
+
+    return $English
+}
 
 function Send-MusicSyncActivate {
     # Czeka, aż działający program utworzy zdarzenie aktywacji, i ustawia je. Zwraca $false po czasie.
@@ -157,12 +177,18 @@ function Read-SettingsObject {
     catch {
         # Nie niszczymy ręcznie edytowanego pliku, którego nie umiemy scalić. Serwer pokaże błąd,
         # a użytkownik może poprawić plik; instalator nadal kończy się poprawnie.
-        Write-Warning "Nie można scalić istniejącego pliku ustawień '$Path': $($_.Exception.Message)"
+        $msg = (Get-FirstRunMessage `
+            -English "Could not merge existing settings file '{0}': {1}" `
+            -Polish "Nie można scalić istniejącego pliku ustawień '{0}': {1}") -f $Path, $_.Exception.Message
+        Write-Warning $msg
         return $null
     }
 
     if ($parsed -isnot [System.Management.Automation.PSCustomObject]) {
-        Write-Warning "Plik ustawień '$Path' nie zawiera obiektu JSON. Zostawiam go bez zmian."
+        $msg = (Get-FirstRunMessage `
+            -English "Settings file '{0}' does not contain a JSON object. Leaving it unchanged." `
+            -Polish "Plik ustawień '{0}' nie zawiera obiektu JSON. Zostawiam go bez zmian.") -f $Path
+        Write-Warning $msg
         return $null
     }
 
@@ -193,14 +219,18 @@ function Write-SettingsObject {
 
 if ([string]::IsNullOrWhiteSpace($SettingsPath)) {
     if ([string]::IsNullOrWhiteSpace($env:APPDATA)) {
-        throw 'Brak zmiennej środowiskowej APPDATA - nie można zapisać konfiguracji MusicSync.'
+        throw (Get-FirstRunMessage `
+            -English 'Missing APPDATA environment variable - cannot save MusicSync configuration.' `
+            -Polish 'Brak zmiennej środowiskowej APPDATA - nie można zapisać konfiguracji MusicSync.')
     }
 
     $SettingsPath = Join-Path (Join-Path $env:APPDATA 'MusicSync') 'appsettings.Local.json'
 }
 
 if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {
-    throw 'Brak zmiennej środowiskowej LOCALAPPDATA - nie można wskazać katalogu narzędzi MusicSync.'
+    throw (Get-FirstRunMessage `
+        -English 'Missing LOCALAPPDATA environment variable - cannot determine MusicSync tools directory.' `
+        -Polish 'Brak zmiennej środowiskowej LOCALAPPDATA - nie można wskazać katalogu narzędzi MusicSync.')
 }
 
 $settings = Read-SettingsObject -Path $SettingsPath
@@ -257,6 +287,9 @@ if (-not $SkipLaunch -and $Launch -eq '1') {
     # sygnale pokazuje okno konfiguracji. Czekamy, aż program je utworzy (zamiast stałej pauzy), i dajemy
     # sygnał. Tak instalator pokazuje konfigurację z wygenerowanym kluczem.
     if (-not (Send-MusicSyncActivate -Name ($SingleInstanceName + '.Activate') -TimeoutSeconds $LaunchTimeoutSeconds)) {
-        Write-Warning "Program nie zgłosił gotowości w ciągu $LaunchTimeoutSeconds s; okno konfiguracji otworzysz z menu ikony."
+        $msg = (Get-FirstRunMessage `
+            -English "MusicSync Server did not report ready within {0} s; open Configuration from the tray icon menu." `
+            -Polish "Program nie zgłosił gotowości w ciągu {0} s; okno konfiguracji otworzysz z menu ikony.") -f $LaunchTimeoutSeconds
+        Write-Warning $msg
     }
 }

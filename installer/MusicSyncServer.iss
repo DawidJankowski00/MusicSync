@@ -46,13 +46,37 @@ UsePreviousGroup=yes
 CloseApplications=force
 CloseApplicationsFilter={#MyAppExeName}
 RestartApplications=no
+LanguageDetectionMethod=uilanguage
+ShowLanguageDialog=no
 
 [Languages]
+; Angielski jest językiem domyślnym (pierwszym na liście), polski włącza się na polskim Windows.
+Name: "english"; MessagesFile: "compiler:Default.isl"
 Name: "polish"; MessagesFile: "compiler:Languages\Polish.isl"
 
+[CustomMessages]
+english.TaskAutostart=Start MusicSync Server when signing in to Windows
+polish.TaskAutostart=Uruchamiaj MusicSync Server po zalogowaniu do Windows
+english.TaskGroupStart=Startup:
+polish.TaskGroupStart=Start:
+english.TaskDesktopIcon=Create a desktop shortcut
+polish.TaskDesktopIcon=Utwórz skrót na pulpicie
+english.TaskGroupShortcuts=Additional shortcuts:
+polish.TaskGroupShortcuts=Dodatkowe skróty:
+english.IconComment=MusicSync Server - server for your phone
+polish.IconComment=MusicSync Server - serwer dla telefonu
+english.StatusFirewallTcp=Adding Windows Firewall rule for TCP 5222...
+polish.StatusFirewallTcp=Dodawanie reguły zapory TCP 5222...
+english.StatusFirewallUdp=Adding Windows Firewall rule for UDP 5223...
+polish.StatusFirewallUdp=Dodawanie reguły zapory UDP 5223...
+english.FirstRunFailed=The app was installed, but configuration could not be prepared for your user profile.%nStart MusicSync Server from the Start menu and configure your access key in the window.%n%nIf Setup was launched directly as Administrator, run it again from your regular user account.
+polish.FirstRunFailed=Program został zainstalowany, ale nie udało się przygotować konfiguracji dla Twojego profilu.%nUruchom MusicSync Server z menu Start i ustaw klucz w oknie konfiguracji.%n%nJeśli instalator został uruchomiony bezpośrednio jako administrator, uruchom go ponownie z konta użytkownika.
+english.UninstallDeleteDataPrompt=Also remove configuration (API key) and downloaded files?%n%nFolders:%n%1%n%2%n%nChoose No if you want to keep your key and downloads for reinstalling.
+polish.UninstallDeleteDataPrompt=Usunąć także konfigurację (klucz API) i pobrane pliki?%n%nFoldery:%n%1%n%2%n%nWybierz Nie, jeśli chcesz zachować klucz i pobrania do ponownej instalacji.
+
 [Tasks]
-Name: "autostart"; Description: "Uruchamiaj MusicSync Server po zalogowaniu do Windows"; GroupDescription: "Start:"
-Name: "desktopicon"; Description: "Utwórz skrót na pulpicie"; GroupDescription: "Dodatkowe skróty:"; Flags: unchecked
+Name: "autostart"; Description: "{cm:TaskAutostart}"; GroupDescription: "{cm:TaskGroupStart}"
+Name: "desktopicon"; Description: "{cm:TaskDesktopIcon}"; GroupDescription: "{cm:TaskGroupShortcuts}"; Flags: unchecked
 
 [Files]
 ; Samodzielna publikacja PcTray (dotnet publish -r win-x64 --self-contained). Nie pakujemy lokalnych
@@ -63,15 +87,15 @@ Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\THIRD_PARTY_NOTICES.md"; DestDir: "{app}"; Flags: ignoreversion
 
 [Icons]
-Name: "{autoprograms}\MusicSync Server"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Comment: "MusicSync Server - serwer dla telefonu"
+Name: "{autoprograms}\MusicSync Server"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Comment: "{cm:IconComment}"
 Name: "{autodesktop}\MusicSync Server"; Filename: "{app}\{#MyAppExeName}"; WorkingDir: "{app}"; Tasks: desktopicon
 
 [Run]
 ; Stare reguły o tych samych nazwach usuwa [Code] przed instalacją, żeby aktualizacja nie tworzyła duplikatów.
 ; Zapora tylko dla programu, przychodzące TCP 5222 (API) i UDP 5223 (wyszukiwanie w sieci lokalnej).
 ; Profile prywatny i publiczny, wyłącznie LocalSubnet - telefon z tej samej sieci, nie cały Internet.
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""MusicSync Server (TCP 5222)"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=private,public protocol=TCP localport=5222 remoteip=LocalSubnet description=""MusicSync Server - API dla telefonu"""; Flags: runhidden; StatusMsg: "Dodawanie reguły zapory TCP 5222..."
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""MusicSync Server (UDP 5223)"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=private,public protocol=UDP localport=5223 remoteip=LocalSubnet description=""MusicSync Server - wyszukiwanie w sieci lokalnej"""; Flags: runhidden; StatusMsg: "Dodawanie reguły zapory UDP 5223..."
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""MusicSync Server (TCP 5222)"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=private,public protocol=TCP localport=5222 remoteip=LocalSubnet description=""MusicSync Server - API dla telefonu"""; Flags: runhidden; StatusMsg: "{cm:StatusFirewallTcp}"
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""MusicSync Server (UDP 5223)"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=private,public protocol=UDP localport=5223 remoteip=LocalSubnet description=""MusicSync Server - wyszukiwanie w sieci lokalnej"""; Flags: runhidden; StatusMsg: "{cm:StatusFirewallUdp}"
 
 [Code]
 const
@@ -126,7 +150,8 @@ begin
     ' -Autostart ' + Autostart +
     ' -RunValueName ' + RunValueName +
     ' -AutostartArgument ' + AutostartArgument +
-    ' -Launch ' + Launch;
+    ' -Launch ' + Launch +
+    ' -Language ' + ActiveLanguage;
 
   try
     Result := ExecAsOriginalUser(
@@ -164,12 +189,7 @@ begin
     begin
       Log('Nie udało się wygenerować konfiguracji lub ustawić autostartu.');
       if not WizardSilent then
-        MsgBox(
-          'Program został zainstalowany, ale nie udało się przygotować konfiguracji dla Twojego profilu.' + #13#10 +
-          'Uruchom MusicSync Server z menu Start i ustaw klucz w oknie konfiguracji.' + #13#10#13#10 +
-          'Jeśli instalator został uruchomiony bezpośrednio jako administrator, uruchom go ponownie z konta użytkownika.',
-          mbError,
-          MB_OK);
+        MsgBox(CustomMessage('FirstRunFailed'), mbError, MB_OK);
     end;
   end;
 end;
@@ -215,11 +235,9 @@ begin
     else
     begin
       Answer := MsgBox(
-        'Usunąć także konfigurację (klucz API) i pobrane pliki?' + #13#10#13#10 +
-        'Foldery:' + #13#10 +
-        ExpandConstant('{userappdata}\MusicSync') + #13#10 +
-        ExpandConstant('{localappdata}\MusicSync') + #13#10#13#10 +
-        'Wybierz Nie, jeśli chcesz zachować klucz i pobrania do ponownej instalacji.',
+        FmtMessage(CustomMessage('UninstallDeleteDataPrompt'), [
+          ExpandConstant('{userappdata}\MusicSync'),
+          ExpandConstant('{localappdata}\MusicSync')]),
         mbConfirmation,
         MB_YESNO or MB_DEFBUTTON2);
 

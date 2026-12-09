@@ -248,7 +248,115 @@ public sealed partial class InstallerTests
         Assert.Equal(0, exitCode);
     }
 
-    private static int RunScript(params string[] scriptArguments)
+    [Fact]
+    public void Installer_configures_english_default_and_polish_with_ui_language_detection()
+    {
+        Assert.Contains("LanguageDetectionMethod=uilanguage", Iss, StringComparison.Ordinal);
+
+        var englishIndex = Iss.IndexOf("Name: \"english\"; MessagesFile: \"compiler:Default.isl\"", StringComparison.Ordinal);
+        var polishIndex = Iss.IndexOf("Name: \"polish\"; MessagesFile: \"compiler:Languages\\Polish.isl\"", StringComparison.Ordinal);
+
+        Assert.True(englishIndex >= 0, "Missing English language entry in [Languages].");
+        Assert.True(polishIndex > englishIndex, "English must come first as default, followed by Polish.");
+    }
+
+    [Fact]
+    public void Installer_defines_every_custom_message_in_both_english_and_polish()
+    {
+        var customSectionStart = Iss.IndexOf("[CustomMessages]", StringComparison.Ordinal);
+        Assert.True(customSectionStart >= 0, "Missing [CustomMessages] section.");
+        var customSectionEnd = Iss.IndexOf("\n[", customSectionStart + 1, StringComparison.Ordinal);
+        var customSection = customSectionEnd >= 0 ? Iss[customSectionStart..customSectionEnd] : Iss[customSectionStart..];
+
+        var englishMessages = new Dictionary<string, string>(StringComparer.Ordinal);
+        var polishMessages = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (Match match in CustomMessageRegex().Matches(customSection))
+        {
+            var lang = match.Groups["lang"].Value;
+            var key = match.Groups["key"].Value;
+            var value = match.Groups["value"].Value;
+
+            if (lang == "english")
+            {
+                englishMessages[key] = value;
+            }
+            else if (lang == "polish")
+            {
+                polishMessages[key] = value;
+            }
+        }
+
+        Assert.NotEmpty(englishMessages);
+
+        var missingInPolish = englishMessages.Keys.Except(polishMessages.Keys, StringComparer.Ordinal).OrderBy(k => k).ToArray();
+        Assert.True(missingInPolish.Length == 0, $"Missing Polish custom messages: {string.Join(", ", missingInPolish)}");
+
+        var missingInEnglish = polishMessages.Keys.Except(englishMessages.Keys, StringComparer.Ordinal).OrderBy(k => k).ToArray();
+        Assert.True(missingInEnglish.Length == 0, $"Missing English custom messages: {string.Join(", ", missingInEnglish)}");
+
+        foreach (var (key, value) in englishMessages)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(value), $"Empty English custom message '{key}'.");
+            Assert.False(string.IsNullOrWhiteSpace(polishMessages[key]), $"Empty Polish custom message '{key}'.");
+        }
+
+        var referencedKeys = CustomMessageReferenceRegex()
+            .Matches(Iss)
+            .Select(m => m.Groups["key"].Value)
+            .Distinct(StringComparer.Ordinal);
+        foreach (var key in referencedKeys)
+        {
+            Assert.True(englishMessages.ContainsKey(key), $"Referenced custom message '{{cm:{key}}}' is missing in English.");
+            Assert.True(polishMessages.ContainsKey(key), $"Referenced custom message '{{cm:{key}}}' is missing in Polish.");
+        }
+    }
+
+    [Fact]
+    public void Installer_passes_active_language_to_first_run_script_and_script_translates_warnings()
+    {
+        Assert.Contains("'-Language ' + ActiveLanguage", Iss.Replace("' -Language ' + ActiveLanguage", "'-Language ' + ActiveLanguage", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Contains("[string]$Language", FirstRun, StringComparison.Ordinal);
+
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var tempDirectory = Path.Combine(Path.GetTempPath(), "musicsync-installer-i18n-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDirectory);
+        try
+        {
+            var settingsPath = Path.Combine(tempDirectory, "appsettings.Local.json");
+            var fakeExecutable = Path.Combine(tempDirectory, "MusicSyncServer.exe");
+            File.WriteAllText(fakeExecutable, string.Empty);
+            File.WriteAllText(settingsPath, "[]");
+
+            var (_, enOut, _) = RunScriptCapture(
+                "-ExecutablePath", fakeExecutable,
+                "-SettingsPath", settingsPath,
+                "-Language", "english",
+                "-SkipAutostart",
+                "-SkipLaunch");
+            Assert.Contains("does not contain a JSON object", enOut, StringComparison.Ordinal);
+
+            var (_, plOut, _) = RunScriptCapture(
+                "-ExecutablePath", fakeExecutable,
+                "-SettingsPath", settingsPath,
+                "-Language", "polish",
+                "-SkipAutostart",
+                "-SkipLaunch");
+            Assert.Contains("nie zawiera obiektu JSON", plOut, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    private static int RunScript(params string[] scriptArguments) =>
+        RunScriptCapture(scriptArguments).ExitCode;
+
+    private static (int ExitCode, string StdOut, string StdErr) RunScriptCapture(params string[] scriptArguments)
     {
         var powershell = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.System),
@@ -286,7 +394,7 @@ public sealed partial class InstallerTests
         Assert.True(
             process.ExitCode is 0 or 2,
             $"Skrypt pierwszego uruchomienia zwrócił {process.ExitCode}.\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
-        return process.ExitCode;
+        return (process.ExitCode, stdout, stderr);
     }
 
     private static string FindRepositoryRoot()
@@ -304,4 +412,10 @@ public sealed partial class InstallerTests
 
     [GeneratedRegex("^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){5}$")]
     private static partial Regex ApiKeyRegex();
+
+    [GeneratedRegex(@"^(?<lang>english|polish)\.(?<key>[A-Za-z0-9_]+)=(?<value>.*)$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex CustomMessageRegex();
+
+    [GeneratedRegex(@"\{cm:(?<key>[A-Za-z0-9_]+)\}|CustomMessage\('(?<key>[A-Za-z0-9_]+)'\)", RegexOptions.CultureInvariant)]
+    private static partial Regex CustomMessageReferenceRegex();
 }
