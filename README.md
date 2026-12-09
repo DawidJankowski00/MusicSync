@@ -1,115 +1,117 @@
 # MusicSync
 
-Prywatna aplikacja do pobierania muzyki ze Spotify na komputerze PC z Windows (`MusicSync.PcServer`) i automatycznego zapisywania gotowych plików MP3 na telefonie z Androidem (`MusicSync.AndroidApp`) do folderu `Music/MusicSync/{folder}` przez `MediaStore` — gotowych do odtwarzania offline w samochodzie przez Android Auto.
+**English** | [Polski](README.pl.md)
 
-## Instalacja w 5 minut
+A private app for downloading music from Spotify on a Windows PC (`MusicSync.PcServer`) and automatically saving ready-to-play MP3 files to an Android phone (`MusicSync.AndroidApp`) under `Music/MusicSync/{folder}` via `MediaStore` — ready for offline playback in your car via Android Auto.
 
-Potrzebujesz komputera z Windows 10 lub 11 i telefonu z Androidem 10 lub nowszym, **w tej samej sieci Wi-Fi**. Nie trzeba niczego wpisywać w konsoli.
+## 5-Minute Install
 
-### Komputer
+You need a Windows 10 or 11 PC and an Android 10+ phone **on the same Wi-Fi network**. No console commands are required.
 
-1. Otwórz stronę **Releases** tego repozytorium i pobierz najnowszy plik **`MusicSync-Server-Setup.exe`**.
-2. Uruchom pobrany plik. Windows może pokazać niebieskie okno **„System Windows ochronił ten komputer”**. Instalator nie ma płatnego podpisu cyfrowego, dlatego Windows go nie zna. Kliknij **Więcej informacji**, sprawdź, że nazwa aplikacji to `MusicSync-Server-Setup.exe`, i kliknij **Uruchom mimo to**.
-3. Zgódź się na zmiany na komputerze (okno administratora). Instalator jest potrzebny raz: dodaje program do menu Start i otwiera dla niego zaporę Windows tylko w sieci lokalnej.
-4. Zostaw zaznaczone **„Uruchamiaj MusicSync Server po zalogowaniu do Windows”** i kliknij **Zainstaluj**.
-5. Po instalacji otworzy się okno **MusicSync — konfiguracja**. W polu **Klucz dostępu** jest już wygenerowany klucz. Zostaw to okno otwarte.
+### PC
 
-![Okno konfiguracji MusicSync na komputerze](docs/images/pc-configuration-window.png)
+1. Open the **Releases** page of this repository and download the latest **`MusicSync-Server-Setup.exe`**.
+2. Run the downloaded file. Windows may show a blue **“Windows protected your PC”** SmartScreen dialog because the installer does not have a paid code-signing certificate. Click **More info**, verify that the app name is `MusicSync-Server-Setup.exe`, and click **Run anyway**.
+3. Allow changes to your device (administrator prompt). Setup is needed only once: it adds MusicSync to the Start menu and opens Windows Firewall rules limited to your local network.
+4. Keep **“Start MusicSync Server when signing in to Windows”** checked and click **Install**.
+5. After installation finishes, the **MusicSync — Configuration** window opens with an **Access key** already generated. Leave this window open.
 
-Program działa w tle jako ikona **MusicSync Server** w zasobniku (obok zegara). Okno konfiguracji otworzysz ponownie z menu tej ikony: **Konfiguracja…**. Programy do pobierania muzyki (`yt-dlp`, `FFmpeg`, `spotDL`) serwer pobiera sam przy pierwszym uruchomieniu, co może potrwać kilka minut.
+![MusicSync configuration window on PC](docs/images/pc-configuration-window.png)
 
-### Telefon
+The server runs in the background as a **MusicSync Server** icon in the system tray (next to the clock). You can reopen the settings window anytime from the tray menu: **Configuration…**. On first startup, the server automatically downloads the music download tools (`yt-dlp`, `FFmpeg`, `spotDL`), which can take a few minutes.
 
-1. Na tej samej stronie **Releases** pobierz na telefonie plik **`MusicSync.apk`** i otwórz go. Android zapyta o zgodę na instalowanie aplikacji z przeglądarki lub menedżera plików: zezwól i zainstaluj.
-2. Otwórz MusicSync i przejdź do zakładki **Ustawienia** (na dole ekranu).
-3. Dotknij **Znajdź komputer w sieci**. Po kilku sekundach pojawi się nazwa Twojego komputera z adresem. Dotknij jej: adres wpisze się sam, a kursor przejdzie do pola klucza.
-4. Przepisz **klucz** z okna konfiguracji na komputerze dokładnie tak, jak go widzisz (wielkie litery i cyfry, razem z myślnikami, jeśli są), i dotknij **Zapisz**. Klucz nie ma mylących znaków: nie ma w nim zera, litery O, jedynki ani litery I.
-5. Dotknij **Testuj połączenie**. Komunikat „Połączenie z serwerem PC działa.” oznacza, że wszystko gotowe.
+### Phone
 
-![Ustawienia aplikacji MusicSync z przyciskiem Znajdź komputer w sieci](docs/images/phone-settings-find-computer.png)
+1. On the same **Releases** page, download **`MusicSync.apk`** on your phone and open it. Android will ask for permission to install apps from your browser or file manager — allow it and install.
+2. Open MusicSync and switch to the **Settings** tab (at the bottom).
+3. Tap **Find computer on network** (on current builds). After a few seconds, your PC's name and address appear. Tap it: the server address is filled in automatically and focus moves to the key box.
+4. Enter the **Access key** from the PC configuration window (uppercase letters and digits including hyphens) or scan the QR code if available in your build, then tap **Save**. Generated keys avoid ambiguous characters (`0`, `O`, `1`, `I`).
+5. Tap **Test connection**. A confirmation message means everything is ready.
 
-Teraz w aplikacji Spotify wybierz playlistę, album lub utwór → **Udostępnij → MusicSync**. Utwory pobiorą się na komputerze i same trafią na telefon.
+![MusicSync phone settings screen](docs/images/phone-settings-find-computer.png)
 
-**Telefon nie znajduje komputera?** Sprawdź, czy oba urządzenia są w tej samej sieci Wi-Fi (nie w sieci dla gości), czy komputer jest włączony i czy w zasobniku jest ikona MusicSync Server. Pozostałe przyczyny i wpisywanie adresu ręcznie (także przez Tailscale poza domem): [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md#32-telefon-nie-znajduje-komputera). Na telefonach Xiaomi ustaw też Autostart i baterię **Bez ograniczeń** ([część 2](docs/SETUP_XIAOMI.md#2-ustawienia-xiaomi-hyperos--miui--praca-w-tle)), żeby pobieranie nie przerywało się przy wygaszonym ekranie.
+Now open Spotify, pick a playlist, album, or track → **Share → MusicSync**. Tracks are downloaded on your PC and transferred automatically to your phone.
 
-Dalsza część tego pliku jest dla zaawansowanych: ręczna instalacja z paczki ZIP, uruchomienie ze źródeł i opis konfiguracji.
+**Phone cannot find your PC?** Make sure both devices are on the same Wi-Fi network (not a guest network), your PC is powered on, and the MusicSync Server tray icon is running. More troubleshooting and manual / Tailscale setup: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md#32-telefon-nie-znajduje-komputera). On Xiaomi phones, also enable Autostart and **No restrictions** battery mode ([Section 2](docs/SETUP_XIAOMI.md#2-ustawienia-xiaomi-hyperos--miui--praca-w-tle)) so downloads are not interrupted when the screen turns off.
 
-## Jak to działa w skrócie
+The rest of this file is for advanced users: portable ZIP installation, building from source, and configuration reference.
 
-1. Na telefonie w aplikacji Spotify klikasz **Udostępnij → MusicSync** (albo wklejasz link playlisty, albumu lub utworu na zakładce **Dodaj playlistę**).
-2. Telefon wysyła zlecenie HTTP (`POST /api/jobs`) na Twój serwer PC w sieci lokalnej LAN lub przez Tailscale.
-3. Serwer PC pobiera i konwertuje utwory do MP3 (z tagami ID3), a telefon po zakończeniu ściąga gotowe pliki, sprawdza sumę SHA-256 i zapisuje je przez `MediaStore` w `Music/MusicSync/{folder}` (z automatyczną deduplikacją).
-4. **Playlisty** Spotify są „żywe”: utwory leżą raz we wspólnej bibliotece `Music/MusicSync/All`, a każda playlista to plik `Music/MusicSync/<Nazwa>.m3u8`. Przycisk **Aktualizuj playlisty** pobiera tylko nowe utwory i przepisuje `.m3u8`; utwory usunięte z playlisty w Spotify znikają z `.m3u8`, ale zostają w `All`. Szczegóły: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#aktualizacja-playlist-biblioteka-all-i-pliki-m3u8), odtwarzacze czytające `.m3u8`: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md).
-5. **Odtwarzacz** jest wbudowany: zakładka **Odtwarzacz** (ekran startowy) pokazuje playlisty, ostatnio odtwarzane i wyszukiwarkę, gra offline w tle z powiadomieniem i sterowaniem na ekranie blokady, pozwala wybrać wyjście dźwięku (głośnik, słuchawki, Bluetooth) i działa w samochodzie jako aplikacja **Android Auto** (po włączeniu „Nieznanych źródeł” w Android Auto). Zewnętrzny odtwarzacz nie jest potrzebny, choć pliki `.m3u8` nadal w nich działają. Szczegóły: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#odtwarzacz-media3-android-auto-wyjście-dźwięku), konfiguracja auta: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md#44-android-auto).
-6. **Narzędzia** (`yt-dlp`, `spotDL`) serwer PC aktualizuje sam raz na dobę (`Tools:AutoUpdate`), czekając na zakończenie trwających pobrań. Przycisk **Aktualizuj narzędzia** na telefonie dalej działa i nie dubluje przebiegu.
+## How It Works
 
-## Wymagania
+1. On your phone in Spotify, tap **Share → MusicSync** (or paste a playlist, album, or track link on the **Add playlist** tab).
+2. The phone sends an HTTP job request (`POST /api/jobs`) to your PC server over local LAN or Tailscale.
+3. The PC server downloads and converts tracks to tagged MP3s, and once ready the phone downloads each file, verifies its SHA-256 checksum, and saves it via `MediaStore` into `Music/MusicSync/{folder}` with automatic deduplication.
+4. **Playlists** stay synced ("live"): audio files are stored once in the shared library folder `Music/MusicSync/All`, while each playlist is a `Music/MusicSync/<Name>.m3u8` file. Tapping **Update playlists** fetches only newly added tracks and rewrites `.m3u8`; tracks removed from Spotify are dropped from `.m3u8` while staying in `All`. Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#aktualizacja-playlist-biblioteka-all-i-pliki-m3u8); players supporting `.m3u8`: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md).
+5. **Built-in player**: the **Player** tab (startup screen) lists playlists, recently played items, and search; plays offline in the background with media notification and lock-screen controls; lets you switch audio output (speaker, wired headphones, Bluetooth); and works in cars via **Android Auto** (after enabling Unknown Sources in Android Auto developer settings). No external player is required, though `.m3u8` files still work in external players. Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#odtwarzacz-media3-android-auto-wyjście-dźwięku); car setup: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md#44-android-auto).
+6. **Tools auto-update**: the PC server updates `yt-dlp` and `spotDL` automatically once every 24 hours (`Tools:AutoUpdate`), waiting for active download jobs to finish. Manual updates triggered from the phone remain supported without duplicate runs.
 
-### Serwer PC (`MusicSync.PcServer`)
-- **System:** Windows (paczka wydaniowa `PcServer-win-x64.zip` jest self-contained i nie wymaga osobnego .NET Runtime).
-- **Budowanie ze źródeł:** .NET SDK zgodny z [`global.json`](global.json) (`10.0.401`).
-- **Silnik 1 (`spotDl`, domyślny):**
-  - [`spotdl`](https://github.com/spotDL/spotify-downloader), `yt-dlp` i `FFmpeg`. Na Windows serwer przy starcie sam pobiera brakujące narzędzia (`Tools:DownloadMissingOnStartup`, `spotdl.exe` bez Pythona) do folderu narzędzi: `tools/` obok programu albo `%LOCALAPPDATA%\MusicSync\tools`, gdy do folderu programu nie można pisać (instalacja w Program Files),
-  - zamiast tego można użyć własnych: Python 3.10+ z `pip install spotdl` oraz `yt-dlp` i `FFmpeg` w `PATH` (lub `tools/yt-dlp.exe` i `tools/ffmpeg/bin/ffmpeg.exe`).
-  - `GET /api/health` zgłasza `spotDlAvailable: true` tylko wtedy, gdy dostępne są wszystkie trzy narzędzia (`yt-dlp`, `ffmpeg`, `spotdl`).
-  - Serwer sam uruchamia `yt-dlp -U` i `pip install -U spotdl` raz na dobę (sekcja `Tools:AutoUpdate`, domyślnie 24 h, pierwsza próba 5 min po starcie). Automatyczna aktualizacja czeka na zakończenie zadań pobierania; wynik widać w logu i `GET /api/tools/update/status`.
-- **Silnik 2 (`spotifyDirect`, opcjonalny):**
-  - lokalny klient oparty na `librespot` / Zotify (`SpotifyDirect:ExecutablePath`) i plik poświadczeń (`SpotifyDirect:CredentialsPath`).
+## Requirements
 
-### Aplikacja Android (`MusicSync.AndroidApp`)
-- Telefon z **Androidem 10+** (API 29+, `SupportedOSPlatformVersion=29.0`).
-- Zainstalowany plik `MusicSync.apk` (z GitHub Releases lub zbudowany z `net10.0-android`).
-- Szczegółowa konfiguracja telefonu Xiaomi (HyperOS/MIUI), sieci/Tailscale i odtwarzacza pod Android Auto: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md).
+### PC Server (`MusicSync.PcServer`)
+- **OS:** Windows (the release `PcServer-win-x64.zip` package is self-contained and requires no separate .NET Runtime).
+- **Building from source:** .NET SDK matching [`global.json`](global.json) (`10.0.401`).
+- **Engine 1 (`spotDl`, default):**
+  - [`spotdl`](https://github.com/spotDL/spotify-downloader), `yt-dlp`, and `FFmpeg`. On Windows the server automatically downloads missing tools on startup (`Tools:DownloadMissingOnStartup`, standalone `spotdl.exe` without Python) into `tools/` next to the executable or `%LOCALAPPDATA%\MusicSync\tools` when the program directory is read-only (e.g. `Program Files`),
+  - alternatively, provide your own Python 3.10+ (`pip install spotdl`) plus `yt-dlp` and `FFmpeg` in `PATH` (or `tools/yt-dlp.exe` and `tools/ffmpeg/bin/ffmpeg.exe`).
+  - `GET /api/health` reports `spotDlAvailable: true` only when all three tools (`yt-dlp`, `ffmpeg`, `spotdl`) are available.
+  - The server runs `yt-dlp -U` and `pip install -U spotdl` once every 24 hours (`Tools:AutoUpdate`, default 24 h, first attempt 5 min after startup), waiting for active downloads; status is logged and exposed via `GET /api/tools/update/status`.
+- **Engine 2 (`spotifyDirect`, optional):**
+  - a local `librespot`-based client such as Zotify (`SpotifyDirect:ExecutablePath`) and a credentials file (`SpotifyDirect:CredentialsPath`).
 
-## Dla zaawansowanych: paczka ZIP i uruchomienie ze źródeł
+### Android App (`MusicSync.AndroidApp`)
+- Android phone with **Android 10+** (API 29+, `SupportedOSPlatformVersion=29.0`).
+- Installed `MusicSync.apk` (from GitHub Releases or built from `net10.0-android`).
+- Detailed Xiaomi (HyperOS/MIUI), LAN/Tailscale, and Android Auto player instructions: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md).
 
-Zwykła instalacja to `MusicSync-Server-Setup.exe` z [Instalacji w 5 minut](#instalacja-w-5-minut). Poniższe warianty są dla osób, które wolą przenośny folder bez instalatora albo budują serwer z kodu. Wersja z instalatora trzyma konfigurację w `%APPDATA%\MusicSync\appsettings.Local.json`, a pobrane narzędzia w `%LOCALAPPDATA%\MusicSync\tools`; wersja przenośna trzyma narzędzia w `tools/` obok programu, jeśli ma prawo zapisu do tego folderu.
+## For Advanced Users: ZIP Package and Building from Source
 
-### Wariant A: gotowe wydanie z GitHub Releases (`PcServer-win-x64.zip`)
+The standard setup uses `MusicSync-Server-Setup.exe` from [5-Minute Install](#5-minute-install). The options below are for users who prefer a portable folder without an installer or want to build from source. The installed app stores settings in `%APPDATA%\MusicSync\appsettings.Local.json` and downloaded tools in `%LOCALAPPDATA%\MusicSync\tools`; portable builds keep tools in `tools/` next to the binary when writable.
 
-1. Pobierz `PcServer-win-x64.zip` i `MusicSync.apk` z sekcji **Releases** repozytorium.
-2. Rozpakuj `PcServer-win-x64.zip` do wybranego folderu na PC (np. `C:\MusicSync`).
-3. W tym samym folderze utwórz plik `appsettings.Local.json` (patrz przykład poniżej) z własnym długim kluczem `Server:ApiKey` i ustawionym `Server:Port`.
-4. Upewnij się, że w `PATH` (lub w `tools/` obok `MusicSync.PcServer.exe`) znajdują się `spotdl`, `yt-dlp` i `ffmpeg`.
-5. Uruchom `.\MusicSync.PcServer.exe` w PowerShellu.
+### Option A: Prebuilt Release from GitHub Releases (`PcServer-win-x64.zip`)
 
-### Wariant B: uruchomienie lub publikacja ze źródeł
+1. Download `PcServer-win-x64.zip` and `MusicSync.apk` from the repository **Releases** page.
+2. Extract `PcServer-win-x64.zip` to a folder on your PC (e.g. `C:\MusicSync`).
+3. Create `appsettings.Local.json` in that folder (see example below) with a long random `Server:ApiKey` and `Server:Port`.
+4. Ensure `spotdl`, `yt-dlp`, and `ffmpeg` are on `PATH` (or in `tools/` next to `MusicSync.PcServer.exe`).
+5. Run `.\MusicSync.PcServer.exe` in PowerShell.
+
+### Option B: Run or Publish from Source
 
 ```powershell
-# Uruchomienie bezpośrednio z kodu (appsettings.Local.json w src/MusicSync.PcServer/)
+# Run directly from source (appsettings.Local.json in src/MusicSync.PcServer/)
 dotnet run --project src/MusicSync.PcServer
 
-# Albo publikacja do czystego folderu produkcyjnego:
+# Or publish to a standalone folder:
 dotnet publish src/MusicSync.PcServer/MusicSync.PcServer.csproj -c Release -r win-x64 --self-contained -o C:\MusicSync
 ```
 
-Skopiuj lub utwórz `appsettings.Local.json` w folderze docelowym (obok `MusicSync.PcServer.exe`), następnie uruchom serwer:
+Copy or create `appsettings.Local.json` next to `MusicSync.PcServer.exe`, then start the server:
 
 ```powershell
 Set-Location C:\MusicSync
 .\MusicSync.PcServer.exe
 ```
 
-### Weryfikacja działania serwera
+### Verifying the Server
 
 ```powershell
-# 1. Publiczny check dostępności silników (bez nagłówka X-Api-Key)
+# 1. Public engine availability check (no X-Api-Key header)
 Invoke-RestMethod -Uri "http://127.0.0.1:5222/api/health"
 
-# 2. Sprawdzenie autoryzacji X-Api-Key (bez klucza powinno zwrócić 401; z kluczem i losowym GUID -> 404)
+# 2. Verify X-Api-Key auth (missing key returns 401; valid key with random GUID returns 404)
 Invoke-WebRequest -Uri "http://127.0.0.1:5222/api/jobs/00000000-0000-0000-0000-000000000001" `
-  -Headers @{ "X-Api-Key" = "wpisz-dlugi-losowy-klucz-min-32-znaki" }
+  -Headers @{ "X-Api-Key" = "enter-a-long-random-key-min-32-chars" }
 ```
 
-## Przykład `appsettings.Local.json`
+## Example `appsettings.Local.json`
 
-Plik `appsettings.Local.json` jest ignorowany przez gita (`.gitignore`) i nadpisuje ustawienia z `appsettings.json` (`AddLocalMusicSyncSettings`). **Bez niepustego `Server:ApiKey` serwer odmawia startu.**
+`appsettings.Local.json` is gitignored (`.gitignore`) and overrides `appsettings.json` (`AddLocalMusicSyncSettings`). **Without a non-empty `Server:ApiKey`, the server refuses to start.**
 
 <!-- config:appsettings.Local.json -->
 ```json
 {
   "Server": {
-    "ApiKey": "wpisz-dlugi-losowy-klucz-min-32-znaki",
+    "ApiKey": "enter-a-long-random-key-min-32-chars",
     "Port": 5222,
     "WorkDirectory": "downloads",
     "EngineProbeTimeoutSeconds": 10
@@ -135,26 +137,26 @@ Plik `appsettings.Local.json` jest ignorowany przez gita (`.gitignore`) i nadpis
 }
 ```
 
-Najważniejsze pola:
-- `Server:ApiKey` — wymagany sekret wysyłany z telefonu w nagłówku `X-Api-Key`.
-- `Server:Port` — po ustawieniu (np. `5222`) serwer nasłuchuje na `http://0.0.0.0:5222`, dzięki czemu telefon w sieci LAN lub Tailscale może się połączyć. Bez tego pola Kestrel używa domyślnej konfiguracji lokalnej z `Properties/launchSettings.json` (`http://localhost:5222`).
-- `Server:WorkDirectory` — katalog roboczy zadań na PC (domyślnie `downloads/` obok pliku wykonywalnego).
-- `SpotDl` — opcjonalnie pozwala wskazać jawne `ExecutablePath` i `FfmpegPath` zamiast automatycznego wykrywania z `tools/` i `PATH`.
-- `Tools:AutoUpdate` — automatyczna aktualizacja `yt-dlp` i `spotDL`: `Enabled` (domyślnie `true`), `IntervalMinutes` (domyślnie `1440` = 24 h) i `StartupDelayMinutes` (domyślnie `5`). Wartości `IntervalMinutes <= 0` albo `StartupDelayMinutes < 0` zatrzymują start serwera. `Enabled: false` wyłącza tylko harmonogram — ręczne `POST /api/tools/update` dalej działa.
-- `SpotifyDirect` — konfiguracja drugiego silnika (opcjonalna).
+Key settings:
+- `Server:ApiKey` — required shared secret sent by the phone in the `X-Api-Key` header.
+- `Server:Port` — when set (e.g. `5222`), Kestrel listens on `http://0.0.0.0:5222` so phones over LAN or Tailscale can connect. When omitted, it falls back to `Properties/launchSettings.json` (`http://localhost:5222`).
+- `Server:WorkDirectory` — PC job working directory (default `downloads/` next to the executable).
+- `SpotDl` — optional explicit `ExecutablePath` and `FfmpegPath` overriding auto-detection from `tools/` and `PATH`.
+- `Tools:AutoUpdate` — automatic `yt-dlp` and `spotDL` updates: `Enabled` (default `true`), `IntervalMinutes` (default `1440` = 24 h), and `StartupDelayMinutes` (default `5`). Non-positive `IntervalMinutes` or negative `StartupDelayMinutes` fail startup validation. `Enabled: false` disables only the background schedule while keeping manual `POST /api/tools/update` working.
+- `SpotifyDirect` — configuration for the optional second engine.
 
-## Różnice między silnikami (`spotDl` vs `spotifyDirect`)
+## Engine Comparison (`spotDl` vs `spotifyDirect`)
 
-| Cecha | Silnik 1: `spotDl` (domyślny) | Silnik 2: `spotifyDirect` |
+| Feature | Engine 1: `spotDl` (default) | Engine 2: `spotifyDirect` |
 | --- | --- | --- |
-| Źródło audio | Metadane ze Spotify, dźwięk z YouTube przez `yt-dlp` + konwersja `FFmpeg` (z tagami ID3) | Bezpośredni strumień przez klienta opartego na `librespot` (np. Zotify) |
-| Wymagana konfiguracja | `spotdl`, `yt-dlp`, `ffmpeg` w `tools/` lub `PATH` | Skonfigurowane `SpotifyDirect:ExecutablePath` oraz istniejący plik `SpotifyDirect:CredentialsPath` w `appsettings.Local.json` |
-| Ograniczenie tempa (rate limit) | Obsługiwane po stronie spotDL / yt-dlp | Wbudowany `RateLimiter`: pojedyncze utwory z losowym odstępem `MinDelaySeconds`–`MaxDelaySeconds` (domyślnie `3–8 s`, bez równoległego spamu) |
-| Dostępność w aplikacji | Zawsze dostępny w UI jako domyślny; stan zgłaszany przez `spotDlAvailable` w `GET /api/health` | Przełącznik **Spotify Direct zamiast spotDL** w aplikacji aktywuje się tylko wtedy, gdy `GET /api/health` zwróci `"spotifyDirectAvailable": true` |
+| Audio source | Spotify metadata, audio from YouTube via `yt-dlp` + `FFmpeg` MP3 conversion (ID3 tagged) | Direct stream via a `librespot`-based client (e.g. Zotify) |
+| Required setup | `spotdl`, `yt-dlp`, `ffmpeg` in `tools/` or `PATH` | Valid `SpotifyDirect:ExecutablePath` and existing `SpotifyDirect:CredentialsPath` in `appsettings.Local.json` |
+| Rate limiting | Handled by spotDL / yt-dlp | Built-in `RateLimiter`: sequential downloads with randomized `MinDelaySeconds`–`MaxDelaySeconds` delay (default `3–8 s`) |
+| App availability | Always available in UI as default; reported via `spotDlAvailable` in `GET /api/health` | App toggle enabled only when `GET /api/health` returns `"spotifyDirectAvailable": true` |
 
-## Testy i wydania CI
+## Tests and CI Releases
 
-Uruchomienie testów po stronie .NET (bez potrzeby budowania APK):
+Running all .NET test suites (no Android APK build required):
 
 ```powershell
 dotnet test tests/MusicSync.Shared.Tests
@@ -164,13 +166,13 @@ dotnet test tests/MusicSync.AndroidApp.Tests
 dotnet test tests/MusicSync.Repository.Tests
 ```
 
-Automatyczne wydanie w GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) uruchamia się dla tagów `v*` (np. `v1.0.0`): buduje instalator `MusicSync-Server-Setup.exe` (Inno Setup, [`installer/`](installer/README.md)) i paczkę `PcServer-win-x64.zip` (pilnując braku `appsettings.Local.json` i kluczy) oraz podpisuje `MusicSync.apk` przy użyciu sekretów repozytorium. Do wydania dołącza `SHA256SUMS.txt`.
+Automated GitHub Actions releases ([`.github/workflows/release.yml`](.github/workflows/release.yml)) trigger on `v*` tags (e.g. `v1.0.0`): building `MusicSync-Server-Setup.exe` (Inno Setup, [`installer/`](installer/README.md)), `PcServer-win-x64.zip` (verifying no leaked `appsettings.Local.json` or keys), signing `MusicSync.apk` from repository secrets, and generating `SHA256SUMS.txt`.
 
-Aplikacja na telefonie sama sprawdza najnowsze wydanie (**Ustawienia → Aktualizacja aplikacji**, opcjonalnie przy starcie najwyżej raz dziennie), pobiera `MusicSync.apk`, weryfikuje sumę SHA-256 z `SHA256SUMS.txt` i otwiera systemowy instalator. Tagi z sufiksem (`v1.3.0-rc1`) i wydania oznaczone jako pre-release są pomijane. Dane aplikacji zostają, jeśli nowa wersja jest podpisana tym samym kluczem; przejście z wersji zbudowanej lokalnie (klucz debug) wymaga jednorazowego odinstalowania — szczegóły w [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md#11-aktualizacja-aplikacji-z-github-releases).
+The Android app checks GitHub Releases (in **Settings**, or optionally at most once per day on startup), downloads `MusicSync.apk`, verifies its SHA-256 checksum against `SHA256SUMS.txt`, and launches the Android package installer. Prerelease and suffixed tags (`v1.3.0-rc1`) are skipped. App data is preserved across updates signed with the same key; switching from a local debug build requires a one-time uninstall — details in [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md#11-aktualizacja-aplikacji-z-github-releases).
 
-## Pozostałe dokumenty
+## Other Documentation
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — architektura rozwiązania, przepływ danych, kontrakt REST + przykłady JSON, aktualizacja playlist (biblioteka `All` + `.m3u8`), wbudowany odtwarzacz (Media3, drzewo Android Auto, historia, wyjście dźwięku), dopisywanie nowego `IDownloadProvider`.
-- [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md) — konfiguracja Xiaomi (Autostart, bateria **Bez ograniczeń**), sieć/Tailscale, bezpieczeństwo HTTP, playlisty `.m3u8` w odtwarzaczach (Poweramp, VLC, Musicolet), odtwarzanie w tle i Android Auto („Nieznane źródła”).
-- [`docs/TESTING_DEVICE.md`](docs/TESTING_DEVICE.md) — test na telefonie i w Android Auto: zapora Windows, Tailscale, checklisty (w tym aktualizacja playlist i wbudowany odtwarzacz) i tabele wyników.
-- [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) i [`LICENSE`](LICENSE) — licencje bibliotek oraz narzędzi zewnętrznych.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — system architecture, data flow, REST API contracts & JSON examples, live `.m3u8` + `All` library sync, Media3 player & Android Auto, adding another `IDownloadProvider`.
+- [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md) — Xiaomi setup (Autostart, **No restrictions** battery), LAN/Tailscale networking, HTTP security notes, external `.m3u8` players, background playback, and Android Auto setup.
+- [`docs/TESTING_DEVICE.md`](docs/TESTING_DEVICE.md) — physical phone & Android Auto test checklist, Windows Firewall, Tailscale, and test result tables.
+- [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`LICENSE`](LICENSE) — third-party library notices and license.
