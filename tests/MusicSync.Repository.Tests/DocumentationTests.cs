@@ -34,6 +34,94 @@ public sealed partial class DocumentationTests
     }
 
     [Fact]
+    public void Readme_starts_with_the_five_minute_install_and_keeps_console_steps_for_advanced_users()
+    {
+        var readme = ReadDoc("README.md");
+        var install = readme.IndexOf("## Instalacja w 5 minut", StringComparison.Ordinal);
+        var advanced = readme.IndexOf("## Dla zaawansowanych", StringComparison.Ordinal);
+        var firstSection = readme.IndexOf("\n## ", StringComparison.Ordinal);
+
+        Assert.True(install >= 0, "README musi mieć sekcję „Instalacja w 5 minut”.");
+        Assert.Equal(firstSection + 1, install);
+        Assert.True(advanced > install, "Instrukcje konsolowe muszą być niżej, w sekcji „Dla zaawansowanych”.");
+
+        var fiveMinutes = readme[install..readme.IndexOf("## Jak to działa", install, StringComparison.Ordinal)];
+        Assert.Contains("MusicSync-Server-Setup.exe", fiveMinutes, StringComparison.Ordinal);
+        Assert.Contains("MusicSync.apk", fiveMinutes, StringComparison.Ordinal);
+        Assert.Contains("Znajdź komputer w sieci", fiveMinutes, StringComparison.Ordinal);
+        Assert.Contains("Klucz dostępu", fiveMinutes, StringComparison.Ordinal);
+        Assert.DoesNotContain("```powershell", fiveMinutes, StringComparison.Ordinal);
+
+        // Odpowiedź właściciela (Q9): bez certyfikatu, ostrzeżenie SmartScreen opisane krok po kroku.
+        Assert.Contains("System Windows ochronił ten komputer", fiveMinutes, StringComparison.Ordinal);
+        Assert.Contains("Więcej informacji", fiveMinutes, StringComparison.Ordinal);
+        Assert.Contains("Uruchom mimo to", fiveMinutes, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Setup_guide_describes_find_computer_and_what_to_do_when_nothing_is_found()
+    {
+        var setup = ReadDoc(Path.Combine("docs", "SETUP_XIAOMI.md"));
+
+        Assert.Contains("### 3.1. Znajdź komputer w sieci", setup, StringComparison.Ordinal);
+        Assert.Contains("### 3.2. Telefon nie znajduje komputera", setup, StringComparison.Ordinal);
+        Assert.Contains("### 3.3. Adres wpisany ręcznie", setup, StringComparison.Ordinal);
+        Assert.Contains("tej samej sieci", setup, StringComparison.Ordinal);
+        Assert.Contains("UDP 5223", setup, StringComparison.Ordinal);
+        Assert.Contains("Tailscale", setup, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData("README.md")]
+    [InlineData("docs/SETUP_XIAOMI.md")]
+    public void Every_image_and_local_link_with_an_anchor_points_to_something_that_exists(string document)
+    {
+        var path = Path.Combine(RepositoryRoot, document.Replace('/', Path.DirectorySeparatorChar));
+        var directory = Path.GetDirectoryName(path)!;
+        var text = File.ReadAllText(path);
+
+        foreach (Match image in ImageRegex().Matches(text))
+        {
+            var target = Path.GetFullPath(Path.Combine(directory, image.Groups["path"].Value));
+            Assert.True(File.Exists(target), $"{document}: brak obrazu {image.Groups["path"].Value}");
+        }
+
+        foreach (Match link in AnchorLinkRegex().Matches(text))
+        {
+            var file = link.Groups["file"].Value;
+            var targetPath = file.Length == 0 ? path : Path.GetFullPath(Path.Combine(directory, file));
+            Assert.True(File.Exists(targetPath), $"{document}: brak pliku {file}");
+
+            var anchors = HeadingRegex()
+                .Matches(File.ReadAllText(targetPath))
+                .Select(h => GitHubAnchor(h.Groups["title"].Value))
+                .ToHashSet(StringComparer.Ordinal);
+            Assert.True(
+                anchors.Contains(link.Groups["anchor"].Value),
+                $"{document}: odnośnik {link.Value} nie trafia w żaden nagłówek.");
+        }
+    }
+
+    /// <summary>Kotwica nagłówka tak jak na GitHubie: małe litery, bez interpunkcji, spacje na myślniki.</summary>
+    private static string GitHubAnchor(string title)
+    {
+        var builder = new System.Text.StringBuilder();
+        foreach (var c in title.Trim().ToLowerInvariant())
+        {
+            if (char.IsLetterOrDigit(c) || c == '-' || c == '_')
+            {
+                builder.Append(c);
+            }
+            else if (c == ' ')
+            {
+                builder.Append('-');
+            }
+        }
+
+        return builder.ToString();
+    }
+
+    [Fact]
     public void Every_endpoint_documented_in_ARCHITECTURE_matches_code_routes()
     {
         var architecture = ReadDoc(Path.Combine("docs", "ARCHITECTURE.md"));
@@ -106,4 +194,13 @@ public sealed partial class DocumentationTests
 
     [GeneratedRegex(@"<!--\s*config:appsettings\.Local\.json\s*-->\s*```json\s*(?<json>\{.*?\})\s*```", RegexOptions.Singleline | RegexOptions.CultureInvariant)]
     private static partial Regex AppsettingsBlockRegex();
+
+    [GeneratedRegex(@"!\[[^\]]*\]\((?<path>[^)\s#]+)\)", RegexOptions.CultureInvariant)]
+    private static partial Regex ImageRegex();
+
+    [GeneratedRegex(@"\]\((?<file>(?!https?:)[^)\s#]*)#(?<anchor>[^)\s]+)\)", RegexOptions.CultureInvariant)]
+    private static partial Regex AnchorLinkRegex();
+
+    [GeneratedRegex(@"^#{1,6}\s+(?<title>.+?)\s*$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex HeadingRegex();
 }

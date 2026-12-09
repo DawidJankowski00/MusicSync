@@ -43,17 +43,46 @@ Te same ustawienia dotyczą **odtwarzania w tle** wbudowanym odtwarzaczem (zakł
 
 ## 3. Połączenie sieciowe, Tailscale i bezpieczeństwo klucza API
 
+### 3.1. Znajdź komputer w sieci (zalecane)
+
+Gdy komputer ma zainstalowany MusicSync Server (`MusicSync-Server-Setup.exe`, [README](../README.md#instalacja-w-5-minut)), a telefon jest w tej samej sieci Wi-Fi:
+
+1. Na komputerze otwórz okno konfiguracji (ikona **MusicSync Server** w zasobniku → **Konfiguracja…**). Zobaczysz **Klucz dostępu** i adresy w części **Adres dla telefonu**.
+2. Na telefonie: zakładka **Ustawienia** → **Znajdź komputer w sieci**. Telefon przez ok. 3 sekundy szuka komputerów z MusicSync i pokazuje listę „NAZWA — http://adres:port”.
+3. Dotknij swojego komputera. Adres wpisze się w pole **Adres serwera**, a kursor przejdzie do pola klucza.
+4. Przepisz klucz z okna na komputerze (pole podpowiada „Klucz z okna MusicSync na komputerze”) i dotknij **Zapisz**, potem **Testuj połączenie**.
+
+![Ustawienia telefonu: Znajdź komputer w sieci](images/phone-settings-find-computer.png)
+
+Wyszukiwanie nie wysyła klucza. Komputer odpowiada tylko swoją nazwą, portem i wersją, a klucz wpisujesz Ty.
+
+### 3.2. Telefon nie znajduje komputera
+
+Gdy po dotknięciu **Znajdź komputer w sieci** pojawia się „Nie znaleziono komputera z MusicSync”, sprawdź po kolei:
+
+![Komunikat, gdy telefon nie znajduje komputera](images/phone-settings-not-found.png)
+
+1. **Ta sama sieć Wi-Fi.** Telefon i komputer muszą być w tej samej sieci domowej. Sieć dla gości, drugi router albo dane komórkowe na telefonie nie zadziałają. Komputer może być podłączony kablem do tego samego routera.
+2. **Komputer włączony i program działa.** W zasobniku Windows (obok zegara, czasem pod strzałką „^”) musi być ikona **MusicSync Server**. Jeśli jej nie ma, uruchom **MusicSync Server** z menu Start.
+3. **Wyszukiwanie włączone na komputerze.** W oknie konfiguracji zaznaczone jest **„Pozwól telefonowi znaleźć ten komputer w sieci lokalnej”**.
+4. **Zapora Windows.** Instalator dodaje reguły „MusicSync Server (TCP 5222)” i „MusicSync Server (UDP 5223)” dla sieci prywatnych i publicznych. Jeśli używasz antywirusa z własną zaporą, zezwól w nim programowi `MusicSyncServer.exe` na połączenia w sieci lokalnej.
+5. **Router blokuje komunikację między urządzeniami** („izolacja klientów” / „AP isolation”, częsta w sieciach dla gości i w niektórych routerach operatorów). Wtedy wyszukiwanie nie działa, a połączenie zwykle też nie: wyłącz izolację w ustawieniach routera albo użyj Tailscale.
+
+Jeśli wyszukiwanie dalej nie działa, wpisz adres ręcznie (część 3.3). Adresy do wpisania pokazuje okno konfiguracji na komputerze w części **Adres dla telefonu** (przycisk **Kopiuj adres**).
+
 ### Uwagi bezpieczeństwa (zgodne z `AndroidManifest.xml`)
 - **HTTP bez TLS (`usesCleartextTraffic="true"`):** aplikacja łączy się z serwerem PC po zwykłym HTTP (MVP bez certyfikatu TLS). W domowej sieci Wi-Fi nagłówek `X-Api-Key` przesyłany jest jawnie w obrębie sieci lokalnej.
 - **Zalecane użycie przez Tailscale:** jeśli chcesz mieć ruch szyfrowany (tunel WireGuard) albo pobierać utwory spoza domu bez przekierowywania portów na routerze, zainstaluj **Tailscale** zarówno na PC, jak i na telefonie — cały ruch HTTP idzie wtedy przez zaszyfrowaną sieć Tailscale.
 - **Brak kopii zapasowej klucza (`allowBackup="false"`):** w aplikacji klucz `X-Api-Key` jest zapisywany w Android `SecureStorage` i szyfrowany kluczem sprzętowego keystore'a danego urządzenia. Po przeniesieniu aplikacji na nowy telefon kopia i tak nie odszyfruje klucza, więc Auto Backup jest celowo wyłączony — na nowym urządzeniu wpisz adres serwera i `X-Api-Key` ponownie.
 
-### Konfiguracja w sieci lokalnej (Wi-Fi) lub przez Tailscale
+### 3.3. Adres wpisany ręcznie (sieć lokalna lub Tailscale)
+
+Ręcznie wpisujesz adres, gdy wyszukiwanie nie działa albo łączysz się spoza domu przez Tailscale (wyszukiwanie działa tylko w sieci lokalnej).
 
 1. **Na komputerze PC:**
-   - Ustaw w `appsettings.Local.json` np. `"Port": 5222` oraz swój `"ApiKey"`.
-   - Otwórz wybrany port TCP (domyślnie `5222`) w Zaporze systemu Windows dla profilu **Prywatny** (lub dla interfejsu Tailscale).
-   - Sprawdź adres IP komputera (`ipconfig` w LAN, np. `192.168.1.10`, albo adres `100.x.y.z` w aplikacji Tailscale na Windows).
+   - **Wersja z instalatora:** okno konfiguracji (ikona w zasobniku → **Konfiguracja…**) pokazuje **Klucz dostępu**, **Port serwera** (domyślnie `5222`) i listę adresów w części **Adres dla telefonu**: adres w domowej sieci (np. `http://192.168.1.10:5222`) i, jeśli działa Tailscale, adres `http://100.x.y.z:5222`. Instalator sam dodaje reguły zapory.
+   - **Wersja przenośna (ZIP) lub ze źródeł:** ustaw w `appsettings.Local.json` np. `"Port": 5222` oraz swój `"ApiKey"`, otwórz port TCP `5222` w Zaporze systemu Windows dla profilu **Prywatny** (lub dla interfejsu Tailscale) i sprawdź adres IP komputera (`ipconfig` w LAN, np. `192.168.1.10`, albo adres `100.x.y.z` w aplikacji Tailscale na Windows).
+   - Reguły zapory z instalatora wpuszczają tylko urządzenia z sieci lokalnej (`LocalSubnet`). Jeśli telefon łączy się w domu, a przez Tailscale już nie, dodaj w Zaporze Windows regułę dla `MusicSyncServer.exe` i portu TCP `5222` z zakresem adresów Tailscale (`100.64.0.0/10`).
 2. **Przez Tailscale (zalecane):**
    - Zainstaluj [Tailscale](https://tailscale.com/download) na Windows i w Google Play na telefonie Xiaomi.
    - Zaloguj się na obu urządzeniach tym samym kontem.
@@ -61,7 +90,7 @@ Te same ustawienia dotyczą **odtwarzania w tle** wbudowanym odtwarzaczem (zakł
 3. **W aplikacji MusicSync na telefonie:**
    - Otwórz zakładka **Ustawienia** (na dole ekranu).
    - Wpisz **Adres serwera** (np. `http://192.168.1.10:5222` w LAN albo `http://100.64.0.12:5222` w Tailscale).
-   - Wpisz **Klucz X-Api-Key** dokładnie taki sam jak w `Server:ApiKey` na PC.
+   - Wpisz **Klucz X-Api-Key** dokładnie taki sam jak **Klucz dostępu** w oknie konfiguracji (w wersji przenośnej: `Server:ApiKey` na PC).
    - Kliknij **Zapisz**, a następnie **Testuj połączenie** — komunikat powinien potwierdzić wersję serwera i dostępność silnika `spotDL` (oraz opcjonalnie `Spotify Direct`).
 
 ## 4. Biblioteka, playlisty `.m3u8`, odtwarzacz offline i Android Auto
@@ -131,9 +160,9 @@ Ustawienie **Nieznane źródła** dotyczy tylko Android Auto i zostaje po aktual
 
 ## 5. Szybkie rozwiązywanie problemów
 
-- **„Nie udało się połączyć z serwerem PC”** — sprawdź, czy na PC uruchomiono `MusicSync.PcServer`, czy w `appsettings.Local.json` podano `"Port": 5222` (serwer nasłuchuje wtedy na `0.0.0.0`), czy Zapora Windows nie blokuje portu oraz czy oba urządzenia są w tej samej sieci Wi-Fi lub zalogowane do tego samego Tailnetu.
-- **„Odmowa dostępu (401)”** — klucz w ekranie **Ustawienia** nie zgadza się z `Server:ApiKey` w `appsettings.Local.json` na PC.
+- **„Nie udało się połączyć z serwerem PC”** — sprawdź, czy na PC działa MusicSync Server (ikona w zasobniku; wersja przenośna: `MusicSync.PcServer`), czy adres i port zgadzają się z oknem konfiguracji (wersja przenośna: `"Port": 5222` w `appsettings.Local.json`, serwer nasłuchuje wtedy na `0.0.0.0`), czy Zapora Windows nie blokuje portu oraz czy oba urządzenia są w tej samej sieci Wi-Fi lub zalogowane do tego samego Tailnetu. Najprościej: **Znajdź komputer w sieci** (część 3.1).
+- **„Odmowa dostępu (401)”** — klucz w ekranie **Ustawienia** nie zgadza się z **Kluczem dostępu** w oknie konfiguracji na PC (wersja przenośna: `Server:ApiKey` w `appsettings.Local.json`). Po **Generuj nowy** na komputerze trzeba wpisać nowy klucz na telefonie.
 - **Playlista w odtwarzaczu ma stary skład po „Aktualizuj playlisty”** — odśwież bibliotekę odtwarzacza; w Musicolet otwórz plik `.m3u8` ponownie przez Zewnętrzne listy odtwarzania (część 4.3).
 - **Playlista jest pusta albo utwory się nie odtwarzają** — odtwarzacz nie widzi folderu `Music/MusicSync/All` (dodaj go do biblioteki) albo nie obsługuje ścieżek względnych w `.m3u8`; sprawdź, czy pliki są w `All` (menedżer plików).
 - **Utwór nadal jest na telefonie, choć usunąłem go z playlisty w Spotify** — tak ma być: utwór znika z `.m3u8`, plik zostaje w `All` (część 4.2).
-- **„spotDL: niedostępny” przy teście połączenia** — na PC brakuje jednego z programów (`spotdl`, `yt-dlp`, `ffmpeg`) w `PATH` lub w katalogu `tools/` obok serwera.
+- **„spotDL: niedostępny” przy teście połączenia** — na PC brakuje jednego z programów (`spotdl`, `yt-dlp`, `ffmpeg`). Serwer pobiera je sam przy starcie; zaraz po instalacji odczekaj kilka minut i sprawdź ponownie. Stan narzędzi widać w oknie konfiguracji w części **Stan serwera i narzędzi** (przycisk **Aktualizuj narzędzia**). Wersja z instalatora trzyma je w `%LOCALAPPDATA%\MusicSync\tools`, wersja przenośna w `tools/` obok serwera albo w `PATH`.
