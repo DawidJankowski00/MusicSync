@@ -1,3 +1,4 @@
+using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
@@ -19,7 +20,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private readonly TimeSpan _toolUpdatePollInterval;
     private readonly int _maxToolUpdatePolls;
     private readonly Func<TimeSpan, CancellationToken, Task> _delayAsync;
+    private readonly IServerDiscovery? _discovery;
 
+    private string _discoveryMessage = string.Empty;
     private string _serverUrl = string.Empty;
     private string _apiKey = string.Empty;
     private string _statusMessage = string.Empty;
@@ -35,13 +38,15 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     /// <param name="toolUpdatePollInterval">Odstęp między kolejnymi odpytaniami <c>GET /api/tools/update/status</c>.</param>
     /// <param name="maxToolUpdatePolls">Maksymalna liczba odpytań zanim widok odda sterowanie użytkownikowi.</param>
     /// <param name="delayAsync">Abstrakcja opóźnienia dla deterministycznych testów jednostkowych.</param>
+    /// <param name="discovery">Wyszukiwanie serwerów w sieci; gdy pominięte, przycisk wyszukiwania nic nie robi.</param>
     public SettingsViewModel(
         ISettingsStore store,
         ISyncApiClient client,
         ISyncApiClient? updateClient = null,
         TimeSpan? toolUpdatePollInterval = null,
         int maxToolUpdatePolls = 5,
-        Func<TimeSpan, CancellationToken, Task>? delayAsync = null)
+        Func<TimeSpan, CancellationToken, Task>? delayAsync = null,
+        IServerDiscovery? discovery = null)
     {
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _client = client ?? throw new ArgumentNullException(nameof(client));
@@ -51,6 +56,80 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             : TimeSpan.FromSeconds(2);
         _maxToolUpdatePolls = Math.Max(1, maxToolUpdatePolls);
         _delayAsync = delayAsync ?? Task.Delay;
+        _discovery = discovery;
+    }
+
+    /// <summary>Podpowiedź pola klucza: skąd go wziąć po wybraniu znalezionego komputera.</summary>
+    public const string ApiKeyHint = "Klucz z okna MusicSync na komputerze";
+
+    public const string NothingFoundMessage =
+        "Nie znaleziono komputera z MusicSync. Sprawdź, czy telefon i komputer są w tej samej sieci Wi-Fi, " +
+        "komputer jest włączony i działa na nim MusicSync Server, a zapora Windows przepuszcza MusicSync (UDP 5223).";
+
+    /// <summary>Serwery znalezione ostatnim wyszukiwaniem; dotknięcie wpisuje adres.</summary>
+    public ObservableCollection<DiscoveredServer> DiscoveredServers { get; } = new();
+
+    /// <summary>Wynik wyszukiwania: liczba znalezionych komputerów albo podpowiedź, czemu nic nie ma.</summary>
+    public string DiscoveryMessage
+    {
+        get => _discoveryMessage;
+        private set => SetProperty(ref _discoveryMessage, value);
+    }
+
+    /// <summary>Widok ustawia fokus na polu klucza (po wybraniu znalezionego komputera).</summary>
+    public event EventHandler? ApiKeyFocusRequested;
+
+    /// <summary>Wyszukuje serwery MusicSync w sieci lokalnej (UDP 5223) i pokazuje je na liście.</summary>
+    public async Task FindServersAsync(CancellationToken cancellationToken = default)
+    {
+        if (IsBusy || _discovery is null)
+        {
+            return;
+        }
+
+        IsBusy = true;
+        DiscoveredServers.Clear();
+        DiscoveryMessage = "Szukam komputera z MusicSync w sieci Wi-Fi...";
+        try
+        {
+            var servers = await _discovery.FindAsync(cancellationToken);
+            foreach (var server in servers)
+            {
+                DiscoveredServers.Add(server);
+            }
+
+            DiscoveryMessage = servers.Count switch
+            {
+                0 => NothingFoundMessage,
+                1 => "Znaleziono komputer. Dotknij go, żeby wpisać adres.",
+                _ => $"Znaleziono komputery: {servers.Count}. Dotknij właściwego, żeby wpisać adres."
+            };
+        }
+        catch (OperationCanceledException)
+        {
+            DiscoveryMessage = "Przerwano wyszukiwanie.";
+        }
+        catch (Exception ex)
+        {
+            DiscoveryMessage = $"Nie udało się wyszukać komputera (czy Wi-Fi jest włączone?): {ex.Message}";
+        }
+        finally
+        {
+            IsBusy = false;
+        }
+    }
+
+    /// <summary>
+    /// Wpisuje adres wybranego komputera i prosi widok o fokus na polu klucza. Nie zapisuje ustawień:
+    /// użytkownik dopisuje klucz i dotyka Zapisz.
+    /// </summary>
+    public void SelectDiscoveredServer(DiscoveredServer server)
+    {
+        ArgumentNullException.ThrowIfNull(server);
+        ServerUrl = server.ServerUrl;
+        HealthDetails = string.Empty;
+        StatusMessage = $"Wpisano adres komputera {server.MachineName}. Wpisz klucz z okna MusicSync na komputerze i dotknij Zapisz.";
+        ApiKeyFocusRequested?.Invoke(this, EventArgs.Empty);
     }
 
     public string ServerUrl

@@ -21,16 +21,38 @@
                            Style="{StaticResource Headline}"
                            SemanticProperties.HeadingLevel="Level1" />
 
+                    <!-- Wyszukiwanie serwera w Wi-Fi (MS-57): dotknięcie wyniku wpisuje adres i przenosi fokus do klucza. -->
+                    <Button Text="Znajdź komputer w sieci"
+                            Clicked="OnFindServersClicked"
+                            IsEnabled="{Binding IsNotBusy}"
+                            SemanticProperties.Hint="Wyszukuje komputer z MusicSync Server w tej samej sieci Wi-Fi" />
+                    <VerticalStackLayout Spacing="6"
+                                         BindableLayout.ItemsSource="{Binding DiscoveredServers}">
+                        <BindableLayout.ItemTemplate>
+                            <DataTemplate x:DataType="services:DiscoveredServer">
+                                <Button Text="{Binding DisplayText}"
+                                        Clicked="OnDiscoveredServerClicked"
+                                        BackgroundColor="{StaticResource SurfaceElevated}"
+                                        TextColor="{StaticResource TextPrimary}"
+                                        SemanticProperties.Hint="Wpisuje adres tego komputera" />
+                            </DataTemplate>
+                        </BindableLayout.ItemTemplate>
+                    </VerticalStackLayout>
+                    <Label Text="{Binding DiscoveryMessage}"
+                           TextColor="{StaticResource TextSecondary}"
+                           LineBreakMode="WordWrap" />
+
                     <Label Text="Adres serwera (LAN lub Tailscale)" />
                     <Entry Text="{Binding ServerUrl}"
-                           Placeholder="http://192.168.1.10:5000"
+                           Placeholder="http://192.168.1.10:5222"
                            Keyboard="Url"
                            BackgroundColor="{StaticResource SurfaceElevated}"
                            SemanticProperties.Hint="Adres serwera MusicSync na komputerze PC" />
 
                     <Label Text="Klucz X-Api-Key" />
-                    <Entry Text="{Binding ApiKey}"
-                           Placeholder="klucz z appsettings.Local.json serwera PC"
+                    <Entry x:Name="ApiKeyEntry"
+                           Text="{Binding ApiKey}"
+                           Placeholder="Klucz z okna MusicSync na komputerze"
                            IsPassword="True"
                            BackgroundColor="{StaticResource SurfaceElevated}"
                            SemanticProperties.Hint="Klucz API wymagany przez serwer PC" />

@@ -14,7 +14,9 @@ public partial class SettingsPage : ContentPage
         _viewModel = new SettingsViewModel(
             new MauiSettingsStore(),
             new SyncApiClient(SettingsHttpClients.CreateForHealth()),
-            new SyncApiClient(SettingsHttpClients.CreateForToolsUpdate()));
+            new SyncApiClient(SettingsHttpClients.CreateForToolsUpdate()),
+            discovery: new ServerDiscovery());
+        _viewModel.ApiKeyFocusRequested += (_, _) => ApiKeyEntry.Focus();
         BindingContext = _viewModel;
 #if ANDROID
         _autoUpdate = new PlaylistScheduleSettingsViewModel(
@@ -44,6 +46,17 @@ public partial class SettingsPage : ContentPage
         _appUpdate.Load();
 #endif
         await _viewModel.LoadAsync();
+    }
+
+    private async void OnFindServersClicked(object? sender, EventArgs e) =>
+        await _viewModel.FindServersAsync();
+
+    private void OnDiscoveredServerClicked(object? sender, EventArgs e)
+    {
+        if (sender is BindableObject { BindingContext: DiscoveredServer server })
+        {
+            _viewModel.SelectDiscoveredServer(server);
+        }
     }
 
     private async void OnSaveClicked(object? sender, EventArgs e) =>
