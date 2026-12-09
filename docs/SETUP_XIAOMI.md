@@ -45,7 +45,7 @@ Te same ustawienia dotyczą **odtwarzania w tle** wbudowanym odtwarzaczem (zakł
 
 ### 3.1. Znajdź komputer w sieci (zalecane)
 
-Gdy komputer ma zainstalowany MusicSync Server (`MusicSync-Server-Setup.exe`, [README](../README.md#instalacja-w-5-minut)), a telefon jest w tej samej sieci Wi-Fi:
+Gdy komputer ma zainstalowany MusicSync Server (`MusicSync-Server-Setup.exe`, [README](../README.pl.md#instalacja-w-5-minut)), a telefon jest w tej samej sieci Wi-Fi:
 
 1. Na komputerze otwórz okno konfiguracji (ikona **MusicSync Server** w zasobniku → **Konfiguracja…**). Zobaczysz **Klucz dostępu** i adresy w części **Adres dla telefonu**.
 2. Na telefonie: zakładka **Ustawienia** → **Znajdź komputer w sieci**. Telefon przez ok. 3 sekundy szuka komputerów z MusicSync i pokazuje listę „NAZWA — http://adres:port”.
