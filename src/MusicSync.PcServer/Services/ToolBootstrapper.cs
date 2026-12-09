@@ -289,12 +289,14 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
         var expectedSha = ToolChecksumVerifier.ParseExpectedSha256(checksums, _options.FfmpegAssetName);
 
         var tempZipPath = Path.Combine(_options.ToolsDirectory, $"ffmpeg.{Guid.NewGuid():N}.tmp.zip");
+        // Rozpakowujemy do folderu tymczasowego w tools/ (ten sam dysk), a do tools/ffmpeg/bin trafiają
+        // dopiero gotowe pliki przez File.Move. Zadania sprawdzają tools/ffmpeg/bin/ffmpeg.exe przy każdym
+        // starcie (SpotDlToolPathResolver), więc nie mogą zobaczyć pliku w trakcie zapisu.
+        var stagingDir = Path.GetFullPath(Path.Combine(_options.ToolsDirectory, $"ffmpeg.{Guid.NewGuid():N}.tmp"));
+        var stagingDirPrefix = stagingDir + Path.DirectorySeparatorChar;
         var binDir = Path.GetFullPath(Path.Combine(_options.ToolsDirectory, "ffmpeg", "bin"));
-        var binDirPrefix = binDir.EndsWith(Path.DirectorySeparatorChar)
-            ? binDir
-            : binDir + Path.DirectorySeparatorChar;
 
-        string? extractedFfmpegPath = null;
+        string installedFfmpegPath;
 
         try
         {
@@ -302,50 +304,58 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
             await ToolChecksumVerifier.VerifyFileAsync(tempZipPath, expectedSha, _options.FfmpegAssetName, cancellationToken)
                 .ConfigureAwait(false);
 
-            Directory.CreateDirectory(binDir);
+            Directory.CreateDirectory(stagingDir);
 
-            using var archive = ZipFile.OpenRead(tempZipPath);
-            foreach (var entry in archive.Entries)
+            var staged = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
+            using (var archive = ZipFile.OpenRead(tempZipPath))
             {
-                if (string.IsNullOrEmpty(entry.Name))
+                foreach (var entry in archive.Entries)
                 {
-                    continue;
-                }
+                    if (string.IsNullOrEmpty(entry.Name) || !AllowedFfmpegArchiveBinaries.Contains(entry.Name))
+                    {
+                        continue;
+                    }
 
-                if (!AllowedFfmpegArchiveBinaries.Contains(entry.Name))
-                {
-                    continue;
-                }
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var stagedPath = Path.GetFullPath(Path.Combine(stagingDir, entry.Name));
+                    if (!stagedPath.StartsWith(stagingDirPrefix, StringComparison.OrdinalIgnoreCase))
+                    {
+                        throw new InvalidDataException($"Archive entry '{entry.FullName}' escapes target directory.");
+                    }
 
-                var destinationPath = Path.GetFullPath(Path.Combine(binDir, entry.Name));
-                if (!destinationPath.StartsWith(binDirPrefix, StringComparison.OrdinalIgnoreCase))
-                {
-                    throw new InvalidDataException($"Archive entry '{entry.FullName}' escapes target directory.");
-                }
-
-                entry.ExtractToFile(destinationPath, overwrite: true);
-
-                if (string.Equals(entry.Name, "ffmpeg.exe", StringComparison.OrdinalIgnoreCase) ||
-                    (extractedFfmpegPath is null && string.Equals(entry.Name, "ffmpeg", StringComparison.OrdinalIgnoreCase)))
-                {
-                    extractedFfmpegPath = destinationPath;
+                    entry.ExtractToFile(stagedPath, overwrite: true);
+                    staged[entry.Name] = stagedPath;
                 }
             }
+
+            var ffmpegName = staged.ContainsKey("ffmpeg.exe") ? "ffmpeg.exe"
+                : staged.ContainsKey("ffmpeg") ? "ffmpeg"
+                : null;
+            if (ffmpegName is null)
+            {
+                throw new InvalidDataException($"Archive '{_options.FfmpegAssetName}' did not contain an ffmpeg executable.");
+            }
+
+            // ffmpeg na końcu: jego pojawienie się w bin/ oznacza, że komplet jest na miejscu.
+            Directory.CreateDirectory(binDir);
+            foreach (var (name, stagedPath) in staged.OrderBy(pair => string.Equals(pair.Key, ffmpegName, StringComparison.OrdinalIgnoreCase)))
+            {
+                cancellationToken.ThrowIfCancellationRequested();
+                File.Move(stagedPath, Path.Combine(binDir, name), overwrite: true);
+            }
+
+            installedFfmpegPath = Path.Combine(binDir, ffmpegName);
         }
         finally
         {
             DeleteIfExists(tempZipPath);
+            DeleteDirectoryIfExists(stagingDir);
         }
 
-        if (extractedFfmpegPath is null)
-        {
-            throw new InvalidDataException($"Archive '{_options.FfmpegAssetName}' did not contain an ffmpeg executable.");
-        }
-
-        var probed = await ProbeExecutableAsync("ffmpeg", extractedFfmpegPath, FfmpegVersionArgs, ToolSource.Downloaded, cancellationToken)
+        var probed = await ProbeExecutableAsync("ffmpeg", installedFfmpegPath, FfmpegVersionArgs, ToolSource.Downloaded, cancellationToken)
             .ConfigureAwait(false);
 
-        return probed ?? new ToolInfo("ffmpeg", IsAvailable: true, extractedFfmpegPath, Version: null, ToolSource.Downloaded);
+        return probed ?? new ToolInfo("ffmpeg", IsAvailable: true, installedFfmpegPath, Version: null, ToolSource.Downloaded);
     }
 
     private async Task<ToolCommandResult> RunUpdateCommandAsync(
@@ -484,6 +494,21 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
     }
 
     private sealed record ProbeCacheEntry((DateTime WriteTimeUtc, long Length) Stamp, string? Version);
+
+    private static void DeleteDirectoryIfExists(string path)
+    {
+        try
+        {
+            if (Directory.Exists(path))
+            {
+                Directory.Delete(path, recursive: true);
+            }
+        }
+        catch
+        {
+            // Sprzątanie folderu tymczasowego nie powinno przesłaniać pierwotnego błędu.
+        }
+    }
 
     private static void DeleteIfExists(string path)
     {
