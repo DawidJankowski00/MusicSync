@@ -24,7 +24,13 @@
 
 		<!-- Android 10 (API 29): MediaStore z RELATIVE_PATH bez MANAGE_EXTERNAL_STORAGE. -->
 		<SupportedOSPlatformVersion>29.0</SupportedOSPlatformVersion>
+
+		<!-- User-facing texts: English is the neutral language, Polish ships as a satellite (MS-69). -->
+		<NeutralLanguage>en</NeutralLanguage>
+		<SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
 	</PropertyGroup>
+
+	<Import Project="Localization\Strings.targets" />
 
 	<ItemGroup>
 		<!-- App Icon -->

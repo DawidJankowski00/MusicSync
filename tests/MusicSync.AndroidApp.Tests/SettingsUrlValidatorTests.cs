@@ -1,3 +1,4 @@
+using MusicSync.AndroidApp.Tests.Localization;
 using MusicSync.AndroidApp.ViewModels;
 
 namespace MusicSync.AndroidApp.Tests;
@@ -43,14 +44,19 @@ public sealed class SettingsUrlValidatorTests
     }
 
     [Theory]
-    [InlineData(null, SettingsUrlValidator.EmptyMessage)]
-    [InlineData("   ", SettingsUrlValidator.EmptyMessage)]
-    public void Empty_address_explains_what_to_enter(string? input, string expectedMessage)
+    [InlineData(null, "en-US", "Enter the PC server address, e.g. http://192.168.1.10:5222.")]
+    [InlineData("   ", "en-US", "Enter the PC server address, e.g. http://192.168.1.10:5222.")]
+    [InlineData(null, "pl-PL", "Podaj adres serwera PC, np. http://192.168.1.10:5222.")]
+    [InlineData("   ", "de-DE", "Enter the PC server address, e.g. http://192.168.1.10:5222.")]
+    public void Empty_address_explains_what_to_enter_in_the_app_language(string? input, string culture, string expectedMessage)
     {
+        using var language = new UiCultureScope(culture);
+
         var ok = SettingsUrlValidator.TryNormalizeServerUrl(input, out _, out var error);
 
         Assert.False(ok);
         Assert.Equal(expectedMessage, error);
+        Assert.Equal(SettingsUrlValidator.EmptyMessage, error);
     }
 
     [Theory]

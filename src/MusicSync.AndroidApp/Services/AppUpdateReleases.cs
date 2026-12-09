@@ -3,42 +3,42 @@ using System.Text.Json;
 
 namespace MusicSync.AndroidApp.Services;
 
-/// <summary>Plik dołączony do wydania (asset GitHub Releases).</summary>
+/// <summary>A file attached to a release (GitHub Releases asset).</summary>
 public sealed record AppUpdateAsset(string Name, long Size, Uri DownloadUrl);
 
-/// <summary>Najnowsze stabilne wydanie z aplikacją: wersja z tagu, MusicSync.apk i SHA256SUMS.txt.</summary>
+/// <summary>The latest stable release with the app: version from the tag, MusicSync.apk and SHA256SUMS.txt.</summary>
 public sealed record AppUpdateRelease(string Tag, AppVersion Version, AppUpdateAsset Apk, AppUpdateAsset Checksums);
 
 public enum AppUpdateLookupStatus
 {
-    /// <summary>Jest stabilne wydanie z MusicSync.apk i SHA256SUMS.txt.</summary>
+    /// <summary>There is a stable release with MusicSync.apk and SHA256SUMS.txt.</summary>
     Found,
 
-    /// <summary>Repozytorium nie ma jeszcze stabilnego wydania (404 albo tylko pre-release).</summary>
+    /// <summary>The repository has no stable release yet (404 or only pre-releases).</summary>
     NoRelease,
 
-    /// <summary>Wydanie bez wymaganych plików albo z tagiem w złej postaci.</summary>
+    /// <summary>A release without the required files or with a malformed tag.</summary>
     InvalidRelease,
 
-    /// <summary>Brak sieci, przekroczony czas albo błąd serwera.</summary>
+    /// <summary>No network, a timeout or a server error.</summary>
     NetworkError,
 
-    /// <summary>GitHub odrzucił zapytanie (limit zapytań bez klucza: 403/429).</summary>
+    /// <summary>GitHub rejected the request (unauthenticated rate limit: 403/429).</summary>
     RateLimited
 }
 
 public sealed record AppUpdateLookup(AppUpdateLookupStatus Status, AppUpdateRelease? Release = null, string? Detail = null);
 
-/// <summary>Źródło informacji o najnowszym wydaniu (na produkcji: publiczne API GitHub).</summary>
+/// <summary>Source of the latest release information (in production: the public GitHub API).</summary>
 public interface IAppUpdateReleaseSource
 {
     Task<AppUpdateLookup> GetLatestAsync(CancellationToken cancellationToken = default);
 }
 
 /// <summary>
-/// Klient publicznego API GitHub Releases (bez klucza): <c>GET /repos/{owner}/{repo}/releases/latest</c>.
-/// To API zwraca tylko najnowsze opublikowane wydanie, które nie jest pre-release; dodatkowo odrzucany
-/// jest tag z sufiksem i wydanie oznaczone jako pre-release/draft. Żaden błąd sieci nie wychodzi wyjątkiem.
+/// Client of the public GitHub Releases API (no key): <c>GET /repos/{owner}/{repo}/releases/latest</c>.
+/// That API returns only the latest published non-pre-release; a tag with a suffix and a release marked as
+/// pre-release/draft are also rejected. No network error escapes as an exception.
 /// </summary>
 public sealed class GitHubReleasesClient : IAppUpdateReleaseSource
 {
@@ -51,7 +51,7 @@ public sealed class GitHubReleasesClient : IAppUpdateReleaseSource
     private readonly Uri _latestUrl;
 
     /// <param name="apiBase">
-    /// Adres API; domyślnie <see cref="DefaultApiBase"/>. Inny adres tylko w testach (fałszywy serwer wydań).
+    /// API address; <see cref="DefaultApiBase"/> by default. Another address only in tests (fake release server).
     /// </param>
     public GitHubReleasesClient(HttpClient http, string? apiBase = null)
     {
@@ -63,7 +63,7 @@ public sealed class GitHubReleasesClient : IAppUpdateReleaseSource
     public async Task<AppUpdateLookup> GetLatestAsync(CancellationToken cancellationToken = default)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, _latestUrl);
-        // GitHub wymaga nagłówka User-Agent; ogólna nazwa klienta, bez danych użytkownika.
+        // GitHub requires a User-Agent header; a generic client name, no user data.
         request.Headers.TryAddWithoutValidation("User-Agent", "MusicSync-Android");
         request.Headers.TryAddWithoutValidation("Accept", "application/vnd.github+json");
 
@@ -116,7 +116,7 @@ public sealed class GitHubReleasesClient : IAppUpdateReleaseSource
         }
     }
 
-    /// <summary>Odpowiedź <c>releases/latest</c> → wydanie z oboma plikami albo powód, dla którego go nie ma.</summary>
+    /// <summary>A <c>releases/latest</c> answer → the release with both files, or the reason there is none.</summary>
     public static AppUpdateLookup ParseLatest(string json)
     {
         JsonDocument document;
@@ -134,7 +134,7 @@ public sealed class GitHubReleasesClient : IAppUpdateReleaseSource
             var root = document.RootElement;
             if (root.ValueKind != JsonValueKind.Object)
             {
-                return new AppUpdateLookup(AppUpdateLookupStatus.InvalidRelease, Detail: "Odpowiedź nie jest obiektem.");
+                return new AppUpdateLookup(AppUpdateLookupStatus.InvalidRelease, Detail: "The response is not a JSON object.");
             }
 
             if (GetBool(root, "draft") || GetBool(root, "prerelease"))
@@ -145,7 +145,7 @@ public sealed class GitHubReleasesClient : IAppUpdateReleaseSource
             var tag = GetString(root, "tag_name");
             if (!AppVersion.TryParse(tag, out var version, out var isPrerelease))
             {
-                return new AppUpdateLookup(AppUpdateLookupStatus.InvalidRelease, Detail: $"Tag „{tag}” nie ma postaci vMAJOR.MINOR.PATCH.");
+                return new AppUpdateLookup(AppUpdateLookupStatus.InvalidRelease, Detail: $"Tag \"{tag}\" is not in the vMAJOR.MINOR.PATCH form.");
             }
 
             if (isPrerelease)
@@ -179,7 +179,7 @@ public sealed class GitHubReleasesClient : IAppUpdateReleaseSource
             {
                 return new AppUpdateLookup(
                     AppUpdateLookupStatus.InvalidRelease,
-                    Detail: $"Wydanie {tag} nie ma plików {ApkAssetName} i {ChecksumsAssetName}.");
+                    Detail: $"Release {tag} does not have the {ApkAssetName} and {ChecksumsAssetName} files.");
             }
 
             return new AppUpdateLookup(AppUpdateLookupStatus.Found, new AppUpdateRelease(tag!, version, apk, checksums));

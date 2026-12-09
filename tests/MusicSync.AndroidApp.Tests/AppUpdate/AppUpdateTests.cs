@@ -359,7 +359,7 @@ public sealed class AppUpdateServiceTests
 
         Assert.Equal(AppUpdateInstallOutcome.PermissionRequired, result.Outcome);
         Assert.True(File.Exists(result.ApkPath));
-        Assert.Contains("Instalowanie nieznanych aplikacji", result.Message, StringComparison.Ordinal);
+        Assert.Contains("Install unknown apps", result.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -382,7 +382,7 @@ public sealed class AppUpdateServiceTests
 
     private sealed class ThrowingInstaller : IAppUpdateInstaller
     {
-        public AppInstallStart Install(string apkPath) => throw new InvalidOperationException("Brak aktywności instalatora.");
+        public AppInstallStart Install(string apkPath) => throw new InvalidOperationException("No installer activity.");
     }
 }
 
@@ -488,10 +488,10 @@ public sealed class AppUpdateSettingsViewModelTests
 
         await viewModel.CheckAsync();
 
-        Assert.Equal("Zainstalowana wersja: 1.0.0", viewModel.InstalledVersionText);
+        Assert.Equal("Installed version: 1.0.0", viewModel.InstalledVersionText);
         Assert.True(viewModel.IsUpdateAvailable);
-        Assert.Equal("Pobierz i zainstaluj 1.2.0", viewModel.InstallButtonText);
-        Assert.Equal("Dostępna wersja 1.2.0.", viewModel.StatusMessage);
+        Assert.Equal("Download and install 1.2.0", viewModel.InstallButtonText);
+        Assert.Equal("Version 1.2.0 is available.", viewModel.StatusMessage);
         Assert.False(viewModel.IsBusy);
     }
 
@@ -504,7 +504,7 @@ public sealed class AppUpdateSettingsViewModelTests
         await viewModel.CheckAsync();
 
         Assert.False(viewModel.IsUpdateAvailable);
-        Assert.Equal("Masz najnowszą wersję (1.2.0).", viewModel.StatusMessage);
+        Assert.Equal("You have the latest version (1.2.0).", viewModel.StatusMessage);
     }
 
     [Fact]
@@ -517,7 +517,7 @@ public sealed class AppUpdateSettingsViewModelTests
         await viewModel.CheckAsync();
 
         Assert.False(viewModel.IsUpdateAvailable);
-        Assert.Contains("ogranicza zapytania", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("limiting requests", viewModel.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -537,8 +537,8 @@ public sealed class AppUpdateSettingsViewModelTests
 
         await viewModel.InstallAsync();
 
-        Assert.Contains("Pobieranie wersji 1.2.0… 100%", messages);
-        Assert.Equal("Potwierdź instalację wersji 1.2.0 w oknie systemu.", viewModel.StatusMessage);
+        Assert.Contains("Downloading version 1.2.0… 100%", messages);
+        Assert.Equal("Confirm the installation of version 1.2.0 in the system window.", viewModel.StatusMessage);
         Assert.Single(harness.Installer.Installed);
     }
 
@@ -556,7 +556,7 @@ public sealed class AppUpdateSettingsViewModelTests
 
         Assert.Equal(1, harness.RequestsTo(FakeRelease.ApkUrl));
         Assert.Equal(2, harness.Installer.Installed.Count);
-        Assert.Equal("Potwierdź instalację wersji 1.2.0 w oknie systemu.", viewModel.StatusMessage);
+        Assert.Equal("Confirm the installation of version 1.2.0 in the system window.", viewModel.StatusMessage);
     }
 
     [Fact]
@@ -570,7 +570,7 @@ public sealed class AppUpdateSettingsViewModelTests
         await viewModel.InstallAsync();
 
         Assert.Empty(harness.Installer.Installed);
-        Assert.Contains("nie przeszedł weryfikacji", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("failed the SHA-256 check", viewModel.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]

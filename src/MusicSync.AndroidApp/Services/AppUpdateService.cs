@@ -1,6 +1,8 @@
+using MusicSync.AndroidApp.Localization;
+using MusicSync.AndroidApp.Resources.Strings;
 namespace MusicSync.AndroidApp.Services;
 
-/// <summary>Ustawienie i stan sprawdzania aktualizacji aplikacji (na Androidzie: Preferences).</summary>
+/// <summary>Setting and state of the app update check (on Android: Preferences).</summary>
 public sealed record AppUpdateState(
     bool CheckOnStartup = true,
     DateTimeOffset? LastCheckUtc = null,
@@ -15,20 +17,20 @@ public interface IAppUpdateStateStore
 
 public enum AppInstallStart
 {
-    /// <summary>Otwarto systemowe okno instalacji; użytkownik sam potwierdza (albo rezygnuje).</summary>
+    /// <summary>The system install window opened; the user confirms (or cancels).</summary>
     InstallerOpened,
 
-    /// <summary>Brak zgody „Instaluj nieznane aplikacje”: otwarto to ustawienie, nic nie zainstalowano.</summary>
+    /// <summary>No "Install unknown apps" permission: that setting was opened, nothing was installed.</summary>
     PermissionRequired
 }
 
-/// <summary>Przekazanie zweryfikowanego APK do systemowego instalatora (na Androidzie: FileProvider + intencja).</summary>
+/// <summary>Hands the verified APK to the system installer (on Android: FileProvider + intent).</summary>
 public interface IAppUpdateInstaller
 {
     AppInstallStart Install(string apkPath);
 }
 
-/// <summary>Powiadomienie o nowej wersji po sprawdzeniu przy starcie.</summary>
+/// <summary>New version notification after the startup check.</summary>
 public interface IAppUpdateNotifier
 {
     void NotifyUpdateAvailable(AppVersion version);
@@ -55,17 +57,17 @@ public enum AppUpdateInstallOutcome
     InstallFailed
 }
 
-/// <param name="ApkPath">Zweryfikowany plik (gdy pobieranie się udało) — do ponownego otwarcia instalatora bez pobierania.</param>
+/// <param name="ApkPath">The verified file (when the download worked), to reopen the installer without downloading again.</param>
 public sealed record AppUpdateInstallResult(AppUpdateInstallOutcome Outcome, string Message, string? ApkPath = null);
 
 /// <summary>
-/// Aktualizacja aplikacji z GitHub Releases: porównanie wersji, pobranie i weryfikacja APK, przekazanie
-/// do systemowego instalatora i sprawdzanie przy starcie najwyżej raz dziennie. Bez Androida — platforma
-/// jest za interfejsami <see cref="IAppUpdateInstaller"/>, <see cref="IAppUpdateNotifier"/> i <see cref="IAppUpdateStateStore"/>.
+/// App update from GitHub Releases: version comparison, APK download and verification, hand-off to the
+/// system installer and a startup check at most once a day. No Android here: the platform is behind
+/// <see cref="IAppUpdateInstaller"/>, <see cref="IAppUpdateNotifier"/> and <see cref="IAppUpdateStateStore"/>.
 /// </summary>
 public sealed class AppUpdateService
 {
-    /// <summary>Sprawdzanie przy starcie najwyżej raz na tyle czasu.</summary>
+    /// <summary>The startup check runs at most once per this interval.</summary>
     public static readonly TimeSpan StartupCheckInterval = TimeSpan.FromDays(1);
 
     private readonly IAppUpdateReleaseSource _releases;
@@ -91,7 +93,7 @@ public sealed class AppUpdateService
         _installedVersion = installedVersion ?? string.Empty;
     }
 
-    /// <summary>Wersja zainstalowana w postaci MAJOR.MINOR.PATCH (albo tekst z pakietu, gdy jest nietypowy).</summary>
+    /// <summary>Installed version as MAJOR.MINOR.PATCH (or the package text when it is unusual).</summary>
     public string InstalledVersionText =>
         AppVersion.TryParse(_installedVersion, out var installed, out _) ? installed.ToString() : _installedVersion;
 
@@ -103,33 +105,33 @@ public sealed class AppUpdateService
         return Decide(_installedVersion, lookup);
     }
 
-    /// <summary>Co pokazać po zapytaniu o najnowsze wydanie.</summary>
+    /// <summary>What to show after asking for the latest release.</summary>
     public static AppUpdateCheckResult Decide(string installedVersion, AppUpdateLookup lookup)
     {
         ArgumentNullException.ThrowIfNull(lookup);
         switch (lookup.Status)
         {
             case AppUpdateLookupStatus.NetworkError:
-                return new AppUpdateCheckResult(AppUpdateCheckOutcome.Unavailable, "Nie udało się sprawdzić aktualizacji: brak połączenia z GitHub.");
+                return new AppUpdateCheckResult(AppUpdateCheckOutcome.Unavailable, SettingsUpdate.NoConnection);
             case AppUpdateLookupStatus.RateLimited:
-                return new AppUpdateCheckResult(AppUpdateCheckOutcome.RateLimited, "GitHub chwilowo ogranicza zapytania. Spróbuj ponownie za godzinę.");
+                return new AppUpdateCheckResult(AppUpdateCheckOutcome.RateLimited, SettingsUpdate.RateLimited);
             case AppUpdateLookupStatus.NoRelease:
-                return new AppUpdateCheckResult(AppUpdateCheckOutcome.NoRelease, "Nie ma jeszcze wydania aplikacji w GitHub Releases.");
+                return new AppUpdateCheckResult(AppUpdateCheckOutcome.NoRelease, SettingsUpdate.NoRelease);
             case AppUpdateLookupStatus.InvalidRelease:
-                return new AppUpdateCheckResult(AppUpdateCheckOutcome.InvalidRelease, $"Najnowsze wydanie jest niekompletne: {lookup.Detail}");
+                return new AppUpdateCheckResult(AppUpdateCheckOutcome.InvalidRelease, Text.Format(SettingsUpdate.InvalidRelease, lookup.Detail));
         }
 
         var release = lookup.Release!;
-        // Wersja z nietypowym numerem (np. ręczny build) traktowana jak najstarsza: wydanie i tak jest nowsze.
+        // A version with an unusual number (such as a manual build) counts as the oldest: the release is newer anyway.
         var installed = AppVersion.TryParse(installedVersion, out var parsed, out _) ? parsed : new AppVersion(0, 0, 0);
         return release.Version > installed
-            ? new AppUpdateCheckResult(AppUpdateCheckOutcome.Available, $"Dostępna wersja {release.Version}.", release)
-            : new AppUpdateCheckResult(AppUpdateCheckOutcome.UpToDate, $"Masz najnowszą wersję ({installed}).");
+            ? new AppUpdateCheckResult(AppUpdateCheckOutcome.Available, Text.Format(SettingsUpdate.Available, release.Version), release)
+            : new AppUpdateCheckResult(AppUpdateCheckOutcome.UpToDate, Text.Format(SettingsUpdate.UpToDate, installed));
     }
 
     /// <summary>
-    /// Pobiera i weryfikuje APK, a potem otwiera systemowy instalator. Bez zgody „Instaluj nieznane aplikacje”
-    /// otwiera to ustawienie — zweryfikowany plik zostaje, więc po powrocie wystarczy nacisnąć przycisk jeszcze raz.
+    /// Downloads and verifies the APK, then opens the system installer. Without the "Install unknown apps"
+    /// permission it opens that setting; the verified file stays, so after coming back one more press is enough.
     /// </summary>
     public async Task<AppUpdateInstallResult> DownloadAndInstallAsync(
         AppUpdateRelease release,
@@ -141,25 +143,25 @@ public sealed class AppUpdateService
         switch (download.Status)
         {
             case AppUpdateDownloadStatus.NetworkError:
-                return new AppUpdateInstallResult(AppUpdateInstallOutcome.DownloadFailed, "Pobieranie przerwane: brak połączenia. Spróbuj ponownie.");
+                return new AppUpdateInstallResult(AppUpdateInstallOutcome.DownloadFailed, SettingsUpdate.DownloadInterrupted);
             case AppUpdateDownloadStatus.MissingChecksum:
             case AppUpdateDownloadStatus.SizeMismatch:
             case AppUpdateDownloadStatus.ChecksumMismatch:
                 return new AppUpdateInstallResult(
                     AppUpdateInstallOutcome.VerificationFailed,
-                    "Pobrany plik nie przeszedł weryfikacji sumy SHA-256 i został usunięty. Nic nie zainstalowano.");
+                    SettingsUpdate.ChecksumFailed);
         }
 
         return InstallVerified(download.ApkPath!, release.Version);
     }
 
-    /// <summary>Otwiera instalator dla pliku, który już przeszedł weryfikację (np. po nadaniu zgody na instalację).</summary>
+    /// <summary>Opens the installer for a file that already passed verification (for example after the install permission was granted).</summary>
     public AppUpdateInstallResult InstallVerified(string apkPath, AppVersion version)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(apkPath);
         if (!File.Exists(apkPath))
         {
-            return new AppUpdateInstallResult(AppUpdateInstallOutcome.InstallFailed, "Pobrany plik zniknął. Pobierz aktualizację ponownie.");
+            return new AppUpdateInstallResult(AppUpdateInstallOutcome.InstallFailed, SettingsUpdate.FileMissing);
         }
 
         try
@@ -168,20 +170,19 @@ public sealed class AppUpdateService
             {
                 AppInstallStart.PermissionRequired => new AppUpdateInstallResult(
                     AppUpdateInstallOutcome.PermissionRequired,
-                    "Zezwól MusicSync na „Instalowanie nieznanych aplikacji” w otwartym ustawieniu, wróć i naciśnij przycisk jeszcze raz. " +
-                    "Aplikacja niczego nie instaluje bez Twojego potwierdzenia.") { ApkPath = apkPath },
+                    SettingsUpdate.AllowUnknownSources) { ApkPath = apkPath },
                 _ => new AppUpdateInstallResult(
                     AppUpdateInstallOutcome.InstallerOpened,
-                    $"Potwierdź instalację wersji {version} w oknie systemu.") { ApkPath = apkPath }
+                    Text.Format(SettingsUpdate.ConfirmInstall, version)) { ApkPath = apkPath }
             };
         }
         catch (Exception ex)
         {
-            return new AppUpdateInstallResult(AppUpdateInstallOutcome.InstallFailed, $"Nie udało się otworzyć instalatora: {ex.Message}");
+            return new AppUpdateInstallResult(AppUpdateInstallOutcome.InstallFailed, Text.Format(SettingsUpdate.InstallerOpenFailed, ex.Message));
         }
     }
 
-    /// <summary>Czy przy starcie aplikacji pora sprawdzić aktualizację (włączone i minęła doba).</summary>
+    /// <summary>Whether the app should check for an update at startup (enabled and a day has passed).</summary>
     public static bool ShouldCheckOnStartup(AppUpdateState state, DateTimeOffset now)
     {
         ArgumentNullException.ThrowIfNull(state);
@@ -190,8 +191,8 @@ public sealed class AppUpdateService
     }
 
     /// <summary>
-    /// Sprawdzenie przy starcie: najwyżej raz dziennie, powiadomienie tylko raz dla danej wersji.
-    /// Błąd sieci nie liczy się jako sprawdzenie (spróbuje przy kolejnym starcie); żaden błąd nie wychodzi na zewnątrz.
+    /// Startup check: at most once a day, one notification per version. A network error does not count as a
+    /// check (it tries again at the next start); no error escapes.
     /// </summary>
     public async Task<AppUpdateCheckResult?> CheckOnStartupAsync(DateTimeOffset now, CancellationToken cancellationToken = default)
     {
@@ -237,7 +238,7 @@ public sealed class AppUpdateService
             }
             catch (Exception)
             {
-                // Powiadomienie jest dodatkiem; wersja zostanie pokazana w Ustawieniach.
+                // The notification is a bonus; the version is shown in Settings anyway.
             }
         }
 

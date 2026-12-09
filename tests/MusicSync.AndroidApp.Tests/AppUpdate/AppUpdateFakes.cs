@@ -62,7 +62,7 @@ internal sealed class FakeRelease
             {
                 Content = new StringContent(SumsOverride ?? $"{new string('0', 64)}  PcServer-win-x64.zip\n{Sha256}  MusicSync.apk\n")
             },
-            ApkUrl when ApkThrows => throw new HttpRequestException("Połączenie zerwane."),
+            ApkUrl when ApkThrows => throw new HttpRequestException("Connection reset."),
             ApkUrl when ApkStatus != HttpStatusCode.OK => new HttpResponseMessage(ApkStatus),
             ApkUrl when ApkBreaksAfterBytes is { } limit => new HttpResponseMessage(HttpStatusCode.OK)
             {
@@ -84,7 +84,7 @@ internal sealed class BreakingStream(byte[] data, int limit) : MemoryStream(data
     {
         if (Position >= limit)
         {
-            throw new IOException("Połączenie zerwane w trakcie pobierania.");
+            throw new IOException("Connection reset during the download.");
         }
 
         return base.Read(buffer, offset, (int)Math.Min(count, limit - Position));

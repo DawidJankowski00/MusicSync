@@ -1,23 +1,22 @@
+using MusicSync.AndroidApp.Resources.Strings;
 namespace MusicSync.AndroidApp.ViewModels;
 
 /// <summary>
-/// Sprawdza i normalizuje adres serwera PC wpisany w ustawieniach.
-/// Klient REST dokleja do adresu bazowego ścieżki <c>api/...</c>, dlatego przyjmujemy wyłącznie
-/// sam adres http(s) z hostem i portem: bez ścieżki, zapytania, fragmentu i danych logowania.
+/// Checks and normalizes the PC server address typed in Settings. The REST client appends <c>api/...</c>
+/// paths to the base address, so only a bare http(s) address with host and port is accepted: no path,
+/// query, fragment or login data.
 /// </summary>
 public static class SettingsUrlValidator
 {
-    public const string EmptyMessage = "Podaj adres serwera PC, np. http://192.168.1.10:5000.";
+    public static string EmptyMessage => Settings.UrlEmpty;
 
-    public const string InvalidMessage =
-        "Podaj poprawny adres http:// lub https://, np. http://192.168.1.10:5000.";
+    public static string InvalidMessage => Settings.UrlInvalid;
 
-    public const string NotBaseAddressMessage =
-        "Adres serwera nie może zawierać ścieżki, zapytania, fragmentu ani danych logowania — podaj sam http(s)://host:port.";
+    public static string NotBaseAddressMessage => Settings.UrlHasExtras;
 
     /// <summary>
-    /// Zwraca <c>true</c>, gdy adres jest poprawny; <paramref name="normalized"/> to adres bez
-    /// końcowego ukośnika (np. <c>http://192.168.1.10:5000</c>), gotowy dla <c>SyncApiClient</c>.
+    /// Returns <c>true</c> when the address is valid; <paramref name="normalized"/> is the address without the
+    /// trailing slash (for example <c>http://192.168.1.10:5222</c>), ready for <c>SyncApiClient</c>.
     /// </summary>
     public static bool TryNormalizeServerUrl(string? input, out string normalized, out string error)
     {
@@ -38,8 +37,8 @@ public static class SettingsUrlValidator
             return false;
         }
 
-        // Adres bazowy z ścieżką (np. /api) łamie doklejanie endpointów w SyncApiClient,
-        // a dane logowania w URL trafiłyby do logów i do historii przeglądarki.
+        // A base address with a path (such as /api) breaks how SyncApiClient appends endpoints,
+        // and login data in the URL would end up in logs and in the browser history.
         if (!string.IsNullOrEmpty(uri.UserInfo) ||
             uri.AbsolutePath != "/" ||
             !string.IsNullOrEmpty(uri.Query) ||

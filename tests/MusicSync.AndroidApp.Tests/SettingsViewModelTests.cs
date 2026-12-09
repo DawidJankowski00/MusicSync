@@ -1,4 +1,5 @@
 using MusicSync.AndroidApp.Services;
+using MusicSync.AndroidApp.Tests.Localization;
 using MusicSync.AndroidApp.ViewModels;
 using MusicSync.Shared;
 
@@ -37,7 +38,7 @@ public sealed class SettingsViewModelTests
 
         await viewModel.LoadAsync();
 
-        Assert.Contains("Skonfiguruj adres serwera PC", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("Set the PC server address", viewModel.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -57,13 +58,13 @@ public sealed class SettingsViewModelTests
     [Fact]
     public async Task LoadAsync_reports_store_failure()
     {
-        var store = new FakeSettingsStore { LoadException = new InvalidOperationException("brak miejsca") };
+        var store = new FakeSettingsStore { LoadException = new InvalidOperationException("no space left") };
         var viewModel = CreateViewModel(store);
 
         await viewModel.LoadAsync();
 
-        Assert.Contains("Nie udało się wczytać ustawień", viewModel.StatusMessage, StringComparison.Ordinal);
-        Assert.Contains("brak miejsca", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("Could not load settings", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("no space left", viewModel.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -80,8 +81,26 @@ public sealed class SettingsViewModelTests
         Assert.Equal(new SettingsValues(ValidUrl, ApiKey), store.Saved);
         Assert.Equal(ValidUrl, viewModel.ServerUrl);
         Assert.Equal(ApiKey, viewModel.ApiKey);
-        Assert.Equal("Zapisano ustawienia.", viewModel.StatusMessage);
+        Assert.Equal("Settings saved.", viewModel.StatusMessage);
         Assert.False(viewModel.IsBusy);
+    }
+
+    [Theory]
+    [InlineData("en-US", "Settings saved.", "Enter the access key from the MusicSync window on the computer.")]
+    [InlineData("pl-PL", "Zapisano ustawienia.", "Podaj klucz dostępu z okna MusicSync na komputerze.")]
+    public async Task SaveAsync_messages_come_in_the_app_language(string culture, string saved, string keyMissing)
+    {
+        using var language = new UiCultureScope(culture);
+        var viewModel = CreateViewModel(new FakeSettingsStore());
+        viewModel.ServerUrl = ValidUrl;
+
+        viewModel.ApiKey = string.Empty;
+        await viewModel.SaveAsync();
+        Assert.Equal(keyMissing, viewModel.StatusMessage);
+
+        viewModel.ApiKey = ApiKey;
+        await viewModel.SaveAsync();
+        Assert.Equal(saved, viewModel.StatusMessage);
     }
 
     [Fact]
@@ -96,7 +115,7 @@ public sealed class SettingsViewModelTests
 
         Assert.False(saved);
         Assert.Null(store.Saved);
-        Assert.Contains("poprawny adres", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("valid http://", viewModel.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -111,13 +130,13 @@ public sealed class SettingsViewModelTests
 
         Assert.False(saved);
         Assert.Null(store.Saved);
-        Assert.Contains("klucz X-Api-Key", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("access key", viewModel.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
     public async Task SaveAsync_reports_store_failure_and_resets_busy()
     {
-        var store = new FakeSettingsStore { SaveException = new IOException("dysk pełny") };
+        var store = new FakeSettingsStore { SaveException = new IOException("disk full") };
         var viewModel = CreateViewModel(store);
         viewModel.ServerUrl = ValidUrl;
         viewModel.ApiKey = ApiKey;
@@ -125,7 +144,7 @@ public sealed class SettingsViewModelTests
         var saved = await viewModel.SaveAsync();
 
         Assert.False(saved);
-        Assert.Contains("Nie udało się zapisać ustawień", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("Could not save settings", viewModel.StatusMessage, StringComparison.Ordinal);
         Assert.False(viewModel.IsBusy);
     }
 
@@ -144,9 +163,9 @@ public sealed class SettingsViewModelTests
 
         Assert.Equal((ValidUrl, ApiKey), client.LastConfigure);
         Assert.Contains("1.2.3", viewModel.HealthDetails, StringComparison.Ordinal);
-        Assert.Contains("spotDL: dostępny", viewModel.HealthDetails, StringComparison.Ordinal);
-        Assert.Contains("Spotify Direct: niedostępny", viewModel.HealthDetails, StringComparison.Ordinal);
-        Assert.Equal("Połączenie z serwerem PC działa.", viewModel.StatusMessage);
+        Assert.Contains("spotDL: available", viewModel.HealthDetails, StringComparison.Ordinal);
+        Assert.Contains("Spotify Direct: unavailable", viewModel.HealthDetails, StringComparison.Ordinal);
+        Assert.Equal("The connection to the PC server works.", viewModel.StatusMessage);
         Assert.False(viewModel.IsBusy);
     }
 
@@ -160,7 +179,7 @@ public sealed class SettingsViewModelTests
         await viewModel.TestConnectionAsync();
 
         Assert.Equal(0, client.HealthCalls);
-        Assert.Contains("poprawny adres", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("valid http://", viewModel.StatusMessage, StringComparison.Ordinal);
         Assert.Empty(viewModel.HealthDetails);
     }
 
@@ -200,7 +219,7 @@ public sealed class SettingsViewModelTests
         await Task.WhenAll(first, second);
 
         Assert.False(viewModel.IsBusy);
-        Assert.Contains("Spotify Direct: dostępny", viewModel.HealthDetails, StringComparison.Ordinal);
+        Assert.Contains("Spotify Direct: available", viewModel.HealthDetails, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -215,7 +234,7 @@ public sealed class SettingsViewModelTests
 
         Assert.Equal(1, client.UpdateToolsCalls);
         Assert.Equal((ValidUrl, ApiKey), client.LastConfigure);
-        Assert.Equal("Narzędzia na PC zaktualizowane (yt-dlp i spotDL).", viewModel.StatusMessage);
+        Assert.Equal("Tools on the PC updated (yt-dlp and spotDL).", viewModel.StatusMessage);
         Assert.False(viewModel.IsBusy);
     }
 
@@ -229,7 +248,7 @@ public sealed class SettingsViewModelTests
 
         await viewModel.UpdateToolsAsync();
 
-        Assert.Contains("Aktualizacja nie powiodła się", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("The update failed", viewModel.StatusMessage, StringComparison.Ordinal);
         Assert.Contains("spotDL", viewModel.StatusMessage, StringComparison.Ordinal);
         Assert.Contains("Nie znaleziono pip w PATH.", viewModel.StatusMessage, StringComparison.Ordinal);
         Assert.DoesNotContain("{", viewModel.StatusMessage);
@@ -249,7 +268,7 @@ public sealed class SettingsViewModelTests
 
         await viewModel.UpdateToolsAsync();
 
-        Assert.Contains("nie udało się odczytać wyniku", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("the update result could not be read", viewModel.StatusMessage, StringComparison.Ordinal);
         Assert.DoesNotContain("to nie jest JSON", viewModel.StatusMessage, StringComparison.Ordinal);
     }
 
@@ -263,7 +282,7 @@ public sealed class SettingsViewModelTests
 
         await viewModel.UpdateToolsAsync();
 
-        Assert.Equal("Serwer PC zaktualizował narzędzia.", viewModel.StatusMessage);
+        Assert.Equal("The PC server updated the tools.", viewModel.StatusMessage);
     }
 
     [Fact]
@@ -328,7 +347,7 @@ public sealed class SettingsViewModelTests
         Assert.Equal(3, client.UpdateStatusCalls);
         Assert.Equal(3, delays.Count);
         Assert.All(delays, d => Assert.Equal(TimeSpan.FromMilliseconds(250), d));
-        Assert.Equal("Narzędzia na PC zaktualizowane (yt-dlp i spotDL).", viewModel.StatusMessage);
+        Assert.Equal("Tools on the PC updated (yt-dlp and spotDL).", viewModel.StatusMessage);
         Assert.False(viewModel.IsBusy);
     }
 
@@ -353,7 +372,7 @@ public sealed class SettingsViewModelTests
         await viewModel.UpdateToolsAsync();
 
         Assert.Equal(1, client.UpdateStatusCalls);
-        Assert.Contains("Aktualizacja nie powiodła się", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("The update failed", viewModel.StatusMessage, StringComparison.Ordinal);
         Assert.Contains("spotDL", viewModel.StatusMessage, StringComparison.Ordinal);
         Assert.Contains("Nie znaleziono pip w PATH.", viewModel.StatusMessage, StringComparison.Ordinal);
         Assert.DoesNotContain("{", viewModel.StatusMessage);
@@ -381,7 +400,7 @@ public sealed class SettingsViewModelTests
 
         await netVm.UpdateToolsAsync();
 
-        Assert.Contains("nadal działa na PC", netVm.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("is still running on the PC", netVm.StatusMessage, StringComparison.Ordinal);
         Assert.False(netVm.IsBusy);
 
         using var cts = new CancellationTokenSource();
@@ -404,7 +423,7 @@ public sealed class SettingsViewModelTests
 
         await cancelVm.UpdateToolsAsync(cts.Token);
 
-        Assert.Contains("nadal działa na PC", cancelVm.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("is still running on the PC", cancelVm.StatusMessage, StringComparison.Ordinal);
         Assert.False(cancelVm.IsBusy);
     }
 
@@ -426,13 +445,13 @@ public sealed class SettingsViewModelTests
         viewModel.ApiKey = ApiKey;
 
         await viewModel.RefreshToolUpdateStatusAsync();
-        Assert.Contains("Brak aktywnej aktualizacji", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("No tools update is running", viewModel.StatusMessage, StringComparison.Ordinal);
 
         await viewModel.RefreshToolUpdateStatusAsync();
-        Assert.Contains("w toku na PC", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("in progress on the PC", viewModel.StatusMessage, StringComparison.Ordinal);
 
         await viewModel.RefreshToolUpdateStatusAsync();
-        Assert.Equal("Narzędzia na PC zaktualizowane (yt-dlp i spotDL).", viewModel.StatusMessage);
+        Assert.Equal("Tools on the PC updated (yt-dlp and spotDL).", viewModel.StatusMessage);
     }
 
     [Fact]
@@ -460,10 +479,10 @@ public sealed class SettingsViewModelTests
         await viewModel.LoadAsync();
         Assert.Equal("http://192.168.1.25:5000", viewModel.ServerUrl);
         Assert.Equal(1, store.LoadCalls);
-        Assert.Equal("Aktualizacja narzędzi w toku na PC...", viewModel.StatusMessage);
+        Assert.Equal("Tools update in progress on the PC...", viewModel.StatusMessage);
 
         await viewModel.LoadAsync();
-        Assert.Equal("Narzędzia na PC zaktualizowane (yt-dlp i spotDL).", viewModel.StatusMessage);
+        Assert.Equal("Tools on the PC updated (yt-dlp and spotDL).", viewModel.StatusMessage);
         Assert.Equal(3, client.UpdateStatusCalls);
     }
 
@@ -514,10 +533,10 @@ public sealed class SettingsViewModelTests
 
         Assert.False(viewModel.IsBusy);
         Assert.Equal(5, statusCall);
-        Assert.Contains("Wróć do Ustawień za chwilę", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("Come back to Settings in a moment", viewModel.StatusMessage, StringComparison.Ordinal);
 
         await viewModel.LoadAsync();
-        Assert.Equal("Narzędzia na PC zaktualizowane (yt-dlp i spotDL).", viewModel.StatusMessage);
+        Assert.Equal("Tools on the PC updated (yt-dlp and spotDL).", viewModel.StatusMessage);
     }
 
     [Fact]
@@ -531,7 +550,7 @@ public sealed class SettingsViewModelTests
         await viewModel.UpdateToolsAsync();
 
         Assert.Equal(0, client.UpdateToolsCalls);
-        Assert.Contains("klucz X-Api-Key", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("access key", viewModel.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]

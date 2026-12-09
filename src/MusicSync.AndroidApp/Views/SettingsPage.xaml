@@ -3,9 +3,10 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:MusicSync.AndroidApp.ViewModels"
              xmlns:services="clr-namespace:MusicSync.AndroidApp.Services"
+             xmlns:strings="clr-namespace:MusicSync.AndroidApp.Resources.Strings"
              x:Class="MusicSync.AndroidApp.Views.SettingsPage"
              x:DataType="vm:SettingsViewModel"
-             Title="Ustawienia"
+             Title="{x:Static strings:Common.TabSettings}"
              BackgroundColor="{StaticResource PageBackground}">
 
     <ScrollView>
@@ -17,21 +18,21 @@
                     Padding="16">
                 <VerticalStackLayout Spacing="12">
 
-                    <Label Text="Serwer PC"
+                    <Label Text="{x:Static strings:Settings.ServerSectionTitle}"
                            Style="{StaticResource Headline}"
                            SemanticProperties.HeadingLevel="Level1" />
 
-                    <!-- Parowanie kodem QR (MS-64): skanuje adres i klucz z okna konfiguracji na PC i od razu testuje połączenie. -->
-                    <Button Text="Skanuj kod QR"
+                    <!-- QR pairing (MS-64): scans the address and key from the configuration window on the PC and tests the connection right away. -->
+                    <Button Text="{x:Static strings:Settings.ScanQr}"
                             Clicked="OnScanQrClicked"
                             IsEnabled="{Binding IsNotBusy}"
-                            SemanticProperties.Hint="Skanuje kod QR z okna konfiguracji MusicSync na komputerze" />
+                            SemanticProperties.Hint="{x:Static strings:Settings.ScanQrHint}" />
 
-                    <!-- Wyszukiwanie serwera w Wi-Fi (MS-57): dotknięcie wyniku wpisuje adres i przenosi fokus do klucza. -->
-                    <Button Text="Znajdź komputer w sieci"
+                    <!-- Server discovery on Wi-Fi (MS-57): tapping a result fills in the address and moves the focus to the key. -->
+                    <Button Text="{x:Static strings:Settings.FindComputer}"
                             Clicked="OnFindServersClicked"
                             IsEnabled="{Binding IsNotBusy}"
-                            SemanticProperties.Hint="Wyszukuje komputer z MusicSync Server w tej samej sieci Wi-Fi" />
+                            SemanticProperties.Hint="{x:Static strings:Settings.FindComputerHint}" />
                     <VerticalStackLayout Spacing="6"
                                          BindableLayout.ItemsSource="{Binding DiscoveredServers}">
                         <BindableLayout.ItemTemplate>
@@ -40,7 +41,7 @@
                                         Clicked="OnDiscoveredServerClicked"
                                         BackgroundColor="{StaticResource SurfaceElevated}"
                                         TextColor="{StaticResource TextPrimary}"
-                                        SemanticProperties.Hint="Wpisuje adres tego komputera" />
+                                        SemanticProperties.Hint="{x:Static strings:Settings.DiscoveredServerHint}" />
                             </DataTemplate>
                         </BindableLayout.ItemTemplate>
                     </VerticalStackLayout>
@@ -48,29 +49,29 @@
                            TextColor="{StaticResource TextSecondary}"
                            LineBreakMode="WordWrap" />
 
-                    <Label Text="Adres serwera (LAN lub Tailscale)" />
+                    <Label Text="{x:Static strings:Settings.ServerUrlLabel}" />
                     <Entry Text="{Binding ServerUrl}"
                            Placeholder="http://192.168.1.10:5222"
                            Keyboard="Url"
                            BackgroundColor="{StaticResource SurfaceElevated}"
-                           SemanticProperties.Hint="Adres serwera MusicSync na komputerze PC" />
+                           SemanticProperties.Hint="{x:Static strings:Settings.ServerUrlHint}" />
 
-                    <Label Text="Klucz X-Api-Key" />
+                    <Label Text="{x:Static strings:Settings.ApiKeyLabel}" />
                     <Entry x:Name="ApiKeyEntry"
                            Text="{Binding ApiKey}"
-                           Placeholder="Klucz z okna MusicSync na komputerze"
+                           Placeholder="{x:Static strings:Settings.ApiKeyPlaceholder}"
                            IsPassword="True"
                            BackgroundColor="{StaticResource SurfaceElevated}"
-                           SemanticProperties.Hint="Klucz API wymagany przez serwer PC" />
+                           SemanticProperties.Hint="{x:Static strings:Settings.ApiKeyHint}" />
 
                     <VerticalStackLayout Spacing="8" Margin="0,8,0,0">
-                        <Button Text="Zapisz"
+                        <Button Text="{x:Static strings:Settings.Save}"
                                 Clicked="OnSaveClicked"
                                 IsEnabled="{Binding IsNotBusy}" />
-                        <Button Text="Testuj połączenie"
+                        <Button Text="{x:Static strings:Settings.TestConnection}"
                                 Clicked="OnTestConnectionClicked"
                                 IsEnabled="{Binding IsNotBusy}" />
-                        <Button Text="Aktualizuj narzędzia na PC"
+                        <Button Text="{x:Static strings:Settings.UpdateTools}"
                                 Clicked="OnUpdateToolsClicked"
                                 IsEnabled="{Binding IsNotBusy}" />
                     </VerticalStackLayout>
@@ -90,7 +91,7 @@
                 </VerticalStackLayout>
             </Border>
 
-            <!-- Automatyczna aktualizacja playlist (MS-29): własny view-model, ustawiany w SettingsPage.xaml.cs. -->
+            <!-- Automatic playlist update (MS-29): its own view model, set in SettingsPage.xaml.cs. -->
             <Border BackgroundColor="{StaticResource Surface}"
                     Stroke="{StaticResource SurfaceBorder}"
                     StrokeShape="RoundRectangle 12"
@@ -98,16 +99,16 @@
                 <VerticalStackLayout x:Name="AutoUpdateSection"
                                      x:DataType="services:PlaylistScheduleSettingsViewModel"
                                      Spacing="8">
-                    <Label Text="Playlisty"
+                    <Label Text="{x:Static strings:Settings.PlaylistsSectionTitle}"
                            Style="{StaticResource SubHeadline}"
                            SemanticProperties.HeadingLevel="Level1" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <Label Text="Aktualizuj playlisty automatycznie raz dziennie"
+                        <Label Text="{x:Static strings:Settings.AutoUpdatePlaylists}"
                                VerticalOptions="Center"
                                LineBreakMode="WordWrap" />
                         <Switch Grid.Column="1"
                                 IsToggled="{Binding AutoUpdateEnabled}"
-                                SemanticProperties.Description="Automatyczna aktualizacja playlist raz dziennie" />
+                                SemanticProperties.Description="{x:Static strings:Settings.AutoUpdatePlaylistsDescription}" />
                     </Grid>
                     <Label Text="{Binding LastAutoUpdateText}"
                            TextColor="{StaticResource TextSecondary}"
@@ -118,7 +119,7 @@
                 </VerticalStackLayout>
             </Border>
 
-            <!-- Aktualizacja aplikacji z GitHub Releases (MS-38): własny view-model, ustawiany w SettingsPage.xaml.cs. -->
+            <!-- App update from GitHub Releases (MS-38): its own view model, set in SettingsPage.xaml.cs. -->
             <Border BackgroundColor="{StaticResource Surface}"
                     Stroke="{StaticResource SurfaceBorder}"
                     StrokeShape="RoundRectangle 12"
@@ -126,12 +127,12 @@
                 <VerticalStackLayout x:Name="AppUpdateSection"
                                      x:DataType="services:AppUpdateSettingsViewModel"
                                      Spacing="8">
-                    <Label Text="Aktualizacja aplikacji"
+                    <Label Text="{x:Static strings:SettingsUpdate.SectionTitle}"
                            Style="{StaticResource SubHeadline}"
                            SemanticProperties.HeadingLevel="Level1" />
                     <Label Text="{Binding InstalledVersionText}"
                            TextColor="{StaticResource TextSecondary}" />
-                    <Button Text="Sprawdź aktualizacje"
+                    <Button Text="{x:Static strings:SettingsUpdate.CheckForUpdates}"
                             Clicked="OnCheckAppUpdateClicked"
                             IsEnabled="{Binding IsNotBusy}" />
                     <Button Text="{Binding InstallButtonText}"
@@ -144,12 +145,12 @@
                     <Label Text="{Binding StatusMessage}"
                            LineBreakMode="WordWrap" />
                     <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
-                        <Label Text="Sprawdzaj przy starcie (najwyżej raz dziennie)"
+                        <Label Text="{x:Static strings:SettingsUpdate.CheckOnStartup}"
                                VerticalOptions="Center"
                                LineBreakMode="WordWrap" />
                         <Switch Grid.Column="1"
                                 IsToggled="{Binding CheckOnStartup}"
-                                SemanticProperties.Description="Sprawdzanie nowej wersji aplikacji przy starcie" />
+                                SemanticProperties.Description="{x:Static strings:SettingsUpdate.CheckOnStartupDescription}" />
                     </Grid>
                 </VerticalStackLayout>
             </Border>

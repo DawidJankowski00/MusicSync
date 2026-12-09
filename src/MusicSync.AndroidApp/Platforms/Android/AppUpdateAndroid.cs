@@ -5,24 +5,26 @@ using Android.Content;
 using Android.OS;
 using MusicSync.AndroidApp.Services;
 using AndroidUri = Android.Net.Uri;
+using MusicSync.AndroidApp.Localization;
+using MusicSync.AndroidApp.Resources.Strings;
 
 namespace MusicSync.AndroidApp.AppUpdate;
 
 /// <summary>
-/// FileProvider tylko dla katalogu z pobranymi aktualizacjami (cache/app-updates). Instalator systemowy
-/// dostaje jednorazowe prawo odczytu tego jednego pliku (FLAG_GRANT_READ_URI_PERMISSION).
+/// FileProvider only for the folder with downloaded updates (cache/app-updates). The system installer gets
+/// a one-time read permission for that one file (FLAG_GRANT_READ_URI_PERMISSION).
 /// </summary>
 [ContentProvider([Authority], Exported = false, GrantUriPermissions = true)]
 [MetaData("android.support.FILE_PROVIDER_PATHS", Resource = "@xml/app_update_paths")]
 public sealed class AppUpdateFileProvider : AndroidX.Core.Content.FileProvider
 {
-    /// <summary>Stały, bo atrybut wymaga stałej; równy ApplicationId z csproj + „.appupdate”.</summary>
+    /// <summary>A constant because the attribute needs one; equals the ApplicationId from the csproj + ".appupdate".</summary>
     public const string Authority = "com.musicsync.app.appupdate";
 }
 
 /// <summary>
-/// Otwiera systemowe okno instalacji dla zweryfikowanego APK. Bez zgody „Instaluj nieznane aplikacje”
-/// otwiera ekran tej zgody dla MusicSync — nigdy nie instaluje niczego bez potwierdzenia użytkownika.
+/// Opens the system install window for a verified APK. Without the "Install unknown apps" permission it
+/// opens that permission screen for MusicSync; it never installs anything without the user's confirmation.
 /// </summary>
 public sealed class AndroidAppUpdateInstaller(Context context) : IAppUpdateInstaller
 {
@@ -30,7 +32,7 @@ public sealed class AndroidAppUpdateInstaller(Context context) : IAppUpdateInsta
 
     public AppInstallStart Install(string apkPath)
     {
-        var packageManager = context.PackageManager ?? throw new InvalidOperationException("Brak PackageManager.");
+        var packageManager = context.PackageManager ?? throw new InvalidOperationException("PackageManager is not available.");
         if (!packageManager.CanRequestPackageInstalls())
         {
             var settings = new Intent(
@@ -53,7 +55,7 @@ public sealed class AndroidAppUpdateInstaller(Context context) : IAppUpdateInsta
     }
 }
 
-/// <summary>Powiadomienie „Dostępna nowa wersja” (osobny kanał, żeby dało się go wyciszyć).</summary>
+/// <summary>"New version available" notification (its own channel, so it can be muted).</summary>
 public sealed class AndroidAppUpdateNotifier(Context context) : IAppUpdateNotifier
 {
     public const string ChannelId = "musicsync_app_update";
@@ -68,15 +70,15 @@ public sealed class AndroidAppUpdateNotifier(Context context) : IAppUpdateNotifi
 
         if (manager.GetNotificationChannel(ChannelId) is null)
         {
-            manager.CreateNotificationChannel(new NotificationChannel(ChannelId, "Aktualizacja aplikacji", NotificationImportance.Default)
+            manager.CreateNotificationChannel(new NotificationChannel(ChannelId, SettingsUpdate.NotificationChannelName, NotificationImportance.Default)
             {
-                Description = "Nowa wersja MusicSync w GitHub Releases",
+                Description = SettingsUpdate.NotificationChannelDescription,
             });
         }
 
-        var text = "Otwórz Ustawienia → Aktualizacja aplikacji, żeby ją pobrać i zainstalować.";
+        var text = SettingsUpdate.NotificationText;
         var builder = new Notification.Builder(context, ChannelId)
-            .SetContentTitle($"MusicSync {version} jest dostępny")
+            .SetContentTitle(Text.Format(SettingsUpdate.NotificationTitle, version))
             .SetContentText(text)
             .SetStyle(new Notification.BigTextStyle().BigText(text))
             .SetSmallIcon(Resource.Drawable.ic_stat_musicsync)
@@ -97,7 +99,7 @@ public sealed class AndroidAppUpdateNotifier(Context context) : IAppUpdateNotifi
     }
 }
 
-/// <summary>Ustawienie i data ostatniego sprawdzenia w Preferences.</summary>
+/// <summary>The setting and the date of the last check, in Preferences.</summary>
 public sealed class PreferencesAppUpdateStateStore : IAppUpdateStateStore
 {
     private const string CheckOnStartupKey = "musicsync.app_update.check_on_startup";
@@ -126,15 +128,15 @@ public sealed class PreferencesAppUpdateStateStore : IAppUpdateStateStore
     }
 }
 
-/// <summary>Złożenie usługi aktualizacji z elementów Androida i sprawdzenie przy starcie aplikacji.</summary>
+/// <summary>Builds the update service from the Android parts and runs the check at app startup.</summary>
 public static class AppUpdateComposition
 {
-    /// <summary>Katalog w cache aplikacji (ten sam co w res/xml/app_update_paths.xml).</summary>
+    /// <summary>Folder in the app cache (the same as in res/xml/app_update_paths.xml).</summary>
     public const string CacheSubdirectory = "app-updates";
 
     private static int _startupCheckStarted;
 
-    // Jeden klient na proces; limit dotyczy czekania na nagłówki (pobieranie APK czyta treść strumieniem).
+    // One client per process; the timeout covers waiting for headers (the APK download streams the body).
     private static readonly Lazy<HttpClient> Http = new(() => new HttpClient { Timeout = TimeSpan.FromSeconds(30) });
 
     public static AppUpdateService CreateService(Context context)
@@ -149,7 +151,7 @@ public static class AppUpdateComposition
             AppInfo.Current.VersionString);
     }
 
-    /// <summary>Sprawdzenie w tle przy pierwszym starcie aktywności w procesie (usługa sama pilnuje „raz dziennie”).</summary>
+    /// <summary>Background check at the first activity start in the process (the service itself keeps it to once a day).</summary>
     public static void CheckOnStartup(Context context)
     {
         if (Interlocked.Exchange(ref _startupCheckStarted, 1) != 0)
@@ -166,14 +168,14 @@ public static class AppUpdateComposition
             }
             catch (Exception ex)
             {
-                Android.Util.Log.Warn("MusicSyncAppUpdate", $"Sprawdzenie aktualizacji przy starcie: {ex.Message}");
+                Android.Util.Log.Warn("MusicSyncAppUpdate", $"Update check at startup failed: {ex.Message}");
             }
         });
     }
 
     /// <summary>
-    /// Adres fałszywego serwera wydań do testu ręcznego: tylko gdy build dostał
-    /// <c>-p:AppUpdateApiBase=http://…</c> (wydania z GitHub Actions go nie mają, więc pytają api.github.com).
+    /// Address of a fake release server for a manual test: only when the build got
+    /// <c>-p:AppUpdateApiBase=http://…</c> (GitHub Actions releases do not, so they ask api.github.com).
     /// </summary>
     private static string? ApiBaseOverride() =>
         typeof(AppUpdateComposition).Assembly
