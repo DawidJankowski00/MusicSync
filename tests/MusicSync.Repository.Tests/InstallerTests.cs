@@ -6,9 +6,9 @@ using System.Text.RegularExpressions;
 namespace MusicSync.Repository.Tests;
 
 /// <summary>
-/// Pilnuje instalatora MusicSync Server: samodzielnej publikacji PcTray, reguł zapory TCP 5222 / UDP 5223,
-/// autostartu dla użytkownika instalującego, zachowania konfiguracji przy aktualizacji i pytania o dane
-/// przy odinstalowaniu.
+/// Guards MusicSync Server Windows installer invariants: self-contained PcTray publish,
+/// TCP 5222 / UDP 5223 firewall rules, per-user autostart, settings preservation on upgrade,
+/// uninstall cleanup prompt, and English/Polish localization.
 /// </summary>
 public sealed partial class InstallerTests
 {
@@ -93,8 +93,7 @@ public sealed partial class InstallerTests
     [Fact]
     public void Installer_uses_the_same_run_value_argument_and_instance_name_as_the_tray_app()
     {
-        // Gdy ktoś zmieni nazwy w programie, a nie w instalatorze, autostart z instalatora byłby
-        // dla programu „wyłączony”, a okno konfiguracji nie otworzyłoby się po instalacji.
+        // If the tray app constants change without updating the installer, autostart or Configuration activation breaks.
         var autostart = File.ReadAllText(Path.Combine(RepositoryRoot, "src", "MusicSync.PcTray", "Hosting", "AutostartManager.cs"));
         var guard = File.ReadAllText(Path.Combine(RepositoryRoot, "src", "MusicSync.PcTray", "Hosting", "SingleInstanceGuard.cs"));
 
@@ -120,7 +119,7 @@ public sealed partial class InstallerTests
             return;
         }
 
-        // Losowa nazwa: prawdziwy program właściciela (Local\MusicSync.PcTray) nie dostaje sygnału.
+        // Random event name so the owner's real tray instance (Local\MusicSync.PcTray) is never signaled.
         var name = @"Local\MusicSync.InstallerTests." + Guid.NewGuid().ToString("N");
         using var activate = new EventWaitHandle(false, EventResetMode.AutoReset, name + ".Activate");
 
@@ -217,7 +216,7 @@ public sealed partial class InstallerTests
             var toolsDirectory = first["Tools"]!["ToolsDirectory"]!.GetValue<string>();
             Assert.EndsWith(Path.Combine("MusicSync", "tools"), toolsDirectory, StringComparison.OrdinalIgnoreCase);
 
-            // Aktualizacja: klucz i własne sekcje zostają, brakujący katalog narzędzi jest dopisywany.
+            // Upgrade: existing API key and custom JSON sections stay intact, missing ToolsDirectory is added.
             first.Remove("Tools");
             first["Custom"] = new JsonObject { ["Keep"] = "yes" };
             File.WriteAllText(settingsPath, first.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
@@ -246,6 +245,15 @@ public sealed partial class InstallerTests
             "-SkipAutostart",
             "-SkipLaunch");
         Assert.Equal(0, exitCode);
+    }
+
+    [Fact]
+    public void Installer_script_has_utf8_bom_so_polish_diacritics_render_correctly()
+    {
+        var bytes = File.ReadAllBytes(IssPath);
+        Assert.True(
+            bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF,
+            "MusicSyncServer.iss must start with a UTF-8 BOM (EF BB BF) so Inno Setup decodes Polish letters cleanly on any locale.");
     }
 
     [Fact]
@@ -390,7 +398,7 @@ public sealed partial class InstallerTests
         var stderr = process.StandardError.ReadToEnd();
         process.WaitForExit();
 
-        // Kod 2 to umówiony wynik „program się nie zgłosił” (-SignalOnly); każdy inny niezerowy to błąd skryptu.
+        // Exit code 2 means "tray app did not signal in time" (-SignalOnly); any other non-zero code is a script failure.
         Assert.True(
             process.ExitCode is 0 or 2,
             $"Skrypt pierwszego uruchomienia zwrócił {process.ExitCode}.\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");

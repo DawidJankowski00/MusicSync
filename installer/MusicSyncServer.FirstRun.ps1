@@ -1,15 +1,15 @@
-﻿# Pierwsze uruchomienie MusicSync Server po instalacji.
+﻿# First-run setup for MusicSync Server after installation.
 #
-# Ten skrypt jest uruchamiany przez instalator jako użytkownik, który rozpoczął instalację (nie jako
-# administrator z okna UAC). Dzięki temu klucz API trafia do właściwego %APPDATA%, a wpis autostartu
-# do właściwego HKCU. Instalator wywołuje go z parametrami:
+# Launched by the installer as the user who initiated Setup (rather than the elevated UAC token)
+# so the API key is written to the user's %APPDATA% and autostart to the user's HKCU.
+# Arguments passed by Setup:
 #
-#   -ExecutablePath "<katalog instalacji>\MusicSyncServer.exe"
+#   -ExecutablePath "<install dir>\MusicSyncServer.exe"
 #   -Autostart 1|0 -RunValueName MusicSyncServer -AutostartArgument --autostart
-#   -Launch 1|0
+#   -Launch 1|0 -Language english|polish
 #
-# Skrypt nie nadpisuje istniejącego klucza API. Dokłada tylko brakujące ustawienia (Tools:ToolsDirectory),
-# więc aktualizacja instalatora zachowuje konfigurację użytkownika.
+# Never overwrites an existing API key; only fills missing defaults (such as Tools:ToolsDirectory)
+# so installer upgrades preserve user configuration.
 
 [CmdletBinding()]
 param(
@@ -26,19 +26,19 @@ param(
     [ValidateSet('0', '1')]
     [string]$Launch = '1',
 
-    # Nazwa mutexu jednej kopii programu (SingleInstanceGuard.DefaultName w MusicSync.PcTray).
+    # Single-instance mutex name (SingleInstanceGuard.DefaultName in MusicSync.PcTray).
     [string]$SingleInstanceName = 'Local\MusicSync.PcTray',
 
     [ValidateRange(1, 300)]
     [int]$LaunchTimeoutSeconds = 30,
 
-    # Tylko sygnał dla działającego programu (bez konfiguracji, autostartu i uruchamiania) - używane w testach.
+    # Signal an already-running tray instance only (used by tests without modifying settings or autostart).
     [switch]$SignalOnly,
 
-    # Nadpisanie ścieżki ustawień używane tylko w testach (żeby nie dotykać profilu właściciela).
+    # Settings file path override for tests (never touches the owner's real profile).
     [string]$SettingsPath = '',
 
-    # Język komunikatów z instalatora Inno Setup (ActiveLanguage: english lub polish).
+    # Installer UI language (ActiveLanguage: english or polish).
     [string]$Language = 'english',
 
     [switch]$SkipAutostart,
@@ -66,7 +66,7 @@ function Get-FirstRunMessage {
 }
 
 function Send-MusicSyncActivate {
-    # Czeka, aż działający program utworzy zdarzenie aktywacji, i ustawia je. Zwraca $false po czasie.
+    # Waits until the running tray app creates its activation event and signals it; returns $false on timeout.
     param([string]$Name, [int]$TimeoutSeconds)
 
     $deadline = [DateTime]::UtcNow.AddSeconds($TimeoutSeconds)
@@ -96,8 +96,8 @@ if ($SignalOnly) {
 }
 
 function New-MusicSyncApiKey {
-    # 24 znaki z alfabetu bez mylących 0/O i 1/I/l, w grupach po 4 znaki (np. ABCD-EFGH-...).
-    # Długość alfabetu (32) dzieli 256, więc modulo na losowym bajcie nie wprowadza stronniczości.
+    # 24 characters from an unambiguous alphabet (no 0/O or 1/I/l), formatted in 4-character groups.
+    # Alphabet length (32) divides 256 evenly so modulo indexing introduces no bias.
     $alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
     $bytes = New-Object byte[] 24
     $rng = [System.Security.Cryptography.RandomNumberGenerator]::Create()
@@ -175,8 +175,7 @@ function Read-SettingsObject {
         $parsed = $raw | ConvertFrom-Json -ErrorAction Stop
     }
     catch {
-        # Nie niszczymy ręcznie edytowanego pliku, którego nie umiemy scalić. Serwer pokaże błąd,
-        # a użytkownik może poprawić plik; instalator nadal kończy się poprawnie.
+        # Preserve manually edited settings that fail to parse so Setup completes cleanly.
         $msg = (Get-FirstRunMessage `
             -English "Could not merge existing settings file '{0}': {1}" `
             -Polish "Nie można scalić istniejącego pliku ustawień '{0}': {1}") -f $Path, $_.Exception.Message
@@ -253,7 +252,7 @@ if ($null -ne $settings) {
 
     $toolsDirectoryProperty = Get-PropertyIgnoreCase -Object $tools -Name 'ToolsDirectory'
     if ($null -eq $toolsDirectoryProperty -or [string]::IsNullOrWhiteSpace([string]$toolsDirectoryProperty.Value)) {
-        # Program jest w Program Files i nie może tam pobierać narzędzi; trzymamy je w profilu użytkownika.
+        # Program Files is read-only for standard users; store downloaded tools under %LOCALAPPDATA%.
         $toolsDirectory = Join-Path (Join-Path $env:LOCALAPPDATA 'MusicSync') 'tools'
         Set-PropertyIgnoreCase -Parent $tools -Name 'ToolsDirectory' -Value $toolsDirectory
         $changed = $true
@@ -283,9 +282,8 @@ if (-not $SkipLaunch -and $Launch -eq '1') {
     $workingDirectory = Split-Path -Parent $ExecutablePath
     Start-Process -FilePath $ExecutablePath -WorkingDirectory $workingDirectory | Out-Null
 
-    # Program w zasobniku nasłuchuje na zdarzeniu "<nazwa mutexu>.Activate" (SingleInstanceGuard) i po
-    # sygnale pokazuje okno konfiguracji. Czekamy, aż program je utworzy (zamiast stałej pauzy), i dajemy
-    # sygnał. Tak instalator pokazuje konfigurację z wygenerowanym kluczem.
+    # The tray app registers "<mutex name>.Activate" (SingleInstanceGuard) and opens Configuration
+    # when signaled so the user immediately sees the generated API key after install.
     if (-not (Send-MusicSyncActivate -Name ($SingleInstanceName + '.Activate') -TimeoutSeconds $LaunchTimeoutSeconds)) {
         $msg = (Get-FirstRunMessage `
             -English "MusicSync Server did not report ready within {0} s; open Configuration from the tray icon menu." `
