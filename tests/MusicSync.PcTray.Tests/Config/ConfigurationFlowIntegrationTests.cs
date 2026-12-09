@@ -49,6 +49,7 @@ public sealed class ConfigurationFlowIntegrationTests : IDisposable
                 builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
                 {
                     ["Server:WorkDirectory"] = _root.Combine("work"),
+                    ["Server:Discovery:Enabled"] = "false",
                     ["Tools:SearchPath"] = "false",
                     ["Tools:ToolsDirectory"] = _root.Combine("tools"),
                     ["Tools:DownloadMissingOnStartup"] = "false",

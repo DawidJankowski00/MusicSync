@@ -3,6 +3,9 @@ using System.Net.Sockets;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using MusicSync.PcServer.Services;
 using MusicSync.PcTray.Hosting;
 
 namespace MusicSync.PcTray.Tests;
@@ -100,7 +103,39 @@ public sealed class RealServerHostTests : IDisposable
         Assert.Contains("Port serwera jest zajęty", controller.Status.Message);
     }
 
-    private WebServerInstanceFactory CreateFactory(FileLoggerProvider log, int port) => new(
+    [Fact]
+    public async Task Real_server_in_tray_tests_does_not_open_udp_discovery_socket_unless_asked()
+    {
+        Assert.Equal("false", Environment.GetEnvironmentVariable(TestIsolation.DiscoveryEnabledEnvVar));
+        WriteUserKey("TRAYTESTKEY2345678ABCDEF");
+        using var log = new FileLoggerProvider(LogsDir);
+        var port = FreePort();
+        DiscoveryResponder? responder = null;
+        await using var controller = new ServerHostController(CreateFactory(
+            log,
+            port,
+            builder =>
+            {
+                // Port=0 bez nadpisywania Enabled: gdyby izolacja nie działała, serwer otworzyłby losowy port (> 0).
+                builder.Configuration.AddInMemoryCollection(new Dictionary<string, string?>
+                {
+                    ["Server:Discovery:Port"] = "0"
+                });
+                builder.Services.AddHostedService(sp =>
+                    new CaptureResponderService(sp, found => responder = found));
+            }));
+
+        await controller.StartAsync();
+
+        Assert.Equal(ServerHostState.Running, controller.Status.State);
+        Assert.NotNull(responder);
+        Assert.Equal(0, await responder.Listening.WaitAsync(TimeSpan.FromSeconds(5)));
+    }
+
+    private WebServerInstanceFactory CreateFactory(
+        FileLoggerProvider log,
+        int port,
+        Action<WebApplicationBuilder>? extraConfigure = null) => new(
         log,
         contentRoot: ContentRoot,
         userConfigDirectory: UserConfig,
@@ -116,6 +151,7 @@ public sealed class RealServerHostTests : IDisposable
                 ["Tools:SpotDlStandaloneDownload"] = "false",
                 ["Tools:AutoUpdate:Enabled"] = "false"
             });
+            extraConfigure?.Invoke(builder);
         });
 
     private void WriteUserKey(string key) => File.WriteAllText(
@@ -136,5 +172,18 @@ public sealed class RealServerHostTests : IDisposable
         using var listener = new TcpListener(IPAddress.Loopback, 0);
         listener.Start();
         return ((IPEndPoint)listener.LocalEndpoint).Port;
+    }
+
+    private sealed class CaptureResponderService(
+        IServiceProvider services,
+        Action<DiscoveryResponder> onStart) : IHostedService
+    {
+        public Task StartAsync(CancellationToken cancellationToken)
+        {
+            onStart(services.GetServices<IHostedService>().OfType<DiscoveryResponder>().Single());
+            return Task.CompletedTask;
+        }
+
+        public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
     }
 }

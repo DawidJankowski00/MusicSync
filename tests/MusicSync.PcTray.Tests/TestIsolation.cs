@@ -4,11 +4,14 @@ using MusicSync.PcServer.Configuration;
 namespace MusicSync.PcTray.Tests;
 
 /// <summary>
-/// Reguła 5: testy nie czytają prawdziwego %APPDATA%\MusicSync. Każdy przebieg dostaje pusty folder tymczasowy,
-/// nawet gdyby któryś test zapomniał podać własny katalog konfiguracji.
+/// Reguła 5: testy nie czytają prawdziwego %APPDATA%\MusicSync i nie otwierają gniazda UDP 5223
+/// na wszystkich kartach sieciowych. Każdy przebieg dostaje pusty folder tymczasowy oraz
+/// <c>Server__Discovery__Enabled=false</c>, nawet gdyby któryś test zapomniał o izolacji.
 /// </summary>
 internal static class TestIsolation
 {
+    public const string DiscoveryEnabledEnvVar = "Server__Discovery__Enabled";
+
     public static string UserConfigDirectory { get; } = Path.Combine(
         Path.GetTempPath(),
         "musicsync-tray-tests-appdata-" + Guid.NewGuid().ToString("N"));
@@ -18,6 +21,7 @@ internal static class TestIsolation
     {
         Directory.CreateDirectory(UserConfigDirectory);
         Environment.SetEnvironmentVariable(ServerPaths.ConfigDirectoryEnvVar, UserConfigDirectory);
+        Environment.SetEnvironmentVariable(DiscoveryEnabledEnvVar, "false");
         AppDomain.CurrentDomain.ProcessExit += (_, _) =>
         {
             try
