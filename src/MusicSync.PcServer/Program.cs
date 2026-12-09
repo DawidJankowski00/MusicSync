@@ -153,6 +153,9 @@ public partial class Program
             }
         });
 
+        // Odpowiadanie telefonowi na wyszukiwanie serwera w sieci lokalnej (UDP, Server:Discovery:Enabled/Port).
+        builder.Services.AddDiscoveryResponder();
+
         var app = builder.Build();
 
         app.UseMiddleware<ApiKeyMiddleware>();
