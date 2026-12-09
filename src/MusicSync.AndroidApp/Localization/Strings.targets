@@ -1,0 +1,44 @@
+<Project>
+  <!--
+    User-facing texts of the phone app (MS-69). Imported by MusicSync.AndroidApp and by
+    MusicSync.AndroidApp.Tests, so both compile the same strongly typed resource classes.
+
+    Pattern for every area (see Localization/README.md):
+      Resources/Strings/<Area>.resx     English, the neutral (default) language
+      Resources/Strings/<Area>.pl.resx  Polish
+    A new <Area>.resx needs no change here: every neutral .resx in Resources/Strings gets a
+    public class MusicSync.AndroidApp.Resources.Strings.<Area> with one static property per key.
+  -->
+  <PropertyGroup>
+    <MusicSyncStringsDir>$(MSBuildThisFileDirectory)..\Resources\Strings\</MusicSyncStringsDir>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <_MusicSyncCultureStrings Include="$(MusicSyncStringsDir)*.*.resx" />
+    <_MusicSyncNeutralStrings Include="$(MusicSyncStringsDir)*.resx" Exclude="@(_MusicSyncCultureStrings)" />
+  </ItemGroup>
+
+  <!-- The test project links the files; the app already has them as EmbeddedResource by default. -->
+  <ItemGroup Condition="'$(MusicSyncLinkStrings)' == 'true'">
+    <EmbeddedResource Include="$(MusicSyncStringsDir)*.resx" LinkBase="Resources\Strings" />
+    <Compile Include="$(MSBuildThisFileDirectory)*.cs" LinkBase="Localization" />
+  </ItemGroup>
+
+  <!--
+    Same resource names in the app and in the test project (whose root namespace differs):
+    MusicSync.AndroidApp.Resources.Strings.<Area>.resources and, in the satellite, <Area>.pl.resources.
+  -->
+  <ItemGroup>
+    <EmbeddedResource Update="@(_MusicSyncNeutralStrings);@(_MusicSyncCultureStrings)">
+      <LogicalName>MusicSync.AndroidApp.Resources.Strings.%(Filename).resources</LogicalName>
+    </EmbeddedResource>
+    <EmbeddedResource Update="@(_MusicSyncNeutralStrings)">
+      <Generator>MSBuild:Compile</Generator>
+      <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+      <StronglyTypedNamespace>MusicSync.AndroidApp.Resources.Strings</StronglyTypedNamespace>
+      <StronglyTypedClassName>%(Filename)</StronglyTypedClassName>
+      <StronglyTypedFileName>$(IntermediateOutputPath)%(Filename).Strings.Designer.cs</StronglyTypedFileName>
+      <PublicClass>true</PublicClass>
+    </EmbeddedResource>
+  </ItemGroup>
+</Project>

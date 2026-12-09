@@ -4,36 +4,37 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:views="clr-namespace:MusicSync.AndroidApp.Views"
+    xmlns:strings="clr-namespace:MusicSync.AndroidApp.Resources.Strings"
     FlyoutBehavior="Disabled"
     Title="MusicSync">
 
     <TabBar>
-        <Tab Title="Odtwarzacz" Route="PlayerTab">
+        <Tab Title="{x:Static strings:Common.TabPlayer}" Route="PlayerTab">
             <Tab.Icon>
                 <FontImageSource Glyph="&#x25B6;&#xFE0E;" Size="20" />
             </Tab.Icon>
             <ShellContent
-                Title="Odtwarzacz"
+                Title="{x:Static strings:Common.TabPlayer}"
                 ContentTemplate="{DataTemplate views:PlayerPage}"
                 Route="PlayerPage" />
         </Tab>
 
-        <Tab Title="Dodaj playlistę" Route="AddPlaylistTab">
+        <Tab Title="{x:Static strings:Common.TabAddPlaylist}" Route="AddPlaylistTab">
             <Tab.Icon>
                 <FontImageSource Glyph="+" Size="22" />
             </Tab.Icon>
             <ShellContent
-                Title="Dodaj playlistę"
+                Title="{x:Static strings:Common.TabAddPlaylist}"
                 ContentTemplate="{DataTemplate views:MainPage}"
                 Route="MainPage" />
         </Tab>
 
-        <Tab Title="Ustawienia" Route="SettingsTab">
+        <Tab Title="{x:Static strings:Common.TabSettings}" Route="SettingsTab">
             <Tab.Icon>
                 <FontImageSource Glyph="&#x2699;&#xFE0E;" Size="20" />
             </Tab.Icon>
             <ShellContent
-                Title="Ustawienia"
+                Title="{x:Static strings:Common.TabSettings}"
                 ContentTemplate="{DataTemplate views:SettingsPage}"
                 Route="Settings" />
         </Tab>

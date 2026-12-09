@@ -1,14 +1,15 @@
 using System.Net;
 using System.Net.Sockets;
+using MusicSync.AndroidApp.Resources.Strings;
 
 namespace MusicSync.AndroidApp.Services;
 
 public sealed record PairingPayload(string ServerUrl, string ApiKey);
 
 /// <summary>
-/// Parsuje i waliduje kod QR parowania w formacie <c>musicsync://pair?url=…&amp;key=…</c>.
-/// Akceptuje wyłącznie adresy prywatnej sieci LAN (RFC 1918) lub Tailscale (<c>100.64.0.0/10</c>)
-/// po <c>http://</c> oraz niepusty klucz API bez białych znaków i znaków kontrolnych.
+/// Parses and validates the pairing QR code <c>musicsync://pair?url=…&amp;key=…</c>. Accepts only private
+/// LAN (RFC 1918) or Tailscale (<c>100.64.0.0/10</c>) addresses over <c>http://</c> and a non-empty API key
+/// without whitespace or control characters.
 /// </summary>
 public static class PairingCodeParser
 {
@@ -16,17 +17,13 @@ public static class PairingCodeParser
     public const string ExpectedHost = "pair";
     public const int MaxKeyLength = 256;
 
-    public const string WrongCodeError =
-        "Ten kod QR nie pochodzi z MusicSync (oczekiwano kodu z okna konfiguracji na komputerze).";
+    public static string WrongCodeError => Settings.PairingWrongCode;
 
-    public const string InvalidServerUrlError =
-        "Kod QR zawiera niepoprawny adres serwera (wymagany http://<prywatne-IPv4-lub-Tailscale>:<port>).";
+    public static string InvalidServerUrlError => Settings.PairingInvalidServerUrl;
 
-    public const string DisallowedAddressError =
-        "Kod QR wskazuje niedozwolony adres. Parowanie dopuszcza wyłącznie adresy prywatnej sieci LAN lub Tailscale (100.64.0.0/10).";
+    public static string DisallowedAddressError => Settings.PairingDisallowedAddress;
 
-    public const string InvalidKeyError =
-        "Kod QR nie zawiera poprawnego klucza dostępu MusicSync.";
+    public static string InvalidKeyError => Settings.PairingInvalidKey;
 
     public static bool TryParse(
         string? rawPayload,
@@ -183,8 +180,8 @@ public static class PairingCodeParser
             string.IsNullOrWhiteSpace(uri.Host) ||
             uri.IsDefaultPort && !HasExplicitPort(trimmed, uri.Port))
         {
-            // Sprawdzenie jawnego portu: Uri domyślnie daje port 80 dla http:// bez :port,
-            // natomiast serwer parowania zawsze podaje port (np. :5222).
+            // Explicit port check: Uri reports port 80 for http:// without :port,
+            // while the pairing server always includes the port (such as :5222).
             error = InvalidServerUrlError;
             return false;
         }

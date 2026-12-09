@@ -1,9 +1,10 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:strings="clr-namespace:MusicSync.AndroidApp.Resources.Strings"
              xmlns:zxing="clr-namespace:ZXing.Net.Maui.Controls;assembly=ZXing.Net.Maui.Controls"
              x:Class="MusicSync.AndroidApp.Views.QrScanPage"
-             Title="Skanuj kod QR"
+             Title="{x:Static strings:Settings.ScanQr}"
              BackgroundColor="Black">
 
     <Grid RowDefinitions="Auto,*,Auto">
@@ -12,7 +13,7 @@
                 StrokeThickness="0"
                 Padding="20,16"
                 ZIndex="1">
-            <Label Text="Skieruj aparat na kod QR w oknie konfiguracji MusicSync na komputerze"
+            <Label Text="{x:Static strings:Settings.QrScanInstruction}"
                    TextColor="White"
                    HorizontalTextAlignment="Center"
                    LineBreakMode="WordWrap" />
@@ -28,9 +29,9 @@
                 StrokeThickness="0"
                 Padding="20"
                 ZIndex="1">
-            <Button Text="Anuluj"
+            <Button Text="{x:Static strings:Common.Cancel}"
                     Clicked="OnCancelClicked"
-                    SemanticProperties.Hint="Zamyka skaner kodów QR bez zmian" />
+                    SemanticProperties.Hint="{x:Static strings:Settings.QrScanCancelHint}" />
         </Border>
     </Grid>
 

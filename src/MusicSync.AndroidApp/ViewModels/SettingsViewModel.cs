@@ -4,13 +4,15 @@ using System.Runtime.CompilerServices;
 using System.Text.Json;
 using MusicSync.AndroidApp.Services;
 using MusicSync.Shared;
+using MusicSync.AndroidApp.Localization;
+using MusicSync.AndroidApp.Resources.Strings;
 
 namespace MusicSync.AndroidApp.ViewModels;
 
 /// <summary>
-/// View-model ekranu ustawień: adres serwera PC, klucz X-Api-Key, test połączenia (health z listą
-/// dostępnych silników) i zdalna aktualizacja narzędzi na PC. Bez referencji do MAUI, więc testuje
-/// się go jednostkowo z fałszywym klientem i fałszywym magazynem ustawień.
+/// View model of the Settings screen: PC server address, X-Api-Key access key, connection test (health with
+/// the list of available engines) and remote tools update on the PC. No MAUI references, so it is unit tested
+/// with a fake client and a fake settings store.
 /// </summary>
 public sealed class SettingsViewModel : INotifyPropertyChanged
 {
@@ -30,15 +32,15 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private bool _isBusy;
     private bool _isLoaded;
 
-    /// <param name="store">Magazyn ustawień (adres w Preferences, klucz w SecureStorage).</param>
-    /// <param name="client">Klient do testu połączenia (krótki limit czasu).</param>
+    /// <param name="store">Settings store (address in Preferences, key in SecureStorage).</param>
+    /// <param name="client">Client for the connection test (short timeout).</param>
     /// <param name="updateClient">
-    /// Klient do zlecania aktualizacji narzędzi i odpytywania jej statusu w tle. Gdy pominięty, używany jest <paramref name="client"/>.
+    /// Client that starts the tools update and polls its status in the background. When omitted, <paramref name="client"/> is used.
     /// </param>
-    /// <param name="toolUpdatePollInterval">Odstęp między kolejnymi odpytaniami <c>GET /api/tools/update/status</c>.</param>
-    /// <param name="maxToolUpdatePolls">Maksymalna liczba odpytań zanim widok odda sterowanie użytkownikowi.</param>
-    /// <param name="delayAsync">Abstrakcja opóźnienia dla deterministycznych testów jednostkowych.</param>
-    /// <param name="discovery">Wyszukiwanie serwerów w sieci; gdy pominięte, przycisk wyszukiwania nic nie robi.</param>
+    /// <param name="toolUpdatePollInterval">Interval between <c>GET /api/tools/update/status</c> polls.</param>
+    /// <param name="maxToolUpdatePolls">Maximum number of polls before the view hands control back to the user.</param>
+    /// <param name="delayAsync">Delay abstraction for deterministic unit tests.</param>
+    /// <param name="discovery">Server discovery on the network; when omitted, the search button does nothing.</param>
     public SettingsViewModel(
         ISettingsStore store,
         ISyncApiClient client,
@@ -59,27 +61,25 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         _discovery = discovery;
     }
 
-    /// <summary>Podpowiedź pola klucza: skąd go wziąć po wybraniu znalezionego komputera.</summary>
-    public const string ApiKeyHint = "Klucz z okna MusicSync na komputerze";
+    /// <summary>Key field hint: where to find the key after choosing a found computer.</summary>
+    public static string ApiKeyHint => Settings.ApiKeyPlaceholder;
 
-    public const string NothingFoundMessage =
-        "Nie znaleziono komputera z MusicSync. Sprawdź, czy telefon i komputer są w tej samej sieci Wi-Fi, " +
-        "komputer jest włączony i działa na nim MusicSync Server, a zapora Windows przepuszcza MusicSync (UDP 5223).";
+    public static string NothingFoundMessage => Settings.DiscoveryNothingFound;
 
-    /// <summary>Serwery znalezione ostatnim wyszukiwaniem; dotknięcie wpisuje adres.</summary>
+    /// <summary>Servers found by the last search; a tap fills in the address.</summary>
     public ObservableCollection<DiscoveredServer> DiscoveredServers { get; } = new();
 
-    /// <summary>Wynik wyszukiwania: liczba znalezionych komputerów albo podpowiedź, czemu nic nie ma.</summary>
+    /// <summary>Search result: how many computers were found, or a hint why there are none.</summary>
     public string DiscoveryMessage
     {
         get => _discoveryMessage;
         private set => SetProperty(ref _discoveryMessage, value);
     }
 
-    /// <summary>Widok ustawia fokus na polu klucza (po wybraniu znalezionego komputera).</summary>
+    /// <summary>The view moves the focus to the key field (after a found computer is chosen).</summary>
     public event EventHandler? ApiKeyFocusRequested;
 
-    /// <summary>Wyszukuje serwery MusicSync w sieci lokalnej (UDP 5223) i pokazuje je na liście.</summary>
+    /// <summary>Looks for MusicSync servers on the local network (UDP 5223) and lists them.</summary>
     public async Task FindServersAsync(CancellationToken cancellationToken = default)
     {
         if (IsBusy || _discovery is null)
@@ -89,7 +89,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
         IsBusy = true;
         DiscoveredServers.Clear();
-        DiscoveryMessage = "Szukam komputera z MusicSync w sieci Wi-Fi...";
+        DiscoveryMessage = Settings.DiscoverySearching;
         try
         {
             var servers = await _discovery.FindAsync(cancellationToken);
@@ -101,17 +101,17 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             DiscoveryMessage = servers.Count switch
             {
                 0 => NothingFoundMessage,
-                1 => "Znaleziono komputer. Dotknij go, żeby wpisać adres.",
-                _ => $"Znaleziono komputery: {servers.Count}. Dotknij właściwego, żeby wpisać adres."
+                1 => Settings.DiscoveryFoundOne,
+                _ => Text.Format(Settings.DiscoveryFoundMany, servers.Count)
             };
         }
         catch (OperationCanceledException)
         {
-            DiscoveryMessage = "Przerwano wyszukiwanie.";
+            DiscoveryMessage = Settings.DiscoveryCancelled;
         }
         catch (Exception ex)
         {
-            DiscoveryMessage = $"Nie udało się wyszukać komputera (czy Wi-Fi jest włączone?): {ex.Message}";
+            DiscoveryMessage = Text.Format(Settings.DiscoveryFailed, ex.Message);
         }
         finally
         {
@@ -120,21 +120,21 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Wpisuje adres wybranego komputera i prosi widok o fokus na polu klucza. Nie zapisuje ustawień:
-    /// użytkownik dopisuje klucz i dotyka Zapisz.
+    /// Fills in the address of the chosen computer and asks the view to focus the key field. Does not save:
+    /// the user adds the key and taps Save.
     /// </summary>
     public void SelectDiscoveredServer(DiscoveredServer server)
     {
         ArgumentNullException.ThrowIfNull(server);
         ServerUrl = server.ServerUrl;
         HealthDetails = string.Empty;
-        StatusMessage = $"Wpisano adres komputera {server.MachineName}. Wpisz klucz z okna MusicSync na komputerze i dotknij Zapisz.";
+        StatusMessage = Text.Format(Settings.DiscoveredServerSelected, server.MachineName);
         ApiKeyFocusRequested?.Invoke(this, EventArgs.Empty);
     }
 
     /// <summary>
-    /// Waliduje zeskanowany kod QR (<c>musicsync://pair?url=…&amp;key=…</c>), wpisuje adres i klucz
-    /// (nie nadpisując obecnych wartości przy błędnym kodzie) i od razu uruchamia test połączenia.
+    /// Validates a scanned QR code (<c>musicsync://pair?url=…&amp;key=…</c>), fills in the address and key
+    /// (keeping the current values when the code is wrong) and runs the connection test right away.
     /// </summary>
     public async Task<bool> ApplyPairingCodeAsync(string? rawQrPayload, CancellationToken cancellationToken = default)
     {
@@ -156,7 +156,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         return true;
     }
 
-    /// <summary>Wyświetla czytelny komunikat błędu skanowania QR (np. brak uprawnienia aparatu).</summary>
+    /// <summary>Shows a readable QR scan error (for example, no camera permission).</summary>
     public void ReportQrScanError(string message)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(message);
@@ -176,14 +176,14 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         set => SetProperty(ref _apiKey, value ?? string.Empty);
     }
 
-    /// <summary>Ostatni komunikat: wynik zapisu, testu połączenia albo aktualizacji narzędzi.</summary>
+    /// <summary>Last message: the result of saving, the connection test or the tools update.</summary>
     public string StatusMessage
     {
         get => _statusMessage;
         private set => SetProperty(ref _statusMessage, value);
     }
 
-    /// <summary>Wersja serwera i dostępność silników zwrócone przez <c>GET /api/health</c>.</summary>
+    /// <summary>Server version and engine availability returned by <c>GET /api/health</c>.</summary>
     public string HealthDetails
     {
         get => _healthDetails;
@@ -207,9 +207,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>
-    /// Wczytuje zapisane ustawienia przy pierwszym otwarciu ekranu, a przy każdym wejściu sprawdza
-    /// bieżący stan aktualizacji narzędzi na PC (jeśli serwer i klucz są ustawione), nie nadpisując
-    /// pól edytowanych przez użytkownika.
+    /// Loads the saved settings the first time the screen opens, and on every visit checks the current
+    /// tools update state on the PC (when the server and key are set), without overwriting fields the user
+    /// is editing.
     /// </summary>
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
@@ -222,17 +222,17 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
                 ApiKey = values.ApiKey;
                 _isLoaded = true;
                 StatusMessage = string.IsNullOrWhiteSpace(values.ServerUrl)
-                    ? "Skonfiguruj adres serwera PC, żeby połączyć się z komputerem."
+                    ? Settings.NotConfigured
                     : string.Empty;
             }
             catch (OperationCanceledException)
             {
-                StatusMessage = "Przerwano wczytywanie ustawień.";
+                StatusMessage = Settings.LoadCancelled;
                 return;
             }
             catch (Exception ex)
             {
-                StatusMessage = $"Nie udało się wczytać ustawień: {ex.Message}";
+                StatusMessage = Text.Format(Settings.LoadFailed, ex.Message);
                 return;
             }
         }
@@ -246,8 +246,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Zapisuje adres i klucz po walidacji adresu. Zwraca <c>false</c>, gdy dane są niepoprawne
-    /// albo zapis się nie udał — wtedy <see cref="StatusMessage"/> mówi dlaczego.
+    /// Saves the address and key after validating the address. Returns <c>false</c> when the data is invalid
+    /// or saving failed; <see cref="StatusMessage"/> then says why.
     /// </summary>
     public async Task<bool> SaveAsync(CancellationToken cancellationToken = default)
     {
@@ -264,7 +264,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         var apiKey = ApiKey.Trim();
         if (apiKey.Length == 0)
         {
-            StatusMessage = "Podaj klucz X-Api-Key z appsettings.Local.json serwera PC.";
+            StatusMessage = Settings.ApiKeyMissing;
             return false;
         }
 
@@ -274,17 +274,17 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         {
             await _store.SaveAsync(new SettingsValues(normalized, apiKey), cancellationToken);
             ApiKey = apiKey;
-            StatusMessage = "Zapisano ustawienia.";
+            StatusMessage = Settings.Saved;
             return true;
         }
         catch (OperationCanceledException)
         {
-            StatusMessage = "Przerwano zapisywanie ustawień.";
+            StatusMessage = Settings.SaveCancelled;
             return false;
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Nie udało się zapisać ustawień: {ex.Message}";
+            StatusMessage = Text.Format(Settings.SaveFailed, ex.Message);
             return false;
         }
         finally
@@ -294,8 +294,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Sprawdza połączenie z serwerem PC przez <c>GET /api/health</c> i pokazuje wersję serwera
-    /// oraz dostępność silników. Health nie wymaga klucza, więc test działa też bez zapisanego klucza.
+    /// Checks the connection to the PC server with <c>GET /api/health</c> and shows the server version and
+    /// engine availability. Health needs no key, so the test also works before a key is saved.
     /// </summary>
     public async Task TestConnectionAsync(CancellationToken cancellationToken = default)
     {
@@ -311,18 +311,18 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
         ServerUrl = normalized;
         IsBusy = true;
-        StatusMessage = "Sprawdzam połączenie z serwerem PC...";
+        StatusMessage = Settings.ConnectionChecking;
         HealthDetails = string.Empty;
         try
         {
             _client.Configure(normalized, ApiKey.Trim());
             var health = await _client.GetHealthAsync(cancellationToken);
             HealthDetails = FormatHealth(health);
-            StatusMessage = "Połączenie z serwerem PC działa.";
+            StatusMessage = Settings.ConnectionOk;
         }
         catch (OperationCanceledException)
         {
-            StatusMessage = "Przerwano sprawdzanie połączenia.";
+            StatusMessage = Settings.ConnectionCheckCancelled;
         }
         catch (SyncApiException ex)
         {
@@ -330,7 +330,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Nieoczekiwany błąd: {ex.Message}";
+            StatusMessage = Text.Format(Settings.UnexpectedError, ex.Message);
         }
         finally
         {
@@ -339,20 +339,20 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Zleca serwerowi PC aktualizację narzędzi w tle (<c>POST /api/tools/update</c>) i jeśli
-    /// odpowiedź ma stan <c>running</c>, okresowo odpytuje <c>GET /api/tools/update/status</c>.
-    /// Przerwanie połączenia nie zatrzymuje aktualizacji na PC.
+    /// Asks the PC server to update the tools in the background (<c>POST /api/tools/update</c>) and, when the
+    /// answer is <c>running</c>, polls <c>GET /api/tools/update/status</c>. A lost connection does not stop
+    /// the update on the PC.
     /// </summary>
     public async Task UpdateToolsAsync(CancellationToken cancellationToken = default)
     {
-        if (!TryBeginToolsOperation("Podaj klucz X-Api-Key, żeby zaktualizować narzędzia na PC.", out var normalized, out var apiKey))
+        if (!TryBeginToolsOperation(Settings.ApiKeyMissingForToolsUpdate, out var normalized, out var apiKey))
         {
             return;
         }
 
         ServerUrl = normalized;
         IsBusy = true;
-        StatusMessage = "Zlecanie aktualizacji narzędzi na PC...";
+        StatusMessage = Settings.ToolsUpdateRequesting;
         var pollingStarted = false;
 
         try
@@ -369,7 +369,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             if (string.Equals(initialStatus?.State, "running", StringComparison.OrdinalIgnoreCase))
             {
                 pollingStarted = true;
-                StatusMessage = "Aktualizacja narzędzi w toku na PC...";
+                StatusMessage = Settings.ToolsUpdateRunning;
                 await PollToolUpdateStatusAsync(cancellationToken);
                 return;
             }
@@ -379,12 +379,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         catch (OperationCanceledException)
         {
             StatusMessage = pollingStarted
-                ? "Przerwano podgląd statusu — aktualizacja narzędzi nadal działa na PC."
-                : "Przerwano aktualizację narzędzi.";
+                ? Settings.ToolsUpdateWatchCancelled
+                : Settings.ToolsUpdateCancelled;
         }
         catch (SyncApiException ex) when (pollingStarted && ex.Kind == SyncApiErrorKind.NetworkError)
         {
-            StatusMessage = "Utracono połączenie podczas sprawdzania statusu — aktualizacja narzędzi nadal działa na PC.";
+            StatusMessage = Settings.ToolsUpdateConnectionLost;
         }
         catch (SyncApiException ex)
         {
@@ -392,7 +392,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Nieoczekiwany błąd: {ex.Message}";
+            StatusMessage = Text.Format(Settings.UnexpectedError, ex.Message);
         }
         finally
         {
@@ -401,18 +401,18 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Jednorazowo pobiera bieżący status aktualizacji narzędzi z <c>GET /api/tools/update/status</c>.
+    /// Reads the current tools update status once from <c>GET /api/tools/update/status</c>.
     /// </summary>
     public async Task RefreshToolUpdateStatusAsync(CancellationToken cancellationToken = default)
     {
-        if (!TryBeginToolsOperation("Podaj klucz X-Api-Key, żeby sprawdzić status aktualizacji na PC.", out var normalized, out var apiKey))
+        if (!TryBeginToolsOperation(Settings.ApiKeyMissingForToolsStatus, out var normalized, out var apiKey))
         {
             return;
         }
 
         ServerUrl = normalized;
         IsBusy = true;
-        StatusMessage = "Sprawdzam status aktualizacji narzędzi na PC...";
+        StatusMessage = Settings.ToolsStatusChecking;
 
         try
         {
@@ -429,7 +429,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
         catch (OperationCanceledException)
         {
-            StatusMessage = "Przerwano sprawdzanie statusu aktualizacji narzędzi.";
+            StatusMessage = Settings.ToolsStatusCheckCancelled;
         }
         catch (SyncApiException ex)
         {
@@ -437,7 +437,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Nieoczekiwany błąd: {ex.Message}";
+            StatusMessage = Text.Format(Settings.UnexpectedError, ex.Message);
         }
         finally
         {
@@ -491,12 +491,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
             if (string.Equals(status.State, "idle", StringComparison.OrdinalIgnoreCase))
             {
-                StatusMessage = "Brak aktywnej aktualizacji narzędzi na PC.";
+                StatusMessage = Settings.ToolsUpdateIdle;
                 return;
             }
         }
 
-        StatusMessage = "Aktualizacja narzędzi nadal trwa na PC. Wróć do Ustawień za chwilę, żeby zobaczyć wynik.";
+        StatusMessage = Settings.ToolsUpdateStillRunning;
     }
 
     private async Task RefreshToolUpdateStatusQuietlyAsync(
@@ -515,7 +515,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
             if (string.Equals(status.State, "running", StringComparison.OrdinalIgnoreCase))
             {
-                StatusMessage = "Aktualizacja narzędzi w toku na PC...";
+                StatusMessage = Settings.ToolsUpdateRunning;
             }
             else if (string.Equals(status.State, "completed", StringComparison.OrdinalIgnoreCase))
             {
@@ -524,7 +524,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
         catch
         {
-            // Błąd sieci, anulowanie lub odrzucony klucz podczas otwierania Ustawień nie mogą blokować edycji konfiguracji.
+            // A network error, cancellation or rejected key while Settings opens must not block editing the configuration.
         }
     }
 
@@ -543,9 +543,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     private static string FormatHealth(HealthResponse health) =>
         string.Join(
             Environment.NewLine,
-            $"Serwer w wersji {health.ServerVersion}.",
-            $"spotDL: {(health.SpotDlAvailable ? "dostępny" : "niedostępny")}.",
-            $"Spotify Direct: {(health.SpotifyDirectAvailable ? "dostępny" : "niedostępny")}.");
+            Text.Format(Settings.HealthServerVersion, health.ServerVersion),
+            $"spotDL: {Availability(health.SpotDlAvailable)}.",
+            $"Spotify Direct: {Availability(health.SpotifyDirectAvailable)}.");
+
+    private static string Availability(bool available) =>
+        available ? Settings.HealthEngineAvailable : Settings.HealthEngineUnavailable;
 
     private static bool TryDeserializeToolStatus(string? payload, out ToolUpdateStatusPayload? status)
     {
@@ -581,12 +584,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
         if (string.Equals(status.State, "idle", StringComparison.OrdinalIgnoreCase))
         {
-            return "Brak aktywnej aktualizacji narzędzi na PC.";
+            return Settings.ToolsUpdateIdle;
         }
 
         if (string.Equals(status.State, "running", StringComparison.OrdinalIgnoreCase))
         {
-            return "Aktualizacja narzędzi w toku na PC...";
+            return Settings.ToolsUpdateRunning;
         }
 
         if (string.Equals(status.State, "completed", StringComparison.OrdinalIgnoreCase))
@@ -601,15 +604,15 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         FormatToolUpdateResult(status.Succeeded, status.YtDlp, status.SpotDl, status.ErrorMessage);
 
     /// <summary>
-    /// Zamienia raport JSON z <c>POST /api/tools/update</c> na krótki komunikat dla telefonu.
-    /// Surowy JSON (z całym wyjściem pip/yt-dlp) nie jest pokazywany — użytkownik ma wiedzieć,
-    /// czy aktualizacja się udała, a jeśli nie, które narzędzie zawiodło i dlaczego.
+    /// Turns the JSON report of <c>POST /api/tools/update</c> into a short message for the phone. The raw JSON
+    /// (with the whole pip/yt-dlp output) is not shown: the user needs to know whether the update worked and,
+    /// if not, which tool failed and why.
     /// </summary>
     private static string FormatToolUpdateReport(string? report)
     {
         if (string.IsNullOrWhiteSpace(report) || string.Equals(report, "OK", StringComparison.Ordinal))
         {
-            return "Serwer PC zaktualizował narzędzia.";
+            return Settings.ToolsUpdatedByServer;
         }
 
         ToolUpdateStatusPayload? parsed;
@@ -619,12 +622,12 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         }
         catch (JsonException)
         {
-            return "Serwer PC odpowiedział, ale nie udało się odczytać wyniku aktualizacji.";
+            return Settings.ToolsUpdateReportUnreadable;
         }
 
         if (parsed is null)
         {
-            return "Serwer PC odpowiedział, ale nie udało się odczytać wyniku aktualizacji.";
+            return Settings.ToolsUpdateReportUnreadable;
         }
 
         var effectiveSucceeded = parsed.Succeeded ?? (parsed.YtDlp is { Succeeded: true } && parsed.SpotDl is { Succeeded: true });
@@ -640,7 +643,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         var toolsSucceeded = ytDlpItem is { Succeeded: true } && spotDlItem is { Succeeded: true };
         if (explicitSucceeded == true || (explicitSucceeded is null && toolsSucceeded))
         {
-            return "Narzędzia na PC zaktualizowane (yt-dlp i spotDL).";
+            return Settings.ToolsUpdatedBoth;
         }
 
         var failures = new List<string>();
@@ -656,19 +659,19 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
         if (failures.Count > 0)
         {
-            return $"Aktualizacja nie powiodła się — {string.Join("; ", failures)}.";
+            return Text.Format(Settings.ToolsUpdateFailedWith, string.Join("; ", failures));
         }
 
         return string.IsNullOrWhiteSpace(fallbackError)
-            ? "Aktualizacja narzędzi nie powiodła się."
-            : $"Aktualizacja nie powiodła się — {DescribeFailure(fallbackError)}.";
+            ? Settings.ToolsUpdateFailed
+            : Text.Format(Settings.ToolsUpdateFailedWith, DescribeFailure(fallbackError));
     }
 
     private static string DescribeFailure(string? errorMessage)
     {
         if (string.IsNullOrWhiteSpace(errorMessage))
         {
-            return "nieznany błąd";
+            return Settings.UnknownError;
         }
 
         var trimmed = errorMessage.Trim();
@@ -676,10 +679,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Wspólny kształt odpowiedzi <c>GET /api/tools/update/status</c> oraz starszego raportu
-    /// <c>ToolUpdateReport</c>. Zbędne pola (<c>output</c>, <c>exitCode</c>) są ignorowane;
-    /// konstruktor bezparametrowy pozwala na bezpieczną deserializację częściowych payloadów przy
-    /// włączonym <c>RespectRequiredConstructorParameters</c>.
+    /// Common shape of the <c>GET /api/tools/update/status</c> answer and of the older <c>ToolUpdateReport</c>.
+    /// Unused fields (<c>output</c>, <c>exitCode</c>) are ignored; the parameterless constructor lets partial
+    /// payloads deserialize safely with <c>RespectRequiredConstructorParameters</c> on.
     /// </summary>
     private sealed class ToolUpdateStatusPayload
     {

@@ -1,0 +1,138 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="1" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SectionTitle" xml:space="preserve">
+    <value>App update</value>
+  </data>
+  <data name="CheckForUpdates" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="CheckOnStartup" xml:space="preserve">
+    <value>Check at startup (at most once a day)</value>
+  </data>
+  <data name="CheckOnStartupDescription" xml:space="preserve">
+    <value>Checking for a new app version at startup</value>
+  </data>
+  <data name="InstalledVersion" xml:space="preserve">
+    <value>Installed version: {0}</value>
+  </data>
+  <data name="InstallVersion" xml:space="preserve">
+    <value>Download and install {0}</value>
+  </data>
+  <data name="Install" xml:space="preserve">
+    <value>Download and install</value>
+  </data>
+  <data name="SettingChangeFailed" xml:space="preserve">
+    <value>Could not change the setting: {0}</value>
+  </data>
+  <data name="SettingsLoadFailed" xml:space="preserve">
+    <value>Could not load the update settings: {0}</value>
+  </data>
+  <data name="Checking" xml:space="preserve">
+    <value>Checking for updates…</value>
+  </data>
+  <data name="CheckCancelled" xml:space="preserve">
+    <value>Update check cancelled.</value>
+  </data>
+  <data name="CheckFailed" xml:space="preserve">
+    <value>Could not check for updates: {0}</value>
+  </data>
+  <data name="Downloading" xml:space="preserve">
+    <value>Downloading version {0}…</value>
+  </data>
+  <data name="DownloadingProgress" xml:space="preserve">
+    <value>Downloading version {0}… {1}%</value>
+  </data>
+  <data name="DownloadCancelled" xml:space="preserve">
+    <value>Update download cancelled.</value>
+  </data>
+  <data name="DownloadFailedWith" xml:space="preserve">
+    <value>Could not download the update: {0}</value>
+  </data>
+  <data name="NoConnection" xml:space="preserve">
+    <value>Could not check for updates: no connection to GitHub.</value>
+  </data>
+  <data name="RateLimited" xml:space="preserve">
+    <value>GitHub is limiting requests for now. Try again in an hour.</value>
+  </data>
+  <data name="NoRelease" xml:space="preserve">
+    <value>There is no app release in GitHub Releases yet.</value>
+  </data>
+  <data name="InvalidRelease" xml:space="preserve">
+    <value>The latest release is incomplete: {0}</value>
+  </data>
+  <data name="Available" xml:space="preserve">
+    <value>Version {0} is available.</value>
+  </data>
+  <data name="UpToDate" xml:space="preserve">
+    <value>You have the latest version ({0}).</value>
+  </data>
+  <data name="DownloadInterrupted" xml:space="preserve">
+    <value>Download interrupted: no connection. Try again.</value>
+  </data>
+  <data name="ChecksumFailed" xml:space="preserve">
+    <value>The downloaded file failed the SHA-256 check and was deleted. Nothing was installed.</value>
+  </data>
+  <data name="FileMissing" xml:space="preserve">
+    <value>The downloaded file is gone. Download the update again.</value>
+  </data>
+  <data name="AllowUnknownSources" xml:space="preserve">
+    <value>Allow MusicSync to “Install unknown apps” in the settings that just opened, come back and press the button again. The app installs nothing without your confirmation.</value>
+  </data>
+  <data name="ConfirmInstall" xml:space="preserve">
+    <value>Confirm the installation of version {0} in the system window.</value>
+  </data>
+  <data name="InstallerOpenFailed" xml:space="preserve">
+    <value>Could not open the installer: {0}</value>
+  </data>
+  <data name="NotificationChannelName" xml:space="preserve">
+    <value>App update</value>
+  </data>
+  <data name="NotificationChannelDescription" xml:space="preserve">
+    <value>New MusicSync version in GitHub Releases</value>
+  </data>
+  <data name="NotificationTitle" xml:space="preserve">
+    <value>MusicSync {0} is available</value>
+  </data>
+  <data name="NotificationText" xml:space="preserve">
+    <value>Open Settings → App update to download and install it.</value>
+  </data>
+</root>

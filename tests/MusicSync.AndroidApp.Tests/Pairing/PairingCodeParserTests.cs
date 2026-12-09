@@ -1,4 +1,5 @@
 using MusicSync.AndroidApp.Services;
+using MusicSync.AndroidApp.Tests.Localization;
 using MusicSync.AndroidApp.ViewModels;
 using MusicSync.Shared;
 
@@ -6,6 +7,17 @@ namespace MusicSync.AndroidApp.Tests.Pairing;
 
 public sealed class PairingCodeParserTests
 {
+    [Theory]
+    [InlineData("en-US", "This QR code is not from MusicSync (expected the code from the configuration window on the computer).")]
+    [InlineData("pl-PL", "Ten kod QR nie pochodzi z MusicSync (oczekiwano kodu z okna konfiguracji na komputerze).")]
+    public void Foreign_code_is_explained_in_the_app_language(string culture, string expected)
+    {
+        using var language = new UiCultureScope(culture);
+
+        Assert.False(PairingCodeParser.TryParse("https://example.com/", out _, out var error));
+        Assert.Equal(expected, error);
+    }
+
     [Theory]
     [InlineData("musicsync://pair?url=http%3A%2F%2F192.168.1.10%3A5222&key=ABCD-1234", "http://192.168.1.10:5222", "ABCD-1234")]
     [InlineData("  MUSICSYNC://PAIR?url=http%3A%2F%2F10.0.0.5%3A5222%2F&key=key%2Bwith%2Fplus%3D1  ", "http://10.0.0.5:5222", "key+with/plus=1")]
@@ -99,7 +111,7 @@ public sealed class PairingCodeParserTests
         Assert.Equal(1, client.HealthCalls);
         Assert.Equal("http://192.168.1.44:5222", client.ConfiguredUrl);
         Assert.Equal("PAIR-1234-5678", client.ConfiguredKey);
-        Assert.Equal("Połączenie z serwerem PC działa.", viewModel.StatusMessage);
+        Assert.Equal("The connection to the PC server works.", viewModel.StatusMessage);
         Assert.Contains("1.5.0", viewModel.HealthDetails, StringComparison.Ordinal);
     }
 

@@ -1,4 +1,5 @@
 ﻿using Microsoft.Extensions.Logging;
+using MusicSync.AndroidApp.Localization;
 using MusicSync.AndroidApp.Services;
 using MusicSync.AndroidApp.ViewModels;
 using MusicSync.AndroidApp.Views;
@@ -8,7 +9,7 @@ namespace MusicSync.AndroidApp;
 
 public static class MauiProgram
 {
-	/// <summary>Zmiany stanu odtwarzacza przychodzą z różnych wątków; widoki aktualizuje się w wątku UI.</summary>
+	/// <summary>Player state changes arrive on various threads; views are updated on the UI thread.</summary>
 	private static void RunOnMainThread(Action action)
 	{
 		if (MainThread.IsMainThread)
@@ -23,6 +24,9 @@ public static class MauiProgram
 
 	public static MauiApp CreateMauiApp()
 	{
+		// Texts in Polish on a Polish system, in English everywhere else (MS-69).
+		AppCulture.Apply(System.Globalization.CultureInfo.CurrentUICulture);
+
 		var builder = MauiApp.CreateBuilder();
 		builder
 			.UseMauiApp<App>()
@@ -33,9 +37,9 @@ public static class MauiProgram
 				fonts.AddFont("OpenSans-Semibold.ttf", "OpenSansSemibold");
 			});
 
-		// Ekran główny: jeden orkiestrator na proces (lista zadań i pętla odpytywania przeżywają stronę).
-		// Limit czasu obejmuje czekanie na nagłówki odpowiedzi; pobieranie pliku czyta treść strumieniem
-		// (ResponseHeadersRead), więc duże pliki nie są przez niego ucinane.
+		// Main screen: one orchestrator per process (the job list and the polling loop outlive the page).
+		// The timeout covers waiting for the response headers; file downloads stream the body
+		// (ResponseHeadersRead), so large files are not cut off by it.
 		builder.Services.AddSingleton<ISyncApiClient>(_ =>
 			new SyncApiClient(new HttpClient { Timeout = TimeSpan.FromMinutes(2) }));
 		builder.Services.AddSingleton<ISettingsStore, MauiSettingsStore>();
@@ -48,11 +52,11 @@ public static class MauiProgram
 #if ANDROID
 		builder.Services.AddSingleton<ITrackLibrary>(_ =>
 			new MediaStoreTrackLibrary(Android.App.Application.Context.ContentResolver!));
-		// Jedno powiadomienie ForegroundService dla zadań i aktualizacji playlist: znika, gdy obie prace się skończą.
+		// One ForegroundService notification for jobs and playlist updates: it goes away when both are done.
 		builder.Services.AddSingleton(_ =>
 			new SharedSyncForegroundService(new AndroidSyncForegroundService(Android.App.Application.Context)));
 
-		// Żywe playlisty: indeks biblioteki w danych aplikacji, utwory w Music/MusicSync/All, playlisty jako .m3u8.
+		// Live playlists: library index in the app data, tracks in Music/MusicSync/All, playlists as .m3u8.
 		builder.Services.AddSingleton<ILibraryIndexStore>(_ =>
 			new JsonLibraryIndexStore(Path.Combine(FileSystem.AppDataDirectory, "library-index.json")));
 		builder.Services.AddSingleton(services => new PlaylistUpdateService(
@@ -62,12 +66,12 @@ public static class MauiProgram
 			new MediaStorePlaylistFileStore(Android.App.Application.Context.ContentResolver!),
 			new PlaylistUpdateOptions { TempDirectory = Path.Combine(FileSystem.CacheDirectory, "playlist-update") },
 			foregroundService: services.GetRequiredService<SharedSyncForegroundService>().Playlists,
-			// Przy starcie stare foldery Music/MusicSync/<playlista> idą do All (MS-30) — przez kolejkę aktualizacji,
-			// bo migracja i aktualizacja zapisują ten sam indeks.
+			// At startup old Music/MusicSync/<playlist> folders move to All (MS-30) through the update queue,
+			// because the migration and the update write the same index.
 			legacyMigration: new MusicSync.AndroidApp.Media.AndroidLibraryMigrationMediaStore(
 				Android.App.Application.Context.ContentResolver!)));
 
-		// Odtwarzacz (MS-42): jeden ExoPlayer na proces, kolejka i historia w danych aplikacji, pliki z MediaStore.
+		// Player (MS-42): one ExoPlayer per process, queue and history in the app data, files from MediaStore.
 		builder.Services.AddSingleton<MusicSync.AndroidApp.Services.Player.IPlaybackHistoryStore>(_ =>
 			new MusicSync.AndroidApp.Services.Player.JsonPlaybackHistoryStore(
 				Path.Combine(FileSystem.AppDataDirectory, "playback-history.json")));
@@ -95,7 +99,7 @@ public static class MauiProgram
 				services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IAudioOutputPlatform>()));
 		builder.Services.AddTransient<IMauiInitializeService, MusicSync.AndroidApp.Playback.PlaybackRestoreInitializer>();
 
-		// Ekrany odtwarzacza (MS-43): biblioteka czytana na żądanie, żeby zakładka widziała efekt aktualizacji playlist.
+		// Player screens (MS-43): the library is read on demand so the tab sees the result of playlist updates.
 		builder.Services.AddSingleton<MusicSync.AndroidApp.Services.Player.IPlayerLibraryProvider>(services =>
 			new MusicSync.AndroidApp.Services.Player.DelegatePlayerLibraryProvider(cancellationToken =>
 				MusicSync.AndroidApp.Services.Player.PlayerLibraryBuilder.LoadAsync(

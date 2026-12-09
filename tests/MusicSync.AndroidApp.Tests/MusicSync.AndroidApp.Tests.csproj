@@ -5,6 +5,15 @@
     <IsPackable>false</IsPackable>
   </PropertyGroup>
 
+  <!-- The phone app's resource classes (MS-69) are compiled here too, from the same .resx files. -->
+  <PropertyGroup>
+    <NeutralLanguage>en</NeutralLanguage>
+    <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
+    <MusicSyncLinkStrings>true</MusicSyncLinkStrings>
+  </PropertyGroup>
+
+  <Import Project="..\..\src\MusicSync.AndroidApp\Localization\Strings.targets" />
+
   <ItemGroup>
     <PackageReference Include="coverlet.collector" Version="6.0.4" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />

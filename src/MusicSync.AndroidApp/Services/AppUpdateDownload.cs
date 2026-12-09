@@ -3,10 +3,10 @@ using System.Security.Cryptography;
 
 namespace MusicSync.AndroidApp.Services;
 
-/// <summary>Plik SHA256SUMS.txt z wydania (format <c>sha256sum</c>: „hash  nazwa” albo „hash *nazwa”).</summary>
+/// <summary>The SHA256SUMS.txt file of a release (<c>sha256sum</c> format: "hash  name" or "hash *name").</summary>
 public static class AppUpdateChecksums
 {
-    /// <summary>Nazwa pliku → suma SHA-256 małymi literami (64 znaki hex). Wiersze w innej postaci są pomijane.</summary>
+    /// <summary>File name → lowercase SHA-256 checksum (64 hex characters). Lines in any other form are skipped.</summary>
     public static IReadOnlyDictionary<string, string> Parse(string? text)
     {
         var result = new Dictionary<string, string>(StringComparer.Ordinal);
@@ -43,28 +43,28 @@ public static class AppUpdateChecksums
 
 public enum AppUpdateDownloadStatus
 {
-    /// <summary>Plik ma rozmiar z wydania i sumę z SHA256SUMS.txt.</summary>
+    /// <summary>The file has the release size and the checksum from SHA256SUMS.txt.</summary>
     Verified,
 
-    /// <summary>SHA256SUMS.txt nie ma wpisu dla MusicSync.apk albo nie udało się go pobrać.</summary>
+    /// <summary>SHA256SUMS.txt has no entry for MusicSync.apk or could not be downloaded.</summary>
     MissingChecksum,
 
-    /// <summary>Pobrany plik ma inny rozmiar niż podany w wydaniu (plik usunięty).</summary>
+    /// <summary>The downloaded file has a different size than the release says (file deleted).</summary>
     SizeMismatch,
 
-    /// <summary>Suma SHA-256 nie zgadza się z SHA256SUMS.txt (plik usunięty).</summary>
+    /// <summary>The SHA-256 checksum does not match SHA256SUMS.txt (file deleted).</summary>
     ChecksumMismatch,
 
-    /// <summary>Brak sieci albo błąd serwera w trakcie pobierania (plik usunięty).</summary>
+    /// <summary>No network or a server error during the download (file deleted).</summary>
     NetworkError
 }
 
 public sealed record AppUpdateDownloadResult(AppUpdateDownloadStatus Status, string? ApkPath = null, string? Detail = null);
 
 /// <summary>
-/// Pobiera MusicSync.apk z wydania do katalogu w cache aplikacji i sprawdza go przed instalacją:
-/// rozmiar zgodny z wydaniem i suma SHA-256 zgodna z SHA256SUMS.txt. Plik, który nie przejdzie
-/// sprawdzenia, jest usuwany — do instalatora trafia tylko zweryfikowany APK.
+/// Downloads MusicSync.apk from a release into a folder in the app cache and checks it before installing:
+/// the size matches the release and the SHA-256 checksum matches SHA256SUMS.txt. A file that fails the
+/// check is deleted, so only a verified APK reaches the installer.
 /// </summary>
 public sealed class AppUpdateDownloader
 {
@@ -76,7 +76,7 @@ public sealed class AppUpdateDownloader
     public AppUpdateDownloader(HttpClient http, string directory)
     {
         _http = http ?? throw new ArgumentNullException(nameof(http));
-        _directory = string.IsNullOrWhiteSpace(directory) ? throw new ArgumentException("Brak katalogu.", nameof(directory)) : directory;
+        _directory = string.IsNullOrWhiteSpace(directory) ? throw new ArgumentException("Directory is required.", nameof(directory)) : directory;
     }
 
     public async Task<AppUpdateDownloadResult> DownloadAsync(
@@ -102,7 +102,7 @@ public sealed class AppUpdateDownloader
         {
             return new AppUpdateDownloadResult(
                 AppUpdateDownloadStatus.MissingChecksum,
-                Detail: $"{GitHubReleasesClient.ChecksumsAssetName} nie zawiera sumy dla {release.Apk.Name}.");
+                Detail: $"{GitHubReleasesClient.ChecksumsAssetName} has no checksum for {release.Apk.Name}.");
         }
 
         var finalPath = Path.Combine(_directory, $"MusicSync-{release.Version}.apk");
@@ -115,13 +115,13 @@ public sealed class AppUpdateDownloader
                 Delete(partialPath);
                 return new AppUpdateDownloadResult(
                     AppUpdateDownloadStatus.SizeMismatch,
-                    Detail: string.Create(CultureInfo.InvariantCulture, $"Rozmiar {size} B zamiast {release.Apk.Size} B."));
+                    Detail: string.Create(CultureInfo.InvariantCulture, $"Size {size} B instead of {release.Apk.Size} B."));
             }
 
             if (!string.Equals(hash, expectedHash, StringComparison.Ordinal))
             {
                 Delete(partialPath);
-                return new AppUpdateDownloadResult(AppUpdateDownloadStatus.ChecksumMismatch, Detail: $"Suma {hash} zamiast {expectedHash}.");
+                return new AppUpdateDownloadResult(AppUpdateDownloadStatus.ChecksumMismatch, Detail: $"Checksum {hash} instead of {expectedHash}.");
             }
 
             File.Move(partialPath, finalPath, overwrite: true);
@@ -134,7 +134,7 @@ public sealed class AppUpdateDownloader
         }
         catch
         {
-            // Także anulowanie: nie zostawiamy połowy pliku.
+            // Cancellation too: no half-written file is left behind.
             Delete(partialPath);
             throw;
         }
@@ -152,7 +152,7 @@ public sealed class AppUpdateDownloader
         {
             if (buffer.Length + read > MaxChecksumsBytes)
             {
-                throw new HttpRequestException($"{GitHubReleasesClient.ChecksumsAssetName} jest za duży.");
+                throw new HttpRequestException($"{GitHubReleasesClient.ChecksumsAssetName} is too large.");
             }
 
             buffer.Write(chunk, 0, read);
@@ -181,7 +181,7 @@ public sealed class AppUpdateDownloader
                 total += read;
                 if (total > asset.Size)
                 {
-                    // Więcej niż w wydaniu: dalsze pobieranie nie ma sensu, wynik i tak będzie odrzucony.
+                    // More than the release says: downloading further is pointless, the result would be rejected anyway.
                     break;
                 }
 

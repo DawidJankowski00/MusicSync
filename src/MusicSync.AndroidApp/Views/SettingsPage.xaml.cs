@@ -1,5 +1,6 @@
 using MusicSync.AndroidApp.Services;
 using MusicSync.AndroidApp.ViewModels;
+using MusicSync.AndroidApp.Resources.Strings;
 
 namespace MusicSync.AndroidApp.Views;
 
@@ -58,7 +59,7 @@ public partial class SettingsPage : ContentPage
 
         if (status != PermissionStatus.Granted)
         {
-            _viewModel.ReportQrScanError("Aby zeskanować kod QR, przyznaj aplikacji MusicSync dostęp do aparatu.");
+            _viewModel.ReportQrScanError(Settings.CameraPermissionNeeded);
             return;
         }
 

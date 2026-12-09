@@ -31,7 +31,7 @@ public sealed class SettingsDiscoveryTests
         Assert.Empty(viewModel.DiscoveredServers);
         Assert.Equal(SettingsViewModel.NothingFoundMessage, viewModel.DiscoveryMessage);
         Assert.Contains("Wi-Fi", viewModel.DiscoveryMessage, StringComparison.Ordinal);
-        Assert.Contains("zapora", viewModel.DiscoveryMessage, StringComparison.Ordinal);
+        Assert.Contains("Firewall", viewModel.DiscoveryMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -54,7 +54,7 @@ public sealed class SettingsDiscoveryTests
 
         await viewModel.FindServersAsync();
 
-        Assert.StartsWith("Nie udało się wyszukać komputera", viewModel.DiscoveryMessage, StringComparison.Ordinal);
+        Assert.StartsWith("Could not search for the computer", viewModel.DiscoveryMessage, StringComparison.Ordinal);
         Assert.False(viewModel.IsBusy);
     }
 
@@ -72,7 +72,7 @@ public sealed class SettingsDiscoveryTests
 
         Assert.Equal("http://192.168.1.10:5222", viewModel.ServerUrl);
         Assert.Equal(1, focusRequests);
-        Assert.Contains("Klucz z okna MusicSync na komputerze".ToLowerInvariant(), viewModel.StatusMessage.ToLowerInvariant(), StringComparison.Ordinal);
+        Assert.Contains("Key from the MusicSync window on the computer".ToLowerInvariant(), viewModel.StatusMessage.ToLowerInvariant(), StringComparison.Ordinal);
         Assert.Equal(0, store.Saves);
     }
 

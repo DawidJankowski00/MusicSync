@@ -1,0 +1,237 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="1" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ServerSectionTitle" xml:space="preserve">
+    <value>Serwer PC</value>
+  </data>
+  <data name="ScanQr" xml:space="preserve">
+    <value>Skanuj kod QR</value>
+  </data>
+  <data name="ScanQrHint" xml:space="preserve">
+    <value>Skanuje kod QR z okna konfiguracji MusicSync na komputerze</value>
+  </data>
+  <data name="FindComputer" xml:space="preserve">
+    <value>Znajdź komputer w sieci</value>
+  </data>
+  <data name="FindComputerHint" xml:space="preserve">
+    <value>Wyszukuje komputer z MusicSync Server w tej samej sieci Wi-Fi</value>
+  </data>
+  <data name="DiscoveredServerHint" xml:space="preserve">
+    <value>Wpisuje adres tego komputera</value>
+  </data>
+  <data name="ServerUrlLabel" xml:space="preserve">
+    <value>Adres serwera (LAN lub Tailscale)</value>
+  </data>
+  <data name="ServerUrlHint" xml:space="preserve">
+    <value>Adres serwera MusicSync na komputerze PC</value>
+  </data>
+  <data name="ApiKeyLabel" xml:space="preserve">
+    <value>Klucz dostępu (X-Api-Key)</value>
+  </data>
+  <data name="ApiKeyPlaceholder" xml:space="preserve">
+    <value>Klucz z okna MusicSync na komputerze</value>
+  </data>
+  <data name="ApiKeyHint" xml:space="preserve">
+    <value>Klucz dostępu wymagany przez serwer PC</value>
+  </data>
+  <data name="Save" xml:space="preserve">
+    <value>Zapisz</value>
+  </data>
+  <data name="TestConnection" xml:space="preserve">
+    <value>Testuj połączenie</value>
+  </data>
+  <data name="UpdateTools" xml:space="preserve">
+    <value>Aktualizuj narzędzia na PC</value>
+  </data>
+  <data name="PlaylistsSectionTitle" xml:space="preserve">
+    <value>Playlisty</value>
+  </data>
+  <data name="AutoUpdatePlaylists" xml:space="preserve">
+    <value>Aktualizuj playlisty automatycznie raz dziennie</value>
+  </data>
+  <data name="AutoUpdatePlaylistsDescription" xml:space="preserve">
+    <value>Automatyczna aktualizacja playlist raz dziennie</value>
+  </data>
+  <data name="QrScanInstruction" xml:space="preserve">
+    <value>Skieruj aparat na kod QR w oknie konfiguracji MusicSync na komputerze</value>
+  </data>
+  <data name="QrScanCancelHint" xml:space="preserve">
+    <value>Zamyka skaner kodów QR bez zmian</value>
+  </data>
+  <data name="CameraPermissionNeeded" xml:space="preserve">
+    <value>Aby zeskanować kod QR, przyznaj aplikacji MusicSync dostęp do aparatu.</value>
+  </data>
+  <data name="DiscoverySearching" xml:space="preserve">
+    <value>Szukam komputera z MusicSync w sieci Wi-Fi...</value>
+  </data>
+  <data name="DiscoveryNothingFound" xml:space="preserve">
+    <value>Nie znaleziono komputera z MusicSync. Sprawdź, czy telefon i komputer są w tej samej sieci Wi-Fi, komputer jest włączony i działa na nim MusicSync Server, a zapora Windows przepuszcza MusicSync (UDP 5223).</value>
+  </data>
+  <data name="DiscoveryFoundOne" xml:space="preserve">
+    <value>Znaleziono komputer. Dotknij go, żeby wpisać adres.</value>
+  </data>
+  <data name="DiscoveryFoundMany" xml:space="preserve">
+    <value>Znaleziono komputery: {0}. Dotknij właściwego, żeby wpisać adres.</value>
+  </data>
+  <data name="DiscoveryCancelled" xml:space="preserve">
+    <value>Przerwano wyszukiwanie.</value>
+  </data>
+  <data name="DiscoveryFailed" xml:space="preserve">
+    <value>Nie udało się wyszukać komputera (czy Wi-Fi jest włączone?): {0}</value>
+  </data>
+  <data name="DiscoveredServerSelected" xml:space="preserve">
+    <value>Wpisano adres komputera {0}. Wpisz klucz z okna MusicSync na komputerze i dotknij Zapisz.</value>
+  </data>
+  <data name="NotConfigured" xml:space="preserve">
+    <value>Skonfiguruj adres serwera PC, żeby połączyć się z komputerem.</value>
+  </data>
+  <data name="LoadCancelled" xml:space="preserve">
+    <value>Przerwano wczytywanie ustawień.</value>
+  </data>
+  <data name="LoadFailed" xml:space="preserve">
+    <value>Nie udało się wczytać ustawień: {0}</value>
+  </data>
+  <data name="ApiKeyMissing" xml:space="preserve">
+    <value>Podaj klucz dostępu z okna MusicSync na komputerze.</value>
+  </data>
+  <data name="Saved" xml:space="preserve">
+    <value>Zapisano ustawienia.</value>
+  </data>
+  <data name="SaveCancelled" xml:space="preserve">
+    <value>Przerwano zapisywanie ustawień.</value>
+  </data>
+  <data name="SaveFailed" xml:space="preserve">
+    <value>Nie udało się zapisać ustawień: {0}</value>
+  </data>
+  <data name="ConnectionChecking" xml:space="preserve">
+    <value>Sprawdzam połączenie z serwerem PC...</value>
+  </data>
+  <data name="ConnectionOk" xml:space="preserve">
+    <value>Połączenie z serwerem PC działa.</value>
+  </data>
+  <data name="ConnectionCheckCancelled" xml:space="preserve">
+    <value>Przerwano sprawdzanie połączenia.</value>
+  </data>
+  <data name="UnexpectedError" xml:space="preserve">
+    <value>Nieoczekiwany błąd: {0}</value>
+  </data>
+  <data name="HealthServerVersion" xml:space="preserve">
+    <value>Serwer w wersji {0}.</value>
+  </data>
+  <data name="HealthEngineAvailable" xml:space="preserve">
+    <value>dostępny</value>
+  </data>
+  <data name="HealthEngineUnavailable" xml:space="preserve">
+    <value>niedostępny</value>
+  </data>
+  <data name="ApiKeyMissingForToolsUpdate" xml:space="preserve">
+    <value>Podaj klucz dostępu, żeby zaktualizować narzędzia na PC.</value>
+  </data>
+  <data name="ApiKeyMissingForToolsStatus" xml:space="preserve">
+    <value>Podaj klucz dostępu, żeby sprawdzić status aktualizacji na PC.</value>
+  </data>
+  <data name="ToolsUpdateRequesting" xml:space="preserve">
+    <value>Zlecanie aktualizacji narzędzi na PC...</value>
+  </data>
+  <data name="ToolsUpdateRunning" xml:space="preserve">
+    <value>Aktualizacja narzędzi w toku na PC...</value>
+  </data>
+  <data name="ToolsUpdateWatchCancelled" xml:space="preserve">
+    <value>Przerwano podgląd statusu — aktualizacja narzędzi nadal działa na PC.</value>
+  </data>
+  <data name="ToolsUpdateCancelled" xml:space="preserve">
+    <value>Przerwano aktualizację narzędzi.</value>
+  </data>
+  <data name="ToolsUpdateConnectionLost" xml:space="preserve">
+    <value>Utracono połączenie podczas sprawdzania statusu — aktualizacja narzędzi nadal działa na PC.</value>
+  </data>
+  <data name="ToolsStatusChecking" xml:space="preserve">
+    <value>Sprawdzam status aktualizacji narzędzi na PC...</value>
+  </data>
+  <data name="ToolsStatusCheckCancelled" xml:space="preserve">
+    <value>Przerwano sprawdzanie statusu aktualizacji narzędzi.</value>
+  </data>
+  <data name="ToolsUpdateIdle" xml:space="preserve">
+    <value>Brak aktywnej aktualizacji narzędzi na PC.</value>
+  </data>
+  <data name="ToolsUpdateStillRunning" xml:space="preserve">
+    <value>Aktualizacja narzędzi nadal trwa na PC. Wróć do Ustawień za chwilę, żeby zobaczyć wynik.</value>
+  </data>
+  <data name="ToolsUpdatedByServer" xml:space="preserve">
+    <value>Serwer PC zaktualizował narzędzia.</value>
+  </data>
+  <data name="ToolsUpdateReportUnreadable" xml:space="preserve">
+    <value>Serwer PC odpowiedział, ale nie udało się odczytać wyniku aktualizacji.</value>
+  </data>
+  <data name="ToolsUpdatedBoth" xml:space="preserve">
+    <value>Narzędzia na PC zaktualizowane (yt-dlp i spotDL).</value>
+  </data>
+  <data name="ToolsUpdateFailedWith" xml:space="preserve">
+    <value>Aktualizacja nie powiodła się — {0}.</value>
+  </data>
+  <data name="ToolsUpdateFailed" xml:space="preserve">
+    <value>Aktualizacja narzędzi nie powiodła się.</value>
+  </data>
+  <data name="UnknownError" xml:space="preserve">
+    <value>nieznany błąd</value>
+  </data>
+  <data name="UrlEmpty" xml:space="preserve">
+    <value>Podaj adres serwera PC, np. http://192.168.1.10:5222.</value>
+  </data>
+  <data name="UrlInvalid" xml:space="preserve">
+    <value>Podaj poprawny adres http:// lub https://, np. http://192.168.1.10:5222.</value>
+  </data>
+  <data name="UrlHasExtras" xml:space="preserve">
+    <value>Adres serwera nie może zawierać ścieżki, zapytania, fragmentu ani danych logowania — podaj sam http(s)://host:port.</value>
+  </data>
+  <data name="PairingWrongCode" xml:space="preserve">
+    <value>Ten kod QR nie pochodzi z MusicSync (oczekiwano kodu z okna konfiguracji na komputerze).</value>
+  </data>
+  <data name="PairingInvalidServerUrl" xml:space="preserve">
+    <value>Kod QR zawiera niepoprawny adres serwera (wymagany http://&lt;prywatne-IPv4-lub-Tailscale&gt;:&lt;port&gt;).</value>
+  </data>
+  <data name="PairingDisallowedAddress" xml:space="preserve">
+    <value>Kod QR wskazuje niedozwolony adres. Parowanie dopuszcza wyłącznie adresy prywatnej sieci LAN lub Tailscale (100.64.0.0/10).</value>
+  </data>
+  <data name="PairingInvalidKey" xml:space="preserve">
+    <value>Kod QR nie zawiera poprawnego klucza dostępu MusicSync.</value>
+  </data>
+</root>
