@@ -2,6 +2,38 @@
 
 Prywatna aplikacja do pobierania muzyki ze Spotify na komputerze PC z Windows (`MusicSync.PcServer`) i automatycznego zapisywania gotowych plików MP3 na telefonie z Androidem (`MusicSync.AndroidApp`) do folderu `Music/MusicSync/{folder}` przez `MediaStore` — gotowych do odtwarzania offline w samochodzie przez Android Auto.
 
+## Instalacja w 5 minut
+
+Potrzebujesz komputera z Windows 10 lub 11 i telefonu z Androidem 10 lub nowszym, **w tej samej sieci Wi-Fi**. Nie trzeba niczego wpisywać w konsoli.
+
+### Komputer
+
+1. Otwórz stronę **Releases** tego repozytorium i pobierz najnowszy plik **`MusicSync-Server-Setup.exe`**.
+2. Uruchom pobrany plik. Windows może pokazać niebieskie okno **„System Windows ochronił ten komputer”**. Instalator nie ma płatnego podpisu cyfrowego, dlatego Windows go nie zna. Kliknij **Więcej informacji**, sprawdź, że nazwa aplikacji to `MusicSync-Server-Setup.exe`, i kliknij **Uruchom mimo to**.
+3. Zgódź się na zmiany na komputerze (okno administratora). Instalator jest potrzebny raz: dodaje program do menu Start i otwiera dla niego zaporę Windows tylko w sieci lokalnej.
+4. Zostaw zaznaczone **„Uruchamiaj MusicSync Server po zalogowaniu do Windows”** i kliknij **Zainstaluj**.
+5. Po instalacji otworzy się okno **MusicSync — konfiguracja**. W polu **Klucz dostępu** jest już wygenerowany klucz. Zostaw to okno otwarte.
+
+![Okno konfiguracji MusicSync na komputerze](docs/images/pc-configuration-window.png)
+
+Program działa w tle jako ikona **MusicSync Server** w zasobniku (obok zegara). Okno konfiguracji otworzysz ponownie z menu tej ikony: **Konfiguracja…**. Programy do pobierania muzyki (`yt-dlp`, `FFmpeg`, `spotDL`) serwer pobiera sam przy pierwszym uruchomieniu, co może potrwać kilka minut.
+
+### Telefon
+
+1. Na tej samej stronie **Releases** pobierz na telefonie plik **`MusicSync.apk`** i otwórz go. Android zapyta o zgodę na instalowanie aplikacji z przeglądarki lub menedżera plików: zezwól i zainstaluj.
+2. Otwórz MusicSync i przejdź do zakładki **Ustawienia** (na dole ekranu).
+3. Dotknij **Znajdź komputer w sieci**. Po kilku sekundach pojawi się nazwa Twojego komputera z adresem. Dotknij jej: adres wpisze się sam, a kursor przejdzie do pola klucza.
+4. Przepisz **klucz** z okna konfiguracji na komputerze dokładnie tak, jak go widzisz (wielkie litery i cyfry, razem z myślnikami, jeśli są), i dotknij **Zapisz**. Klucz nie ma mylących znaków: nie ma w nim zera, litery O, jedynki ani litery I.
+5. Dotknij **Testuj połączenie**. Komunikat „Połączenie z serwerem PC działa.” oznacza, że wszystko gotowe.
+
+![Ustawienia aplikacji MusicSync z przyciskiem Znajdź komputer w sieci](docs/images/phone-settings-find-computer.png)
+
+Teraz w aplikacji Spotify wybierz playlistę, album lub utwór → **Udostępnij → MusicSync**. Utwory pobiorą się na komputerze i same trafią na telefon.
+
+**Telefon nie znajduje komputera?** Sprawdź, czy oba urządzenia są w tej samej sieci Wi-Fi (nie w sieci dla gości), czy komputer jest włączony i czy w zasobniku jest ikona MusicSync Server. Pozostałe przyczyny i wpisywanie adresu ręcznie (także przez Tailscale poza domem): [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md#32-telefon-nie-znajduje-komputera). Na telefonach Xiaomi ustaw też Autostart i baterię **Bez ograniczeń** ([część 2](docs/SETUP_XIAOMI.md#2-ustawienia-xiaomi-hyperos--miui--praca-w-tle)), żeby pobieranie nie przerywało się przy wygaszonym ekranie.
+
+Dalsza część tego pliku jest dla zaawansowanych: ręczna instalacja z paczki ZIP, uruchomienie ze źródeł i opis konfiguracji.
+
 ## Jak to działa w skrócie
 
 1. Na telefonie w aplikacji Spotify klikasz **Udostępnij → MusicSync** (albo wklejasz link playlisty, albumu lub utworu na zakładce **Dodaj playlistę**).
@@ -17,8 +49,8 @@ Prywatna aplikacja do pobierania muzyki ze Spotify na komputerze PC z Windows (`
 - **System:** Windows (paczka wydaniowa `PcServer-win-x64.zip` jest self-contained i nie wymaga osobnego .NET Runtime).
 - **Budowanie ze źródeł:** .NET SDK zgodny z [`global.json`](global.json) (`10.0.401`).
 - **Silnik 1 (`spotDl`, domyślny):**
-  - Python 3.10+ oraz [`spotdl`](https://github.com/spotDL/spotify-downloader): `pip install spotdl` (w `PATH` lub `tools/spotdl.exe`),
-  - `yt-dlp` oraz `FFmpeg` (w `PATH` albo w podfolderze `tools/`, np. `tools/yt-dlp.exe` i `tools/ffmpeg/bin/ffmpeg.exe`).
+  - [`spotdl`](https://github.com/spotDL/spotify-downloader), `yt-dlp` i `FFmpeg`. Na Windows serwer przy starcie sam pobiera brakujące narzędzia (`Tools:DownloadMissingOnStartup`, `spotdl.exe` bez Pythona) do folderu narzędzi: `tools/` obok programu albo `%LOCALAPPDATA%\MusicSync\tools`, gdy do folderu programu nie można pisać (instalacja w Program Files),
+  - zamiast tego można użyć własnych: Python 3.10+ z `pip install spotdl` oraz `yt-dlp` i `FFmpeg` w `PATH` (lub `tools/yt-dlp.exe` i `tools/ffmpeg/bin/ffmpeg.exe`).
   - `GET /api/health` zgłasza `spotDlAvailable: true` tylko wtedy, gdy dostępne są wszystkie trzy narzędzia (`yt-dlp`, `ffmpeg`, `spotdl`).
   - Serwer sam uruchamia `yt-dlp -U` i `pip install -U spotdl` raz na dobę (sekcja `Tools:AutoUpdate`, domyślnie 24 h, pierwsza próba 5 min po starcie). Automatyczna aktualizacja czeka na zakończenie zadań pobierania; wynik widać w logu i `GET /api/tools/update/status`.
 - **Silnik 2 (`spotifyDirect`, opcjonalny):**
@@ -29,7 +61,9 @@ Prywatna aplikacja do pobierania muzyki ze Spotify na komputerze PC z Windows (`
 - Zainstalowany plik `MusicSync.apk` (z GitHub Releases lub zbudowany z `net10.0-android`).
 - Szczegółowa konfiguracja telefonu Xiaomi (HyperOS/MIUI), sieci/Tailscale i odtwarzacza pod Android Auto: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md).
 
-## Szybki start
+## Dla zaawansowanych: paczka ZIP i uruchomienie ze źródeł
+
+Zwykła instalacja to `MusicSync-Server-Setup.exe` z [Instalacji w 5 minut](#instalacja-w-5-minut). Poniższe warianty są dla osób, które wolą przenośny folder bez instalatora albo budują serwer z kodu. Wersja z instalatora trzyma konfigurację w `%APPDATA%\MusicSync\appsettings.Local.json`, a pobrane narzędzia w `%LOCALAPPDATA%\MusicSync\tools`; wersja przenośna trzyma narzędzia w `tools/` obok programu, jeśli ma prawo zapisu do tego folderu.
 
 ### Wariant A: gotowe wydanie z GitHub Releases (`PcServer-win-x64.zip`)
 
@@ -125,11 +159,12 @@ Uruchomienie testów po stronie .NET (bez potrzeby budowania APK):
 ```powershell
 dotnet test tests/MusicSync.Shared.Tests
 dotnet test tests/MusicSync.PcServer.Tests
+dotnet test tests/MusicSync.PcTray.Tests
 dotnet test tests/MusicSync.AndroidApp.Tests
 dotnet test tests/MusicSync.Repository.Tests
 ```
 
-Automatyczne wydanie w GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) uruchamia się dla tagów `v*` (np. `v1.0.0`): buduje i pakuje `PcServer-win-x64.zip` (pilnując braku `appsettings.Local.json` i kluczy) oraz podpisuje `MusicSync.apk` przy użyciu sekretów repozytorium. Do wydania dołącza `SHA256SUMS.txt`.
+Automatyczne wydanie w GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) uruchamia się dla tagów `v*` (np. `v1.0.0`): buduje instalator `MusicSync-Server-Setup.exe` (Inno Setup, [`installer/`](installer/README.md)) i paczkę `PcServer-win-x64.zip` (pilnując braku `appsettings.Local.json` i kluczy) oraz podpisuje `MusicSync.apk` przy użyciu sekretów repozytorium. Do wydania dołącza `SHA256SUMS.txt`.
 
 Aplikacja na telefonie sama sprawdza najnowsze wydanie (**Ustawienia → Aktualizacja aplikacji**, opcjonalnie przy starcie najwyżej raz dziennie), pobiera `MusicSync.apk`, weryfikuje sumę SHA-256 z `SHA256SUMS.txt` i otwiera systemowy instalator. Tagi z sufiksem (`v1.3.0-rc1`) i wydania oznaczone jako pre-release są pomijane. Dane aplikacji zostają, jeśli nowa wersja jest podpisana tym samym kluczem; przejście z wersji zbudowanej lokalnie (klucz debug) wymaga jednorazowego odinstalowania — szczegóły w [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md#11-aktualizacja-aplikacji-z-github-releases).
 
