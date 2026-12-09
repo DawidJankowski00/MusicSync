@@ -31,7 +31,9 @@ public interface ITrackSelectionDownloadProvider : IDownloadProvider
 /// </summary>
 public sealed class SpotDlProviderOptions
 {
-    public string ExecutablePath { get; set; } = "spotdl";
+    public const string SectionName = "SpotDl";
+
+    public string ExecutablePath { get; set; } = SpotDlToolPathResolver.DefaultExecutablePath;
 
     public IReadOnlyList<string> PrefixArguments { get; set; } = [];
 
@@ -74,15 +76,18 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
     private readonly SpotDlProviderOptions _options;
     private readonly IStreamingProcessRunner _processRunner;
     private readonly ILogger<SpotDlProvider> _logger;
+    private readonly SpotDlToolPathResolver? _toolPathResolver;
 
     public SpotDlProvider(
         SpotDlProviderOptions? options = null,
         IStreamingProcessRunner? processRunner = null,
-        ILogger<SpotDlProvider>? logger = null)
+        ILogger<SpotDlProvider>? logger = null,
+        SpotDlToolPathResolver? toolPathResolver = null)
     {
         _options = options ?? new SpotDlProviderOptions();
         _processRunner = processRunner ?? new ProcessRunner();
         _logger = logger ?? NullLogger<SpotDlProvider>.Instance;
+        _toolPathResolver = toolPathResolver;
     }
 
     public DownloadEngine Engine => DownloadEngine.SpotDl;
@@ -94,7 +99,15 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
         IReadOnlyList<string> inputs,
         string outputDirectory,
         string audioFormat,
-        string? saveFilePath = null)
+        string? saveFilePath = null) =>
+        BuildArguments(inputs, outputDirectory, audioFormat, ResolveToolPaths(), saveFilePath);
+
+    private IReadOnlyList<string> BuildArguments(
+        IReadOnlyList<string> inputs,
+        string outputDirectory,
+        string audioFormat,
+        SpotDlToolPaths toolPaths,
+        string? saveFilePath)
     {
         ArgumentNullException.ThrowIfNull(inputs);
         if (inputs.Count == 0)
@@ -138,10 +151,10 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
             args.Add(saveFilePath);
         }
 
-        if (!string.IsNullOrWhiteSpace(_options.FfmpegPath))
+        if (!string.IsNullOrWhiteSpace(toolPaths.FfmpegPath))
         {
             args.Add("--ffmpeg");
-            args.Add(_options.FfmpegPath.Trim());
+            args.Add(toolPaths.FfmpegPath.Trim());
         }
 
         return args;
@@ -164,9 +177,16 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
         IProgress<DownloadProgress>? progress = null,
         CancellationToken cancellationToken = default)
     {
+        var toolPaths = ResolveToolPaths();
         var saveFilePath = Path.Combine(outputDirectory, MetadataFileName);
-        var arguments = BuildArguments([url], outputDirectory, audioFormat, saveFilePath);
-        return RunDownloadAsync(arguments, outputDirectory, initialExpectedTotal: 0, progress, cancellationToken);
+        var arguments = BuildArguments([url], outputDirectory, audioFormat, toolPaths, saveFilePath);
+        return RunDownloadAsync(
+            arguments,
+            outputDirectory,
+            toolPaths.ExecutablePath,
+            initialExpectedTotal: 0,
+            progress,
+            cancellationToken);
     }
 
     public Task<DownloadResult> DownloadTracksAsync(
@@ -178,15 +198,23 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
         CancellationToken cancellationToken = default)
     {
         _ = ValidateDownloadUrl(playlistUrl);
+        var toolPaths = ResolveToolPaths();
         var trackUrls = BuildTrackUrls(trackIds);
         var saveFilePath = Path.Combine(outputDirectory, MetadataFileName);
-        var arguments = BuildArguments(trackUrls, outputDirectory, audioFormat, saveFilePath);
-        return RunDownloadAsync(arguments, outputDirectory, initialExpectedTotal: trackUrls.Count, progress, cancellationToken);
+        var arguments = BuildArguments(trackUrls, outputDirectory, audioFormat, toolPaths, saveFilePath);
+        return RunDownloadAsync(
+            arguments,
+            outputDirectory,
+            toolPaths.ExecutablePath,
+            initialExpectedTotal: trackUrls.Count,
+            progress,
+            cancellationToken);
     }
 
     private async Task<DownloadResult> RunDownloadAsync(
         IReadOnlyList<string> arguments,
         string outputDirectory,
+        string executablePath,
         int initialExpectedTotal,
         IProgress<DownloadProgress>? progress,
         CancellationToken cancellationToken)
@@ -205,7 +233,7 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
         try
         {
             runResult = await _processRunner.RunAsync(
-                _options.ExecutablePath,
+                executablePath,
                 arguments,
                 outputDirectory,
                 line =>
@@ -264,11 +292,11 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
         }
         catch (Exception ex) when (ex is Win32Exception or FileNotFoundException)
         {
-            _logger.LogWarning(ex, "Nie udało się uruchomić procesu spotDL ({Executable}).", _options.ExecutablePath);
+            _logger.LogWarning(ex, "Nie udało się uruchomić procesu spotDL ({Executable}).", executablePath);
             return new DownloadResult(
                 DownloadOutcome.Failed,
                 0,
-                $"Nie znaleziono programu '{_options.ExecutablePath}'. Zainstaluj Python 3.10+ oraz uruchom: pip install spotdl");
+                $"Nie znaleziono programu '{executablePath}'. Zainstaluj Python 3.10+ oraz uruchom: pip install spotdl");
         }
 
         var readyFiles = CountReadyAudioFiles(outputDirectory);
@@ -284,6 +312,9 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
         var outcome = DetermineOutcome(runResult.ExitCode, discoveredTotal, readyFiles);
         return new DownloadResult(outcome, totalFiles, lastMessage);
     }
+
+    private SpotDlToolPaths ResolveToolPaths() =>
+        _toolPathResolver?.Resolve() ?? new SpotDlToolPaths(_options.ExecutablePath, _options.FfmpegPath);
 
     private static bool IsErrorLine(string line) =>
         line.Contains("Error", StringComparison.OrdinalIgnoreCase) ||

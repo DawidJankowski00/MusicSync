@@ -112,9 +112,87 @@ public sealed class PlaylistReaderTests
         Assert.Equal("spotDL zakończył się kodem 3 bez komunikatu.", PlaylistReader.DescribeFailure([], 3));
     }
 
+    [Fact]
+    public async Task ReadAsync_resolves_tools_again_for_each_read()
+    {
+        var root = Path.Combine(Path.GetTempPath(), "musicsync-reader-tools-" + Guid.NewGuid().ToString("N"));
+        var toolsDir = Path.Combine(root, "tools");
+        Directory.CreateDirectory(toolsDir);
+
+        try
+        {
+            var runner = new RecordingPlaylistRunner();
+            var resolver = new SpotDlToolPathResolver(new SpotDlProviderOptions(), toolsDir);
+            var reader = new PlaylistReader(
+                new SpotDlProviderOptions(),
+                new PlaylistSnapshotOptions(),
+                runner,
+                toolPathResolver: resolver);
+
+            await reader.ReadAsync(SpotdlSaveFixtures.PlaylistUrl);
+            var first = Assert.Single(runner.Runs);
+            Assert.Equal("spotdl", first.FileName);
+            Assert.DoesNotContain("--ffmpeg", first.Arguments);
+
+            var spotDl = Path.Combine(toolsDir, "spotdl.exe");
+            File.WriteAllText(spotDl, string.Empty);
+            var ffmpeg = Path.Combine(toolsDir, "ffmpeg.exe");
+            File.WriteAllText(ffmpeg, string.Empty);
+
+            await reader.ReadAsync(SpotdlSaveFixtures.PlaylistUrl);
+            var second = runner.Runs[1];
+            Assert.Equal(spotDl, second.FileName);
+
+            var ffmpegIndex = Array.IndexOf(second.Arguments.ToArray(), "--ffmpeg");
+            Assert.True(ffmpegIndex >= 0, "spotdl save nie dostał --ffmpeg");
+            Assert.Equal(ffmpeg, second.Arguments[ffmpegIndex + 1]);
+        }
+        finally
+        {
+            if (Directory.Exists(root))
+            {
+                Directory.Delete(root, recursive: true);
+            }
+        }
+    }
+
     private static PlaylistReader CreateReader(FakeSpotdl fake, PlaylistSnapshotOptions? options = null) =>
         new(
             new SpotDlProviderOptions { ExecutablePath = "powershell.exe", PrefixArguments = fake.PrefixArguments },
             options ?? new PlaylistSnapshotOptions(),
             new ProcessRunner());
+
+    private sealed record ReaderRun(string FileName, IReadOnlyList<string> Arguments);
+
+    private sealed class RecordingPlaylistRunner : IStreamingProcessRunner
+    {
+        private readonly List<ReaderRun> _runs = [];
+
+        public IReadOnlyList<ReaderRun> Runs => _runs;
+
+        public Task<ProcessRunResult> RunAsync(
+            string fileName,
+            IReadOnlyList<string> arguments,
+            string? workingDirectory,
+            Action<string>? onOutputLine = null,
+            CancellationToken cancellationToken = default)
+        {
+            _runs.Add(new ReaderRun(fileName, arguments.ToArray()));
+
+            var saveFileIndex = -1;
+            for (var i = 0; i + 1 < arguments.Count; i++)
+            {
+                if (arguments[i] == "--save-file")
+                {
+                    saveFileIndex = i;
+                    break;
+                }
+            }
+
+            Assert.True(saveFileIndex >= 0, "spotdl save nie dostał --save-file");
+            File.WriteAllText(arguments[saveFileIndex + 1], SpotdlSaveFixtures.ThreeTracksOutOfOrder);
+            onOutputLine?.Invoke("Saved 3 songs");
+            return Task.FromResult(new ProcessRunResult(0, "Saved 3 songs", null));
+        }
+    }
 }
