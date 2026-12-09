@@ -270,6 +270,8 @@ public sealed class ToolUpdateBackgroundTests : IDisposable
                     ["Server:ApiKey"] = "test-api-key-ms22",
                     ["Server:WorkDirectory"] = workDir,
                     ["Tools:SearchPath"] = "false",
+                    ["Tools:DownloadMissingOnStartup"] = "false",
+                    ["Tools:SpotDlStandaloneDownload"] = "false",
                     ["Tools:ToolsDirectory"] = toolsDir,
                     ["Tools:AutoUpdate:Enabled"] = "false"
                 }));

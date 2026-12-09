@@ -54,6 +54,12 @@ public partial class Program
             sp.GetRequiredService<IToolProcessRunner>(),
             sp.GetRequiredService<ILogger<ToolBootstrapper>>()));
         builder.Services.AddSingleton<IToolUpdateRunner>(sp => sp.GetRequiredService<ToolBootstrapper>());
+        // Świeża instalacja: brakujące yt-dlp, FFmpeg i spotDL pobierane w tle po starcie (Tools:DownloadMissingOnStartup).
+        builder.Services.AddSingleton(sp => new ToolBootstrapperStartupService(
+            sp.GetRequiredService<ToolBootstrapper>(),
+            sp.GetRequiredService<IOptions<ToolBootstrapperOptions>>().Value,
+            sp.GetRequiredService<ILogger<ToolBootstrapperStartupService>>()));
+        builder.Services.AddHostedService(sp => sp.GetRequiredService<ToolBootstrapperStartupService>());
         builder.Services.AddSingleton<ToolUpdateService>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<ToolUpdateService>());
         builder.Services.AddSingleton<ToolAutoUpdateScheduler>();

@@ -338,6 +338,8 @@ public sealed class JobsAndToolsEndpointsTests : IAsyncLifetime
                     ["Server:ApiKey"] = apiKey,
                     ["Server:WorkDirectory"] = workDir,
                     ["Tools:SearchPath"] = "false",
+                    ["Tools:DownloadMissingOnStartup"] = "false",
+                    ["Tools:SpotDlStandaloneDownload"] = "false",
                     ["Tools:ToolsDirectory"] = toolsDir
                 }));
 

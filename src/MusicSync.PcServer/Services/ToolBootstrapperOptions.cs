@@ -29,4 +29,24 @@ public sealed class ToolBootstrapperOptions
         "https://github.com/BtbN/FFmpeg-Builds/releases/download/latest/checksums.sha256";
 
     public string FfmpegAssetName { get; set; } = "ffmpeg-master-latest-win64-gpl.zip";
+
+    /// <summary>
+    /// Czy przy starcie serwera pobrać w tle brakujące narzędzia (yt-dlp, FFmpeg, spotDL) do <see cref="ToolsDirectory"/>.
+    /// Testy hostujące serwer ustawiają <c>false</c>, żeby nigdy nie łączyć się z prawdziwym GitHubem.
+    /// </summary>
+    public bool DownloadMissingOnStartup { get; set; } = true;
+
+    /// <summary>
+    /// Czy brakujący spotDL pobierać jako samodzielny plik exe z wydań spotDL (bez Pythona i pip).
+    /// Domyślnie tylko na Windows, bo wydania zawierają exe tylko dla tego systemu.
+    /// spotDL znaleziony w PATH (instalacja przez pip) dalej jest aktualizowany przez pip.
+    /// </summary>
+    public bool SpotDlStandaloneDownload { get; set; } = OperatingSystem.IsWindows();
+
+    /// <summary>Adres API GitHub z najnowszym wydaniem spotDL (lista plików wraz z sumą SHA-256 każdego z nich).</summary>
+    public string SpotDlLatestReleaseApiUrl { get; set; } =
+        "https://api.github.com/repos/spotDL/spotify-downloader/releases/latest";
+
+    /// <summary>Wzorzec nazwy pliku spotDL dla Windows w wydaniu; grupa <c>version</c> to numer wersji.</summary>
+    public string SpotDlAssetPattern { get; set; } = @"^spotdl-(?<version>\d+(?:\.\d+){1,3})-win32\.exe$";
 }
