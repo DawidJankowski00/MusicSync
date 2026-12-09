@@ -7,7 +7,7 @@ using MusicSync.PcTray.Resources;
 
 namespace MusicSync.PcTray.Hosting;
 
-/// <summary>Stan serwera widoczny w ikonie w zasobniku.</summary>
+/// <summary>Server state reflected by the tray icon.</summary>
 public enum ServerHostState
 {
     Stopped,
@@ -17,13 +17,13 @@ public enum ServerHostState
     Failed
 }
 
-/// <summary>Bieżący stan serwera: komunikat dla użytkownika i adresy, na których słucha.</summary>
+/// <summary>Current server state: user message and bound listening addresses.</summary>
 public sealed record ServerHostStatus(ServerHostState State, string? Message = null, IReadOnlyList<string>? Addresses = null)
 {
     public static ServerHostStatus Stopped { get; } = new(ServerHostState.Stopped);
 }
 
-/// <summary>Jedna uruchomiona kopia serwera (prawdziwy host ASP.NET Core albo atrapa w testach).</summary>
+/// <summary>Single running server instance (real ASP.NET Core host or test fake).</summary>
 public interface IServerInstance : IAsyncDisposable
 {
     IReadOnlyList<string> Addresses { get; }
@@ -33,17 +33,17 @@ public interface IServerInstance : IAsyncDisposable
     Task StopAsync(CancellationToken cancellationToken);
 }
 
-/// <summary>Tworzy nową kopię serwera; konfiguracja jest czytana od nowa przy każdym tworzeniu.</summary>
+/// <summary>Creates a new server instance; configuration is reloaded on every creation.</summary>
 public interface IServerInstanceFactory
 {
     IServerInstance Create();
 }
 
 /// <summary>
-/// Uruchamia, zatrzymuje i restartuje serwer PC w tym samym procesie co ikona w zasobniku.
-/// Operacje są wykonywane jedna po drugiej; każda zmiana stanu trafia do <see cref="StatusChanged"/>.
-/// Błąd startu (brak klucza, zajęty port, uszkodzony plik konfiguracji) nie kończy programu —
-/// staje się stanem z komunikatem dla użytkownika.
+/// Starts, stops, and restarts the PC server in the same process as the tray icon.
+/// Operations are serialized; every state change raises <see cref="StatusChanged"/>.
+/// Startup errors (missing key, port in use, corrupted config) do not terminate the app —
+/// they transition to a status with a user-friendly message.
 /// </summary>
 public sealed class ServerHostController : IAsyncDisposable
 {
@@ -83,7 +83,7 @@ public sealed class ServerHostController : IAsyncDisposable
         }
     }
 
-    /// <summary>Zatrzymuje działający serwer i uruchamia nowy z aktualną konfiguracją (np. po zmianie klucza).</summary>
+    /// <summary>Stops the running server and starts a new instance with updated configuration (e.g. after key change).</summary>
     public async Task RestartAsync(CancellationToken cancellationToken = default)
     {
         await _gate.WaitAsync(cancellationToken).ConfigureAwait(false);
@@ -128,7 +128,7 @@ public sealed class ServerHostController : IAsyncDisposable
             instance = _factory.Create();
             await instance.StartAsync(cancellationToken).ConfigureAwait(false);
             _current = instance;
-            _logger.LogInformation("Serwer MusicSync działa: {Addresses}.", string.Join(", ", instance.Addresses));
+            _logger.LogInformation("MusicSync server running on: {Addresses}.", string.Join(", ", instance.Addresses));
             SetStatus(new ServerHostStatus(ServerHostState.Running, TrayStrings.Get("Host_Running"), instance.Addresses));
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
@@ -139,7 +139,7 @@ public sealed class ServerHostController : IAsyncDisposable
             }
 
             var status = DescribeStartFailure(ex);
-            _logger.LogWarning(ex, "Serwer MusicSync nie wystartował: {Message}", status.Message);
+            _logger.LogWarning(ex, "MusicSync server failed to start: {Message}", status.Message);
             SetStatus(status);
         }
     }
@@ -160,7 +160,7 @@ public sealed class ServerHostController : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Zatrzymanie serwera nie zakończyło się czysto.");
+            _logger.LogWarning(ex, "Server did not stop cleanly.");
         }
         finally
         {
@@ -176,7 +176,7 @@ public sealed class ServerHostController : IAsyncDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogDebug(ex, "Zwolnienie hosta serwera zgłosiło błąd.");
+            _logger.LogDebug(ex, "Disposing server host reported an error.");
         }
     }
 
@@ -186,7 +186,7 @@ public sealed class ServerHostController : IAsyncDisposable
         StatusChanged?.Invoke(status);
     }
 
-    /// <summary>Zamienia wyjątek startu na stan z komunikatem zrozumiałym bez wiedzy technicznej.</summary>
+    /// <summary>Maps a startup exception into a non-technical user-facing state message.</summary>
     internal static ServerHostStatus DescribeStartFailure(Exception ex)
     {
         foreach (var inner in Unwrap(ex))

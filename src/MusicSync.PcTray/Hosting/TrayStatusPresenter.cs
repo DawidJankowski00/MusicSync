@@ -2,7 +2,7 @@ using MusicSync.PcTray.Resources;
 
 namespace MusicSync.PcTray.Hosting;
 
-/// <summary>Kolor ikony w zasobniku.</summary>
+/// <summary>Tray icon color variant.</summary>
 public enum TrayIconKind
 {
     Stopped,
@@ -12,10 +12,10 @@ public enum TrayIconKind
     Error
 }
 
-/// <summary>Co pokazać w zasobniku dla danego stanu serwera.</summary>
-/// <param name="Tooltip">Podpis ikony (Windows przyjmuje najwyżej 127 znaków).</param>
-/// <param name="BalloonTitle">Tytuł dymka; null = bez dymka.</param>
-/// <param name="OpenConfiguration">Czy od razu otworzyć Konfigurację (np. brak klucza).</param>
+/// <summary>What to show in the system tray for a given server state.</summary>
+/// <param name="Tooltip">Tray icon tooltip text (Windows limits tooltips to 127 characters).</param>
+/// <param name="BalloonTitle">Balloon title; null suppresses the balloon notification.</param>
+/// <param name="OpenConfiguration">Whether to open Configuration immediately (e.g. missing access key).</param>
 public sealed record TrayPresentation(
     TrayIconKind Icon,
     string Tooltip,
@@ -23,7 +23,7 @@ public sealed record TrayPresentation(
     string? BalloonText,
     bool OpenConfiguration);
 
-/// <summary>Zamiana stanu serwera na ikonę, podpis i dymek — bez WinForms, żeby dało się to testować.</summary>
+/// <summary>Maps server state to tray icon, tooltip, and balloon without WinForms dependencies for testing.</summary>
 public static class TrayStatusPresenter
 {
     public const int MaxTooltipLength = 127;
@@ -54,7 +54,7 @@ public static class TrayStatusPresenter
             ServerHostState.Failed => new TrayPresentation(
                 TrayIconKind.Error,
                 Tooltip(TrayStrings.Format("TrayStatus_FailedTooltip", appName, status.Message)),
-                // Błąd zawsze pokazujemy, także po cichym starcie z Windows: inaczej telefon „nie widzi” serwera bez powodu.
+                // Always show startup failure notifications even during silent autostart so users know why the phone cannot connect.
                 TrayStrings.Get("TrayStatus_FailedBalloonTitle"),
                 status.Message,
                 OpenConfiguration: false),
@@ -67,7 +67,7 @@ public static class TrayStatusPresenter
         };
     }
 
-    /// <summary>Port z adresu Kestrel, np. http://0.0.0.0:5222 → „ (port 5222)”.</summary>
+    /// <summary>Extracts the port from a Kestrel address, e.g. http://0.0.0.0:5222 -> " (port 5222)".</summary>
     private static string FormatPort(IReadOnlyList<string>? addresses)
     {
         var first = addresses?.FirstOrDefault();

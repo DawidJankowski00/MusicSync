@@ -5,7 +5,7 @@ using MusicSync.PcTray.Resources;
 
 namespace MusicSync.PcTray.ViewModels;
 
-/// <summary>Rodzaj połączenia sieciowego widoczny dla użytkownika na liście adresów.</summary>
+/// <summary>Network connection kind displayed in the phone address list.</summary>
 public enum ServerAddressKind
 {
     WiFi,
@@ -14,7 +14,7 @@ public enum ServerAddressKind
     Other
 }
 
-/// <summary>Jedna karta sieciowa z aktywnymi adresami IPv4 (atrapa w testach, prawdziwy system w programie).</summary>
+/// <summary>Single network adapter with active IPv4 addresses (faked in tests, system adapters in production).</summary>
 public sealed record NetworkInterfaceSnapshot(
     string Name,
     string Description,
@@ -22,20 +22,20 @@ public sealed record NetworkInterfaceSnapshot(
     OperationalStatus OperationalStatus,
     IReadOnlyList<IPAddress> IPv4Addresses);
 
-/// <summary>Adres serwera gotowy do wpisania w aplikacji na telefonie.</summary>
+/// <summary>Server URL ready to enter in the phone app.</summary>
 public sealed record ServerAddressOption(
     string Url,
     string IpAddress,
     ServerAddressKind Kind,
     string Label);
 
-/// <summary>Dostawca kart sieciowych komputera.</summary>
+/// <summary>Provider of host network adapters.</summary>
 public interface INetworkInterfaceProvider
 {
     IReadOnlyList<NetworkInterfaceSnapshot> GetInterfaces();
 }
 
-/// <summary>Odczyt kart sieciowych Windows.</summary>
+/// <summary>Reads Windows network adapters.</summary>
 public sealed class SystemNetworkInterfaceProvider : INetworkInterfaceProvider
 {
     public IReadOnlyList<NetworkInterfaceSnapshot> GetInterfaces()
@@ -70,7 +70,7 @@ public sealed class SystemNetworkInterfaceProvider : INetworkInterfaceProvider
             }
             catch (NetworkInformationException)
             {
-                // Pomijamy pojedynczą kartę, która zgłasza błąd odczytu podczas zmiany sieci.
+                // Skip a single adapter if reading properties fails during a network change.
             }
         }
 
@@ -79,8 +79,8 @@ public sealed class SystemNetworkInterfaceProvider : INetworkInterfaceProvider
 }
 
 /// <summary>
-/// Wybiera adresy IPv4 komputera przydatne dla telefonu (Wi-Fi, kabel, Tailscale 100.x),
-/// pomija pętlę zwrotną, adresy APIPA (169.254.x.x) i wirtualne karty kontenerów/VM.
+/// Selects PC IPv4 addresses usable by the phone (Wi-Fi, Ethernet, Tailscale 100.x),
+/// skipping loopback, APIPA (169.254.x.x), and container/VM virtual adapters.
 /// </summary>
 public static class NetworkAddressDiscovery
 {
@@ -144,7 +144,7 @@ public static class NetworkAddressDiscovery
     internal static bool IsTailscaleAddress(IPAddress ip, NetworkInterfaceSnapshot nic)
     {
         var bytes = ip.GetAddressBytes();
-        // Zakres CGNAT 100.64.0.0/10 używany przez Tailscale.
+        // CGNAT 100.64.0.0/10 range used by Tailscale.
         var inTailscaleRange = bytes.Length == 4 && bytes[0] == 100 && (bytes[1] & 0xC0) == 64;
         return inTailscaleRange
             || nic.Name.Contains("Tailscale", StringComparison.OrdinalIgnoreCase)

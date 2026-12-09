@@ -4,8 +4,8 @@ using System.Resources;
 namespace MusicSync.PcTray.Resources;
 
 /// <summary>
-/// Zlokalizowane napisy interfejsu zasobnika i okna konfiguracji (domyślnie angielski,
-/// polski na polskim Windows według <see cref="CultureInfo.CurrentUICulture"/>).
+/// Localized UI strings for the system tray and configuration window (English by default,
+/// Polish on Polish Windows via <see cref="CultureInfo.CurrentUICulture"/>).
 /// </summary>
 internal static class TrayStrings
 {

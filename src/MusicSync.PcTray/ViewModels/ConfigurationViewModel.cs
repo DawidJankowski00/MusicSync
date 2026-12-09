@@ -6,7 +6,7 @@ using MusicSync.PcTray.Resources;
 
 namespace MusicSync.PcTray.ViewModels;
 
-/// <summary>Źródło bieżącego stanu hosta serwera (oddzielone od UI na potrzeby testów).</summary>
+/// <summary>Source of current server host state (separated from UI for unit testing).</summary>
 public interface IServerHostStatusSource
 {
     ServerHostStatus Status { get; }
@@ -14,7 +14,7 @@ public interface IServerHostStatusSource
     event Action<ServerHostStatus>? StatusChanged;
 }
 
-/// <summary>Adapter przekazujący stan z <see cref="ServerHostController"/> do modelu widoku okna konfiguracji.</summary>
+/// <summary>Adapter forwarding <see cref="ServerHostController"/> state to the configuration view model.</summary>
 public sealed class ServerHostControllerStatusSource : IServerHostStatusSource
 {
     private readonly ServerHostController _controller;
@@ -33,13 +33,13 @@ public sealed class ServerHostControllerStatusSource : IServerHostStatusSource
     }
 }
 
-/// <summary>Wynik kliknięcia „Zapisz”.</summary>
+/// <summary>Result of clicking Save.</summary>
 public sealed record ConfigurationSaveResult(bool Saved, bool NeedsServerRestart, string? ErrorMessage = null);
 
 /// <summary>
-/// Cała logika okna „MusicSync — konfiguracja” bez zależności od WinForms:
-/// wczytywanie i walidacja ustawień, generowanie grupowanego klucza, odkrywanie adresów IPv4,
-/// odczyt stanu silników oraz zlecenie aktualizacji narzędzi.
+/// Logic for the configuration window without WinForms dependencies:
+/// loading and validating settings, generating grouped API keys, discovering IPv4 addresses,
+/// polling engine health, and triggering background tool updates.
 /// </summary>
 public sealed class ConfigurationViewModel : IDisposable
 {
@@ -102,7 +102,7 @@ public sealed class ConfigurationViewModel : IDisposable
         }
     }
 
-    /// <summary>Klucz zapisany aktualnie w pliku ustawień (używany m.in. do żądań aktualizacji narzędzi).</summary>
+    /// <summary>API key currently saved in settings (used e.g. for tool update requests).</summary>
     public string SavedApiKey { get; private set; } = string.Empty;
 
     public string PortText
@@ -216,7 +216,7 @@ public sealed class ConfigurationViewModel : IDisposable
         _discoveryEnabled = settings.Discovery.Enabled;
         _autostartEnabled = SafeIsAutostartEnabled();
 
-        // Gdy klucza jeszcze nie ma, od razu proponujemy nowy (zapis następuje dopiero po kliknięciu „Zapisz”).
+        // Pre-fill a new key when missing (persisted only when the user clicks Save).
         _apiKey = string.IsNullOrWhiteSpace(settings.ApiKey)
             ? _keyGenerator()
             : settings.ApiKey;

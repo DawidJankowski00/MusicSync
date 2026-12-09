@@ -5,7 +5,7 @@ using MusicSync.Shared;
 
 namespace MusicSync.PcTray.ViewModels;
 
-/// <summary>Zapytania o stan narzędzi i zlecenie ich aktualizacji do lokalnie działającego serwera.</summary>
+/// <summary>Queries tool health and triggers tool updates on the local running PC server.</summary>
 public interface IServerDiagnosticsClient
 {
     Task<HealthResponse> GetHealthAsync(Uri baseUri, CancellationToken cancellationToken = default);
@@ -15,7 +15,7 @@ public interface IServerDiagnosticsClient
     Task<ToolUpdateStatus> GetToolUpdateStatusAsync(Uri baseUri, string apiKey, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Klient HTTP łączący się z działającym w tym samym procesie serwerem przez 127.0.0.1.</summary>
+/// <summary>HTTP client talking to the in-process server via 127.0.0.1.</summary>
 public sealed class LocalServerDiagnosticsClient : IServerDiagnosticsClient, IDisposable
 {
     private readonly HttpClient _httpClient;
@@ -30,7 +30,7 @@ public sealed class LocalServerDiagnosticsClient : IServerDiagnosticsClient, IDi
         ArgumentNullException.ThrowIfNull(baseUri);
         var url = new Uri(baseUri, "/api/health");
         var response = await _httpClient.GetFromJsonAsync<HealthResponse>(url, MusicSyncJson.Options, cancellationToken).ConfigureAwait(false);
-        return response ?? throw new InvalidDataException("Serwer zwrócił pustą odpowiedź /api/health.");
+        return response ?? throw new InvalidDataException("Server returned an empty /api/health response.");
     }
 
     public async Task<ToolUpdateStatus> StartToolUpdateAsync(Uri baseUri, string apiKey, CancellationToken cancellationToken = default)
@@ -45,7 +45,7 @@ public sealed class LocalServerDiagnosticsClient : IServerDiagnosticsClient, IDi
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         var status = await response.Content.ReadFromJsonAsync<ToolUpdateStatus>(MusicSyncJson.Options, cancellationToken).ConfigureAwait(false);
-        return status ?? throw new InvalidDataException("Serwer zwrócił pusty stan aktualizacji narzędzi.");
+        return status ?? throw new InvalidDataException("Server returned an empty tool update status.");
     }
 
     public async Task<ToolUpdateStatus> GetToolUpdateStatusAsync(Uri baseUri, string apiKey, CancellationToken cancellationToken = default)
@@ -60,10 +60,10 @@ public sealed class LocalServerDiagnosticsClient : IServerDiagnosticsClient, IDi
         using var response = await _httpClient.SendAsync(request, cancellationToken).ConfigureAwait(false);
         response.EnsureSuccessStatusCode();
         var status = await response.Content.ReadFromJsonAsync<ToolUpdateStatus>(MusicSyncJson.Options, cancellationToken).ConfigureAwait(false);
-        return status ?? throw new InvalidDataException("Serwer zwrócił pusty stan aktualizacji narzędzi.");
+        return status ?? throw new InvalidDataException("Server returned an empty tool update status.");
     }
 
-    /// <summary>Zamienia adres nasłuchiwania Kestrel (np. http://0.0.0.0:5222) na adres lokalny http://127.0.0.1:5222.</summary>
+    /// <summary>Maps a Kestrel listening URL (e.g. http://0.0.0.0:5222) to local http://127.0.0.1:5222.</summary>
     public static Uri? TryBuildLoopbackBaseUri(IReadOnlyList<string>? addresses)
     {
         var first = addresses?.FirstOrDefault();

@@ -5,9 +5,9 @@ using MusicSync.PcTray.Resources;
 namespace MusicSync.PcTray.Forms;
 
 /// <summary>
-/// Buduje i waliduje URI parowania <c>musicsync://pair?url=…&amp;key=…</c> wyświetlane jako kod QR
-/// w oknie konfiguracji serwera PC. Dozwolone są wyłącznie adresy prywatnej sieci LAN (RFC 1918)
-/// oraz Tailscale (<c>100.64.0.0/10</c>) po HTTP i niepusty klucz API bez białych znaków.
+/// Builds and validates <c>musicsync://pair?url=…&amp;key=…</c> pairing URIs rendered as QR codes
+/// in the PC server configuration window. Allows only RFC 1918 private LAN or Tailscale
+/// (<c>100.64.0.0/10</c>) HTTP addresses and a non-empty API key without whitespace.
 /// </summary>
 internal static class PairingUriBuilder
 {

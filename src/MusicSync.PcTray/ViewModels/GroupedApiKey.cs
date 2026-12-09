@@ -4,8 +4,8 @@ using MusicSync.PcTray.Resources;
 namespace MusicSync.PcTray.ViewModels;
 
 /// <summary>
-/// Formatuje losowy klucz dostępu w grupy po 4 znaki (łatwiejszy do przepisania na telefon)
-/// i sprawdza poprawność klucza wpisanego ręcznie w oknie konfiguracji.
+/// Formats random access keys in 4-character groups (easier to type on a phone)
+/// and validates keys entered manually in the configuration window.
 /// </summary>
 public static class GroupedApiKey
 {
@@ -37,7 +37,7 @@ public static class GroupedApiKey
         return string.Join('-', parts);
     }
 
-    /// <summary>Zwraca czytelny komunikat błędu albo null, gdy klucz jest poprawny.</summary>
+    /// <summary>Returns a localized validation error message, or null when valid.</summary>
     public static string? Validate(string? key)
     {
         if (string.IsNullOrWhiteSpace(key))

@@ -5,8 +5,8 @@ using MusicSync.PcTray.ViewModels;
 namespace MusicSync.PcTray.Forms;
 
 /// <summary>
-/// Proste okno konfiguracji serwera PC: klucz dostępu, adresy IPv4 dla telefonu,
-/// stan serwera/silników, aktualizacja narzędzi, port, autostart i wyszukiwanie w sieci.
+/// Simple PC server configuration window: access key, IPv4 addresses and pairing QR code for the phone,
+/// server/engine status, tool update button, port, autostart, and LAN discovery toggle.
 /// </summary>
 internal sealed class ConfigurationForm : Form
 {
@@ -81,7 +81,7 @@ internal sealed class ConfigurationForm : Form
         };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
 
-        // 1. Stan serwera i narzędzi
+        // 1. Server and engines status
         var statusGroup = CreateGroup(TrayStrings.Get("Form_GroupStatus"));
         var statusLayout = CreateInnerTable();
 
@@ -157,7 +157,7 @@ internal sealed class ConfigurationForm : Form
         statusLayout.Controls.Add(toolsActionRow, 0, 3);
         statusGroup.Controls.Add(statusLayout);
 
-        // 2. Klucz dostępu
+        // 2. Access key
         var keyGroup = CreateGroup(TrayStrings.Get("Form_GroupKey"));
         var keyLayout = CreateInnerTable();
         keyLayout.Controls.Add(new Label
@@ -215,7 +215,7 @@ internal sealed class ConfigurationForm : Form
         keyLayout.Controls.Add(_keyFeedbackLabel, 0, 2);
         keyGroup.Controls.Add(keyLayout);
 
-        // 3. Adres dla telefonu i kod QR do sparowania
+        // 3. Address for your phone and pairing QR code
         var addressGroup = CreateGroup(TrayStrings.Get("Form_GroupAddress"));
         var addressContentGrid = new TableLayoutPanel
         {
@@ -319,7 +319,7 @@ internal sealed class ConfigurationForm : Form
         addressContentGrid.Controls.Add(qrPanel, 1, 0);
         addressGroup.Controls.Add(addressContentGrid);
 
-        // 4. Ustawienia
+        // 4. Settings
         var settingsGroup = CreateGroup(TrayStrings.Get("Form_GroupSettings"));
         var settingsLayout = CreateInnerTable();
 
@@ -375,7 +375,7 @@ internal sealed class ConfigurationForm : Form
         settingsLayout.Controls.Add(_globalWarningLabel, 0, 3);
         settingsGroup.Controls.Add(settingsLayout);
 
-        // 5. Dolne przyciski
+        // 5. Footer buttons
         var footer = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
