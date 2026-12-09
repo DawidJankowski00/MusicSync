@@ -1,4 +1,5 @@
 using Microsoft.Extensions.Logging;
+using MusicSync.PcTray.Forms;
 using MusicSync.PcTray.Hosting;
 
 namespace MusicSync.PcTray;
@@ -40,7 +41,7 @@ internal static class Program
         using var context = new TrayApplicationContext(
             controller,
             autostart,
-            new PlaceholderConfigurationLauncher(),
+            new ConfigurationWindowLauncher(controller, autostart, logger),
             TrayPaths.LogsDirectory,
             logger);
 
