@@ -108,11 +108,26 @@ public sealed partial class ReleaseWorkflowTests
     }
 
     [Fact]
+    public void Installer_is_built_on_windows_with_tag_version_and_secret_leak_guard()
+    {
+        var server = JobBlock("server");
+        Assert.Contains("tests/MusicSync.PcTray.Tests", server);
+        Assert.Contains("ISCC.exe", server);
+        Assert.Contains("innosetup", server);
+        Assert.Contains("build-installer.ps1 -Version $env:VERSION", server);
+        Assert.Contains("installer/build/app", server);
+        Assert.Contains("secrets.json", server);
+        Assert.Contains("installer/build/app/tools", server);
+        Assert.Contains("dist/MusicSync-Server-Setup.exe", server);
+    }
+
+    [Fact]
     public void Release_publishes_both_packages_and_checksums()
     {
         var release = JobBlock("release");
         Assert.Contains("needs: [version, server, android]", release);
-        Assert.Contains("dist/PcServer-win-x64.zip dist/MusicSync.apk dist/SHA256SUMS.txt", release);
+        Assert.Contains("sha256sum MusicSync-Server-Setup.exe PcServer-win-x64.zip MusicSync.apk > SHA256SUMS.txt", release);
+        Assert.Contains("dist/MusicSync-Server-Setup.exe dist/PcServer-win-x64.zip dist/MusicSync.apk dist/SHA256SUMS.txt", release);
         Assert.Contains("--verify-tag", release);
     }
 
