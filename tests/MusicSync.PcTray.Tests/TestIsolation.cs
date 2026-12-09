@@ -1,0 +1,61 @@
+using System.Runtime.CompilerServices;
+using MusicSync.PcServer.Configuration;
+
+namespace MusicSync.PcTray.Tests;
+
+/// <summary>
+/// Reguła 5: testy nie czytają prawdziwego %APPDATA%\MusicSync. Każdy przebieg dostaje pusty folder tymczasowy,
+/// nawet gdyby któryś test zapomniał podać własny katalog konfiguracji.
+/// </summary>
+internal static class TestIsolation
+{
+    public static string UserConfigDirectory { get; } = Path.Combine(
+        Path.GetTempPath(),
+        "musicsync-tray-tests-appdata-" + Guid.NewGuid().ToString("N"));
+
+    [ModuleInitializer]
+    internal static void Initialize()
+    {
+        Directory.CreateDirectory(UserConfigDirectory);
+        Environment.SetEnvironmentVariable(ServerPaths.ConfigDirectoryEnvVar, UserConfigDirectory);
+        AppDomain.CurrentDomain.ProcessExit += (_, _) =>
+        {
+            try
+            {
+                Directory.Delete(UserConfigDirectory, recursive: true);
+            }
+            catch
+            {
+                // Sprzątanie przy zamykaniu procesu testów jest najlepszą próbą.
+            }
+        };
+    }
+}
+
+/// <summary>Folder tymczasowy usuwany po teście.</summary>
+internal sealed class TempDirectory : IDisposable
+{
+    public TempDirectory(string prefix)
+    {
+        Path = System.IO.Path.Combine(System.IO.Path.GetTempPath(), prefix + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(Path);
+    }
+
+    public string Path { get; }
+
+    public string Combine(params string[] parts) => System.IO.Path.Combine([Path, .. parts]);
+
+    public void Dispose()
+    {
+        try
+        {
+            Directory.Delete(Path, recursive: true);
+        }
+        catch (IOException)
+        {
+        }
+        catch (UnauthorizedAccessException)
+        {
+        }
+    }
+}
