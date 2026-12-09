@@ -46,6 +46,8 @@
 	<ItemGroup>
 		<PackageReference Include="Microsoft.Maui.Controls" Version="$(MauiVersion)" />
 		<PackageReference Include="Microsoft.Extensions.Logging.Debug" Version="10.0.0" />
+		<!-- Skaner kodów QR do parowania z serwerem PC (MS-64). -->
+		<PackageReference Include="ZXing.Net.Maui.Controls" Version="0.10.4" />
 		<!-- Codzienna automatyczna aktualizacja playlist w tle (MS-29). -->
 		<PackageReference Include="Xamarin.AndroidX.Work.Runtime" Version="2.10.3" />
 		<!-- Odtwarzacz lokalny (MS-42): ExoPlayer i MediaLibraryService (powiadomienie, ekran blokady, Android Auto). -->

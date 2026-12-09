@@ -48,6 +48,29 @@ public partial class SettingsPage : ContentPage
         await _viewModel.LoadAsync();
     }
 
+    private async void OnScanQrClicked(object? sender, EventArgs e)
+    {
+        var status = await Permissions.CheckStatusAsync<Permissions.Camera>();
+        if (status != PermissionStatus.Granted)
+        {
+            status = await Permissions.RequestAsync<Permissions.Camera>();
+        }
+
+        if (status != PermissionStatus.Granted)
+        {
+            _viewModel.ReportQrScanError("Aby zeskanować kod QR, przyznaj aplikacji MusicSync dostęp do aparatu.");
+            return;
+        }
+
+        var scanPage = new QrScanPage();
+        await Navigation.PushModalAsync(scanPage);
+        var scanned = await scanPage.ResultTask;
+        if (scanned is not null)
+        {
+            await _viewModel.ApplyPairingCodeAsync(scanned);
+        }
+    }
+
     private async void OnFindServersClicked(object? sender, EventArgs e) =>
         await _viewModel.FindServersAsync();
 

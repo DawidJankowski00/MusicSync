@@ -32,6 +32,8 @@ internal sealed class ConfigurationForm : Form
     private readonly Button _copyAddressButton;
     private readonly Button _refreshAddressesButton;
     private readonly Label _addressFeedbackLabel;
+    private readonly PictureBox _qrPictureBox;
+    private readonly Label _qrCaptionLabel;
 
     private readonly TextBox _portTextBox;
     private readonly Label _portFeedbackLabel;
@@ -46,6 +48,7 @@ internal sealed class ConfigurationForm : Form
     private bool _disposed;
     private string? _transientKeyNotice;
     private string? _transientAddressNotice;
+    private string? _lastQrPayload;
 
     public ConfigurationForm(ConfigurationViewModel viewModel)
     {
@@ -211,14 +214,25 @@ internal sealed class ConfigurationForm : Form
         keyLayout.Controls.Add(_keyFeedbackLabel, 0, 2);
         keyGroup.Controls.Add(keyLayout);
 
-        // 3. Adres dla telefonu
+        // 3. Adres dla telefonu i kod QR do sparowania
         var addressGroup = CreateGroup("Adres dla telefonu");
+        var addressContentGrid = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 2,
+            Margin = new Padding(0)
+        };
+        addressContentGrid.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        addressContentGrid.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+
         var addressLayout = CreateInnerTable();
         addressLayout.Controls.Add(new Label
         {
-            Text = "Wpisz jeden z adresów w telefonie (w domu: Wi-Fi lub kabel; poza domem: Tailscale 100.x):",
+            Text = "Zeskanuj kod QR w telefonie albo wpisz jeden z adresów ręcznie (Wi-Fi / kabel / Tailscale 100.x):",
             AutoSize = true,
-            MaximumSize = new Size(605, 0),
+            MaximumSize = new Size(425, 0),
             ForeColor = SystemColors.ControlDarkDark,
             Font = _smallFont,
             Margin = new Padding(0, 0, 0, 6)
@@ -232,12 +246,12 @@ internal sealed class ConfigurationForm : Form
             MultiSelect = false,
             HideSelection = false,
             HeaderStyle = ColumnHeaderStyle.Nonclickable,
-            Height = 104,
+            Height = 128,
             Dock = DockStyle.Top,
             Margin = new Padding(0, 0, 0, 6)
         };
-        _addressesListView.Columns.Add("Połączenie", 230);
-        _addressesListView.Columns.Add("Adres do wpisania w telefonie", 384);
+        _addressesListView.Columns.Add("Połączenie", 205);
+        _addressesListView.Columns.Add("Adres do wpisania w telefonie", 230);
         addressLayout.Controls.Add(_addressesListView, 0, 1);
 
         var addressButtonRow = new FlowLayoutPanel
@@ -264,7 +278,7 @@ internal sealed class ConfigurationForm : Form
         _addressFeedbackLabel = new Label
         {
             AutoSize = true,
-            MaximumSize = new Size(360, 0),
+            MaximumSize = new Size(200, 0),
             Margin = new Padding(0, 5, 0, 0),
             ForeColor = SystemColors.ControlDarkDark
         };
@@ -272,7 +286,37 @@ internal sealed class ConfigurationForm : Form
         addressButtonRow.Controls.Add(_refreshAddressesButton);
         addressButtonRow.Controls.Add(_addressFeedbackLabel);
         addressLayout.Controls.Add(addressButtonRow, 0, 2);
-        addressGroup.Controls.Add(addressLayout);
+
+        var qrPanel = new TableLayoutPanel
+        {
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            ColumnCount = 1,
+            Margin = new Padding(14, 0, 0, 0)
+        };
+        qrPanel.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        _qrPictureBox = new PictureBox
+        {
+            Size = new Size(156, 156),
+            SizeMode = PictureBoxSizeMode.Zoom,
+            BackColor = Color.White,
+            BorderStyle = BorderStyle.FixedSingle,
+            Margin = new Padding(0, 0, 0, 4)
+        };
+        _qrCaptionLabel = new Label
+        {
+            AutoSize = true,
+            MaximumSize = new Size(162, 0),
+            Font = _smallFont,
+            ForeColor = SystemColors.ControlDarkDark,
+            Margin = new Padding(0)
+        };
+        qrPanel.Controls.Add(_qrPictureBox, 0, 0);
+        qrPanel.Controls.Add(_qrCaptionLabel, 0, 1);
+
+        addressContentGrid.Controls.Add(addressLayout, 0, 0);
+        addressContentGrid.Controls.Add(qrPanel, 1, 0);
+        addressGroup.Controls.Add(addressContentGrid);
 
         // 4. Ustawienia
         var settingsGroup = CreateGroup("Ustawienia");
@@ -386,6 +430,10 @@ internal sealed class ConfigurationForm : Form
 
     public bool NeedsServerRestart { get; private set; }
 
+    internal string? CurrentPairingUri => _lastQrPayload;
+
+    internal bool HasQrImage => _qrPictureBox.Image is not null;
+
     protected override void OnShown(EventArgs e)
     {
         base.OnShown(e);
@@ -413,6 +461,7 @@ internal sealed class ConfigurationForm : Form
             _boldFont.Dispose();
             _monoFont.Dispose();
             _smallFont.Dispose();
+            ReplaceQrImage(null);
         }
 
         base.Dispose(disposing);
@@ -463,7 +512,13 @@ internal sealed class ConfigurationForm : Form
         _copyAddressButton.Click += (_, _) => CopySelectedAddress();
         _addressesListView.DoubleClick += (_, _) => CopySelectedAddress();
         _addressesListView.SelectedIndexChanged += (_, _) =>
+        {
             _copyAddressButton.Enabled = _addressesListView.SelectedItems.Count > 0;
+            if (!_syncingFromViewModel)
+            {
+                SyncPairingQr();
+            }
+        };
         _refreshAddressesButton.Click += (_, _) =>
         {
             _transientAddressNotice = null;
@@ -537,6 +592,7 @@ internal sealed class ConfigurationForm : Form
             SyncAddresses();
             SyncPortFeedback();
             SyncGlobalWarning();
+            SyncPairingQr();
 
             _copyKeyButton.Enabled = !string.IsNullOrWhiteSpace(_viewModel.ApiKey);
             _saveButton.Enabled = _viewModel.CanSave;
@@ -645,6 +701,64 @@ internal sealed class ConfigurationForm : Form
             : Color.FromArgb(0x9A, 0x4A, 0x00);
         _globalWarningLabel.Text = message ?? string.Empty;
         _globalWarningLabel.Visible = !string.IsNullOrEmpty(message);
+    }
+
+    private void SyncPairingQr()
+    {
+        if (_viewModel.PortError is not null)
+        {
+            ReplaceQrImage(null);
+            _lastQrPayload = null;
+            _qrCaptionLabel.ForeColor = Color.FromArgb(0x9A, 0x4A, 0x00);
+            _qrCaptionLabel.Text = "Popraw port serwera, aby wygenerować kod QR.";
+            return;
+        }
+
+        var selectedUrl = GetSelectedAddressUrl();
+
+        if (!PairingUriBuilder.TryBuild(selectedUrl, _viewModel.ApiKey, out var pairingUri, out var error))
+        {
+            ReplaceQrImage(null);
+            _lastQrPayload = null;
+            _qrCaptionLabel.ForeColor = Color.FromArgb(0x9A, 0x4A, 0x00);
+            _qrCaptionLabel.Text = error ?? "Brak danych do kodu QR.";
+            return;
+        }
+
+        if (!string.Equals(_lastQrPayload, pairingUri, StringComparison.Ordinal) || _qrPictureBox.Image is null)
+        {
+            var nextImage = PairingQrRenderer.Render(pairingUri);
+            ReplaceQrImage(nextImage);
+            _lastQrPayload = pairingUri;
+        }
+
+        _qrCaptionLabel.ForeColor = SystemColors.ControlDarkDark;
+        _qrCaptionLabel.Text = "Zeskanuj w telefonie\n(Ustawienia → Skanuj kod QR)";
+    }
+
+    private string? GetSelectedAddressUrl()
+    {
+        if (_addressesListView.SelectedItems.Count > 0)
+        {
+            return _addressesListView.SelectedItems[0].SubItems[1].Text;
+        }
+
+        foreach (ListViewItem item in _addressesListView.Items)
+        {
+            if (item.Selected && item.SubItems.Count > 1)
+            {
+                return item.SubItems[1].Text;
+            }
+        }
+
+        return null;
+    }
+
+    private void ReplaceQrImage(Image? nextImage)
+    {
+        var previous = _qrPictureBox.Image;
+        _qrPictureBox.Image = nextImage;
+        previous?.Dispose();
     }
 
     private void CopyApiKey()

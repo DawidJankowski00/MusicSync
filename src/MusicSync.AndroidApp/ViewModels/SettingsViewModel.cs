@@ -132,6 +132,38 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         ApiKeyFocusRequested?.Invoke(this, EventArgs.Empty);
     }
 
+    /// <summary>
+    /// Waliduje zeskanowany kod QR (<c>musicsync://pair?url=…&amp;key=…</c>), wpisuje adres i klucz
+    /// (nie nadpisując obecnych wartości przy błędnym kodzie) i od razu uruchamia test połączenia.
+    /// </summary>
+    public async Task<bool> ApplyPairingCodeAsync(string? rawQrPayload, CancellationToken cancellationToken = default)
+    {
+        if (IsBusy)
+        {
+            return false;
+        }
+
+        if (!PairingCodeParser.TryParse(rawQrPayload, out var payload, out var error) || payload is null)
+        {
+            HealthDetails = string.Empty;
+            StatusMessage = error ?? PairingCodeParser.WrongCodeError;
+            return false;
+        }
+
+        ServerUrl = payload.ServerUrl;
+        ApiKey = payload.ApiKey;
+        await TestConnectionAsync(cancellationToken);
+        return true;
+    }
+
+    /// <summary>Wyświetla czytelny komunikat błędu skanowania QR (np. brak uprawnienia aparatu).</summary>
+    public void ReportQrScanError(string message)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(message);
+        HealthDetails = string.Empty;
+        StatusMessage = message;
+    }
+
     public string ServerUrl
     {
         get => _serverUrl;

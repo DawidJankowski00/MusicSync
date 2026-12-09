@@ -21,6 +21,12 @@
                            Style="{StaticResource Headline}"
                            SemanticProperties.HeadingLevel="Level1" />
 
+                    <!-- Parowanie kodem QR (MS-64): skanuje adres i klucz z okna konfiguracji na PC i od razu testuje połączenie. -->
+                    <Button Text="Skanuj kod QR"
+                            Clicked="OnScanQrClicked"
+                            IsEnabled="{Binding IsNotBusy}"
+                            SemanticProperties.Hint="Skanuje kod QR z okna konfiguracji MusicSync na komputerze" />
+
                     <!-- Wyszukiwanie serwera w Wi-Fi (MS-57): dotknięcie wyniku wpisuje adres i przenosi fokus do klucza. -->
                     <Button Text="Znajdź komputer w sieci"
                             Clicked="OnFindServersClicked"
