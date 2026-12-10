@@ -1,12 +1,12 @@
+using System.Globalization;
 using System.Runtime.CompilerServices;
 using MusicSync.PcServer.Configuration;
 
 namespace MusicSync.PcTray.Tests;
 
 /// <summary>
-/// Reguła 5: testy nie czytają prawdziwego %APPDATA%\MusicSync i nie otwierają gniazda UDP 5223
-/// na wszystkich kartach sieciowych. Każdy przebieg dostaje pusty folder tymczasowy oraz
-/// <c>Server__Discovery__Enabled=false</c>, nawet gdyby któryś test zapomniał o izolacji.
+/// Rule 5: tests never read the real %APPDATA%\MusicSync or bind UDP 5223 across host adapters.
+/// Sets empty temp config directory, disables discovery, and pins UI culture to en-US regardless of OS language.
 /// </summary>
 internal static class TestIsolation
 {
@@ -19,6 +19,10 @@ internal static class TestIsolation
     [ModuleInitializer]
     internal static void Initialize()
     {
+        var english = CultureInfo.GetCultureInfo("en-US");
+        CultureInfo.DefaultThreadCurrentUICulture = english;
+        CultureInfo.CurrentUICulture = english;
+
         Directory.CreateDirectory(UserConfigDirectory);
         Environment.SetEnvironmentVariable(ServerPaths.ConfigDirectoryEnvVar, UserConfigDirectory);
         Environment.SetEnvironmentVariable(DiscoveryEnabledEnvVar, "false");
@@ -30,13 +34,13 @@ internal static class TestIsolation
             }
             catch
             {
-                // Sprzątanie przy zamykaniu procesu testów jest najlepszą próbą.
+                // Best-effort cleanup on test process exit.
             }
         };
     }
 }
 
-/// <summary>Folder tymczasowy usuwany po teście.</summary>
+/// <summary>Temporary directory cleaned up after a test.</summary>
 internal sealed class TempDirectory : IDisposable
 {
     public TempDirectory(string prefix)
@@ -62,4 +66,18 @@ internal sealed class TempDirectory : IDisposable
         {
         }
     }
+}
+
+/// <summary>Temporarily overrides <see cref="CultureInfo.CurrentUICulture"/> within a single test.</summary>
+internal sealed class UiCultureScope : IDisposable
+{
+    private readonly CultureInfo _previous;
+
+    public UiCultureScope(string cultureName)
+    {
+        _previous = CultureInfo.CurrentUICulture;
+        CultureInfo.CurrentUICulture = CultureInfo.GetCultureInfo(cultureName);
+    }
+
+    public void Dispose() => CultureInfo.CurrentUICulture = _previous;
 }

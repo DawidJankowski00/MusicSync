@@ -6,8 +6,12 @@ using MusicSync.PcTray.Hosting;
 namespace MusicSync.PcTray.Tests;
 
 /// <summary>Stany serwera i ponowny start na atrapie hosta (logika bez sieci).</summary>
-public sealed class ServerHostControllerTests
+public sealed class ServerHostControllerTests : IDisposable
 {
+    private readonly UiCultureScope _culture = new("pl-PL");
+
+    public void Dispose() => _culture.Dispose();
+
     [Fact]
     public async Task Start_reports_starting_then_running_with_addresses()
     {

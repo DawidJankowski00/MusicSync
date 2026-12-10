@@ -10,6 +10,7 @@ namespace MusicSync.PcTray.Tests.Config;
 
 public sealed class ConfigurationViewModelTests : IDisposable
 {
+    private readonly UiCultureScope _culture = new("pl-PL");
     private readonly TempDirectory _dir = new("musicsync-tray-config-vm-");
     private readonly FakeRunKeyStore _runKeys = new();
     private readonly AutostartManager _autostart;
@@ -24,7 +25,11 @@ public sealed class ConfigurationViewModelTests : IDisposable
         _settingsStore = new ServerSettingsStore(_dir.Combine("appsettings.Local.json"));
     }
 
-    public void Dispose() => _dir.Dispose();
+    public void Dispose()
+    {
+        _dir.Dispose();
+        _culture.Dispose();
+    }
 
     [Fact]
     public void Load_populates_existing_settings_autostart_and_addresses()

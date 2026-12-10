@@ -1,0 +1,292 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="AddressKind_Ethernet" xml:space="preserve">
+    <value>Wired (Ethernet)</value>
+  </data>
+  <data name="AddressKind_Other" xml:space="preserve">
+    <value>Network ({0})</value>
+  </data>
+  <data name="AddressKind_Tailscale" xml:space="preserve">
+    <value>Tailscale (remote access)</value>
+  </data>
+  <data name="AddressKind_WiFi" xml:space="preserve">
+    <value>Wi-Fi</value>
+  </data>
+  <data name="AlreadyRunningMessage" xml:space="preserve">
+    <value>MusicSync Server is already running in the system tray.</value>
+  </data>
+  <data name="ApiKey_EmptyError" xml:space="preserve">
+    <value>Access key cannot be empty. Click "Generate new" to create one.</value>
+  </data>
+  <data name="ApiKey_WhitespaceError" xml:space="preserve">
+    <value>Access key cannot contain spaces or special control characters.</value>
+  </data>
+  <data name="AppName" xml:space="preserve">
+    <value>MusicSync Server</value>
+  </data>
+  <data name="Form_AddressCopied" xml:space="preserve">
+    <value>Copied address: {0}</value>
+  </data>
+  <data name="Form_AddressHint" xml:space="preserve">
+    <value>Scan the QR code on your phone or enter one of the addresses manually (Wi-Fi / Ethernet / Tailscale 100.x):</value>
+  </data>
+  <data name="Form_ButtonCancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="Form_ButtonCopy" xml:space="preserve">
+    <value>Copy</value>
+  </data>
+  <data name="Form_ButtonCopyAddress" xml:space="preserve">
+    <value>Copy address</value>
+  </data>
+  <data name="Form_ButtonGenerateKey" xml:space="preserve">
+    <value>Generate new</value>
+  </data>
+  <data name="Form_ButtonRefreshAddresses" xml:space="preserve">
+    <value>Refresh addresses</value>
+  </data>
+  <data name="Form_ButtonRefreshStatus" xml:space="preserve">
+    <value>Refresh status</value>
+  </data>
+  <data name="Form_ButtonSave" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Form_ButtonUpdateTools" xml:space="preserve">
+    <value>Update tools</value>
+  </data>
+  <data name="Form_CheckAutostart" xml:space="preserve">
+    <value>Start with Windows (after sign-in, no console window)</value>
+  </data>
+  <data name="Form_CheckDiscovery" xml:space="preserve">
+    <value>Allow phone to find this PC on the local network</value>
+  </data>
+  <data name="Form_ColumnAddress" xml:space="preserve">
+    <value>Address to enter on phone</value>
+  </data>
+  <data name="Form_ColumnConnection" xml:space="preserve">
+    <value>Connection</value>
+  </data>
+  <data name="Form_FooterNote" xml:space="preserve">
+    <value>After saving, the server will restart with the new settings.</value>
+  </data>
+  <data name="Form_GroupAddress" xml:space="preserve">
+    <value>Address for your phone</value>
+  </data>
+  <data name="Form_GroupKey" xml:space="preserve">
+    <value>Access key</value>
+  </data>
+  <data name="Form_GroupSettings" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="Form_GroupStatus" xml:space="preserve">
+    <value>Server and engines status</value>
+  </data>
+  <data name="Form_KeyCopied" xml:space="preserve">
+    <value>Copied key to clipboard.</value>
+  </data>
+  <data name="Form_KeyHint" xml:space="preserve">
+    <value>The key protects server access. Enter it in the MusicSync app settings on your phone.</value>
+  </data>
+  <data name="Form_NoNetworkAddress" xml:space="preserve">
+    <value>No active Wi-Fi, Ethernet, or Tailscale network detected.</value>
+  </data>
+  <data name="Form_PortHint" xml:space="preserve">
+    <value>(default 5222; range 1–65535)</value>
+  </data>
+  <data name="Form_PortLabel" xml:space="preserve">
+    <value>Server port:</value>
+  </data>
+  <data name="Form_QrInvalidPort" xml:space="preserve">
+    <value>Fix the server port to generate a QR code.</value>
+  </data>
+  <data name="Form_QrMissingData" xml:space="preserve">
+    <value>Missing data for QR code.</value>
+  </data>
+  <data name="Form_QrScanCaption" xml:space="preserve">
+    <value>Scan on your phone
+(Settings → Scan QR code)</value>
+  </data>
+  <data name="Form_SpotDlPrefix" xml:space="preserve">
+    <value>spotDL engine (yt-dlp + FFmpeg): {0}</value>
+  </data>
+  <data name="Form_SpotifyDirectPrefix" xml:space="preserve">
+    <value>Spotify Direct engine: {0}</value>
+  </data>
+  <data name="Form_Title" xml:space="preserve">
+    <value>MusicSync — Configuration</value>
+  </data>
+  <data name="Host_BrokenConfig" xml:space="preserve">
+    <value>Configuration file is corrupted. Open Configuration and save the settings again. ({0})</value>
+  </data>
+  <data name="Host_FailedGeneric" xml:space="preserve">
+    <value>Server failed to start: {0}</value>
+  </data>
+  <data name="Host_MissingApiKey" xml:space="preserve">
+    <value>Missing access key. Open Configuration, generate a key, and enter it on your phone.</value>
+  </data>
+  <data name="Host_PortInUse" xml:space="preserve">
+    <value>Server port is already in use by another app (or the server is already running elsewhere). Change the port in Configuration or close the other server.</value>
+  </data>
+  <data name="Host_Running" xml:space="preserve">
+    <value>Server is running.</value>
+  </data>
+  <data name="Host_Starting" xml:space="preserve">
+    <value>Starting server…</value>
+  </data>
+  <data name="Pairing_IPv4Only" xml:space="preserve">
+    <value>QR code only supports a numeric IPv4 address (LAN or Tailscale).</value>
+  </data>
+  <data name="Pairing_InvalidHttpUrl" xml:space="preserve">
+    <value>QR code requires a server address in http://&lt;IPv4&gt;:&lt;port&gt; format.</value>
+  </data>
+  <data name="Pairing_KeyInvalidChars" xml:space="preserve">
+    <value>Access key cannot contain spaces or control characters.</value>
+  </data>
+  <data name="Pairing_KeyTooLong" xml:space="preserve">
+    <value>Access key is too long to encode in a QR code.</value>
+  </data>
+  <data name="Pairing_MissingKey" xml:space="preserve">
+    <value>Enter an access key to generate the QR code.</value>
+  </data>
+  <data name="Pairing_NoAddress" xml:space="preserve">
+    <value>No server network address to generate QR code.</value>
+  </data>
+  <data name="Pairing_PrivateRangeOnly" xml:space="preserve">
+    <value>QR code can only use a private LAN or Tailscale (100.64.0.0/10) IP address.</value>
+  </data>
+  <data name="Pairing_UrlExtraParts" xml:space="preserve">
+    <value>Server address in QR code cannot contain a path, query, or credentials.</value>
+  </data>
+  <data name="StartupFailedMessage" xml:space="preserve">
+    <value>MusicSync Server could not start: {0}</value>
+  </data>
+  <data name="TrayAutostartError" xml:space="preserve">
+    <value>Could not change Start with Windows: {0}</value>
+  </data>
+  <data name="TrayMenu_Autostart" xml:space="preserve">
+    <value>Start with Windows</value>
+  </data>
+  <data name="TrayMenu_Configuration" xml:space="preserve">
+    <value>Configuration…</value>
+  </data>
+  <data name="TrayMenu_Exit" xml:space="preserve">
+    <value>Exit</value>
+  </data>
+  <data name="TrayMenu_OpenLogs" xml:space="preserve">
+    <value>Open logs folder</value>
+  </data>
+  <data name="TrayMenu_Restart" xml:space="preserve">
+    <value>Restart server</value>
+  </data>
+  <data name="TraySecondInstanceText" xml:space="preserve">
+    <value>The app is in the system tray by the clock. Right-click the icon for the menu.</value>
+  </data>
+  <data name="TraySecondInstanceTitle" xml:space="preserve">
+    <value>MusicSync Server is already running</value>
+  </data>
+  <data name="TrayStatus_FailedBalloonTitle" xml:space="preserve">
+    <value>MusicSync Server failed to start</value>
+  </data>
+  <data name="TrayStatus_FailedTooltip" xml:space="preserve">
+    <value>{0} — error: {1}</value>
+  </data>
+  <data name="TrayStatus_MissingKeyBalloonTitle" xml:space="preserve">
+    <value>MusicSync Server: missing key</value>
+  </data>
+  <data name="TrayStatus_MissingKeyTooltip" xml:space="preserve">
+    <value>{0} — missing access key</value>
+  </data>
+  <data name="TrayStatus_PortSuffix" xml:space="preserve">
+    <value> (port {0})</value>
+  </data>
+  <data name="TrayStatus_RunningTooltip" xml:space="preserve">
+    <value>{0} — running{1}</value>
+  </data>
+  <data name="TrayStatus_StartingTooltip" xml:space="preserve">
+    <value>{0} — starting…</value>
+  </data>
+  <data name="TrayStatus_StoppedTooltip" xml:space="preserve">
+    <value>{0} — stopped</value>
+  </data>
+  <data name="Vm_CorruptedConfigWarning" xml:space="preserve">
+    <value>Existing configuration file was corrupted. Clicking "Save" will overwrite it with new settings.</value>
+  </data>
+  <data name="Vm_EngineCheckFailed" xml:space="preserve">
+    <value>could not check ({0})</value>
+  </data>
+  <data name="Vm_EngineChecking" xml:space="preserve">
+    <value>Checking…</value>
+  </data>
+  <data name="Vm_EngineReady" xml:space="preserve">
+    <value>ready</value>
+  </data>
+  <data name="Vm_EngineSpotDlMissing" xml:space="preserve">
+    <value>unavailable (downloading in background or not in PATH)</value>
+  </data>
+  <data name="Vm_EngineSpotifyDirectOptional" xml:space="preserve">
+    <value>not configured (optional)</value>
+  </data>
+  <data name="Vm_EngineUnavailableStopped" xml:space="preserve">
+    <value>unavailable (server stopped)</value>
+  </data>
+  <data name="Vm_EngineUnknown" xml:space="preserve">
+    <value>unknown</value>
+  </data>
+  <data name="Vm_KeyWarning" xml:space="preserve">
+    <value>Note: after changing the key, you must update it in the MusicSync app on your phone.</value>
+  </data>
+  <data name="Vm_LocalOverrideWarning" xml:space="preserve">
+    <value>Note: the file "{0}" next to the app overrides user settings.</value>
+  </data>
+  <data name="Vm_PortError" xml:space="preserve">
+    <value>Port must be a whole number from 1 to 65535.</value>
+  </data>
+  <data name="Vm_SaveError" xml:space="preserve">
+    <value>Could not save settings: {0}</value>
+  </data>
+  <data name="Vm_StatusFailed" xml:space="preserve">
+    <value>Server is not running.</value>
+  </data>
+  <data name="Vm_StatusMissingKey" xml:space="preserve">
+    <value>Missing access key.</value>
+  </data>
+  <data name="Vm_StatusRunning" xml:space="preserve">
+    <value>Server is running</value>
+  </data>
+  <data name="Vm_StatusStarting" xml:space="preserve">
+    <value>Starting server…</value>
+  </data>
+  <data name="Vm_StatusStopped" xml:space="preserve">
+    <value>Server is stopped.</value>
+  </data>
+  <data name="Vm_ToolUpdateCancelled" xml:space="preserve">
+    <value>Stopped watching update progress.</value>
+  </data>
+  <data name="Vm_ToolUpdateException" xml:space="preserve">
+    <value>Could not update tools: {0}</value>
+  </data>
+  <data name="Vm_ToolUpdateFailed" xml:space="preserve">
+    <value>Update failed: {0}</value>
+  </data>
+  <data name="Vm_ToolUpdateInProgress" xml:space="preserve">
+    <value>Updating yt-dlp and spotDL in background…</value>
+  </data>
+  <data name="Vm_ToolUpdateSucceeded" xml:space="preserve">
+    <value>Tools have been updated.</value>
+  </data>
+  <data name="Vm_ToolUpdateUnknownError" xml:space="preserve">
+    <value>unknown error.</value>
+  </data>
+</root>

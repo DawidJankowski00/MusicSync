@@ -1,12 +1,13 @@
 using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using MusicSync.PcTray.Hosting;
+using MusicSync.PcTray.Resources;
 
 namespace MusicSync.PcTray;
 
 /// <summary>
-/// Ikona w zasobniku z menu: Konfiguracja, Uruchom ponownie serwer, Uruchamiaj z Windows, Folder logów, Zakończ.
-/// Serwer startuje od razu po uruchomieniu programu; zmiany stanu zmieniają ikonę, podpis i pokazują dymek.
+/// System tray icon with menu: Configuration, Restart server, Start with Windows, Open logs folder, Exit.
+/// Starts the server immediately on launch; status changes update the icon, tooltip, and balloon notifications.
 /// </summary>
 internal sealed class TrayApplicationContext : ApplicationContext
 {
@@ -36,23 +37,23 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _logsDirectory = logsDirectory;
         _logger = logger;
 
-        // Uchwyt okna potrzebny do przełączania zdarzeń z wątków serwera na wątek interfejsu.
+        // Window handle used to marshal server thread events onto the UI thread.
         _uiInvoker.CreateControl();
 
-        _restartItem = new ToolStripMenuItem("Uruchom ponownie serwer", null, async (_, _) => await RestartAsync());
-        _autostartItem = new ToolStripMenuItem("Uruchamiaj z Windows", null, (_, _) => ToggleAutostart())
+        _restartItem = new ToolStripMenuItem(TrayStrings.Get("TrayMenu_Restart"), null, async (_, _) => await RestartAsync());
+        _autostartItem = new ToolStripMenuItem(TrayStrings.Get("TrayMenu_Autostart"), null, (_, _) => ToggleAutostart())
         {
             CheckOnClick = false
         };
 
         var menu = new ContextMenuStrip();
-        menu.Items.Add(new ToolStripMenuItem("Konfiguracja…", null, (_, _) => OpenConfiguration()) { Font = new Font(menu.Font, FontStyle.Bold) });
+        menu.Items.Add(new ToolStripMenuItem(TrayStrings.Get("TrayMenu_Configuration"), null, (_, _) => OpenConfiguration()) { Font = new Font(menu.Font, FontStyle.Bold) });
         menu.Items.Add(_restartItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_autostartItem);
-        menu.Items.Add(new ToolStripMenuItem("Otwórz folder logów", null, (_, _) => OpenLogsFolder()));
+        menu.Items.Add(new ToolStripMenuItem(TrayStrings.Get("TrayMenu_OpenLogs"), null, (_, _) => OpenLogsFolder()));
         menu.Items.Add(new ToolStripSeparator());
-        menu.Items.Add(new ToolStripMenuItem("Zakończ", null, async (_, _) => await ExitAsync()));
+        menu.Items.Add(new ToolStripMenuItem(TrayStrings.Get("TrayMenu_Exit"), null, async (_, _) => await ExitAsync()));
         menu.Opening += (_, _) => _autostartItem.Checked = SafeIsAutostartEnabled();
 
         _notifyIcon = new NotifyIcon
@@ -66,7 +67,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         ApplyStatus(_controller.Status);
     }
 
-    /// <summary>Start serwera po pokazaniu ikony (bez blokowania wątku interfejsu).</summary>
+    /// <summary>Starts the server after showing the tray icon (without blocking the UI thread).</summary>
     public async Task StartServerAsync()
     {
         try
@@ -75,17 +76,17 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Nieoczekiwany błąd startu serwera.");
+            _logger.LogError(ex, "Unexpected error starting server.");
         }
     }
 
-    /// <summary>Druga kopia programu poprosiła o pokazanie się: dymek i Konfiguracja.</summary>
+    /// <summary>Second instance requested surfacing: show balloon notification and Configuration.</summary>
     public void ShowFromSecondInstance() => RunOnUi(() =>
     {
         _notifyIcon.ShowBalloonTip(
             5000,
-            "MusicSync Server już działa",
-            "Program jest w zasobniku obok zegara. Kliknij ikonę prawym przyciskiem, żeby zobaczyć menu.",
+            TrayStrings.Get("TraySecondInstanceTitle"),
+            TrayStrings.Get("TraySecondInstanceText"),
             ToolTipIcon.Info);
         OpenConfiguration();
     });
@@ -135,7 +136,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
 
     private void OpenConfiguration()
     {
-        // Jedno okno naraz, nawet gdy dwa zdarzenia przyjdą tuż po sobie.
+        // Allow only one Configuration window at a time even if triggered back-to-back.
         if (_configurationOpen)
         {
             return;
@@ -163,7 +164,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Nieoczekiwany błąd ponownego uruchamiania serwera.");
+            _logger.LogError(ex, "Unexpected error restarting server.");
         }
     }
 
@@ -174,12 +175,16 @@ internal sealed class TrayApplicationContext : ApplicationContext
             var enable = !_autostart.IsEnabled;
             _autostart.Set(enable);
             _autostartItem.Checked = _autostart.IsEnabled;
-            _logger.LogInformation("Uruchamianie z Windows: {State}.", enable ? "włączone" : "wyłączone");
+            _logger.LogInformation("Start with Windows: {State}.", enable ? "enabled" : "disabled");
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Nie udało się zmienić uruchamiania z Windows.");
-            _notifyIcon.ShowBalloonTip(5000, "MusicSync Server", "Nie udało się zmienić uruchamiania z Windows: " + ex.Message, ToolTipIcon.Error);
+            _logger.LogError(ex, "Could not change Start with Windows.");
+            _notifyIcon.ShowBalloonTip(
+                5000,
+                TrayStrings.Get("AppName"),
+                TrayStrings.Format("TrayAutostartError", ex.Message),
+                ToolTipIcon.Error);
         }
     }
 
@@ -191,7 +196,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Nie udało się odczytać ustawienia uruchamiania z Windows.");
+            _logger.LogWarning(ex, "Could not read Start with Windows setting.");
             return false;
         }
     }
@@ -212,7 +217,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Zatrzymanie serwera przy zamykaniu programu nie powiodło się.");
+            _logger.LogWarning(ex, "Stopping the server during shutdown failed.");
         }
 
         ExitThread();
@@ -233,7 +238,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
             }
             catch (InvalidOperationException)
             {
-                // Program się zamyka.
+                // Application is shutting down.
             }
         }
         else

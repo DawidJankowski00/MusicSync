@@ -3,8 +3,12 @@ using MusicSync.PcTray.Hosting;
 namespace MusicSync.PcTray.Tests;
 
 /// <summary>Ikona, podpis i dymek dla każdego stanu serwera.</summary>
-public sealed class TrayStatusPresenterTests
+public sealed class TrayStatusPresenterTests : IDisposable
 {
+    private readonly UiCultureScope _culture = new("pl-PL");
+
+    public void Dispose() => _culture.Dispose();
+
     [Fact]
     public void Running_is_green_with_port_and_no_balloon()
     {

@@ -1,12 +1,13 @@
 using System.Net;
 using System.Net.Sockets;
+using MusicSync.PcTray.Resources;
 
 namespace MusicSync.PcTray.Forms;
 
 /// <summary>
-/// Buduje i waliduje URI parowania <c>musicsync://pair?url=…&amp;key=…</c> wyświetlane jako kod QR
-/// w oknie konfiguracji serwera PC. Dozwolone są wyłącznie adresy prywatnej sieci LAN (RFC 1918)
-/// oraz Tailscale (<c>100.64.0.0/10</c>) po HTTP i niepusty klucz API bez białych znaków.
+/// Builds and validates <c>musicsync://pair?url=…&amp;key=…</c> pairing URIs rendered as QR codes
+/// in the PC server configuration window. Allows only RFC 1918 private LAN or Tailscale
+/// (<c>100.64.0.0/10</c>) HTTP addresses and a non-empty API key without whitespace.
 /// </summary>
 internal static class PairingUriBuilder
 {
@@ -75,7 +76,7 @@ internal static class PairingUriBuilder
 
         if (string.IsNullOrWhiteSpace(serverUrl))
         {
-            error = "Brak adresu sieciowego serwera do wygenerowania kodu QR.";
+            error = TrayStrings.Get("Pairing_NoAddress");
             return false;
         }
 
@@ -84,7 +85,7 @@ internal static class PairingUriBuilder
             !string.Equals(uri.Scheme, Uri.UriSchemeHttp, StringComparison.OrdinalIgnoreCase) ||
             string.IsNullOrWhiteSpace(uri.Host))
         {
-            error = "Kod QR wymaga adresu serwera w formacie http://<IPv4>:<port>.";
+            error = TrayStrings.Get("Pairing_InvalidHttpUrl");
             return false;
         }
 
@@ -94,7 +95,7 @@ internal static class PairingUriBuilder
             !string.IsNullOrEmpty(uri.Fragment) ||
             uri.Port is < 1 or > 65535)
         {
-            error = "Adres serwera w kodzie QR nie może zawierać ścieżki, zapytania ani danych logowania.";
+            error = TrayStrings.Get("Pairing_UrlExtraParts");
             return false;
         }
 
@@ -102,13 +103,13 @@ internal static class PairingUriBuilder
             ip.AddressFamily != AddressFamily.InterNetwork ||
             !string.Equals(ip.ToString(), uri.Host, StringComparison.Ordinal))
         {
-            error = "Kod QR obsługuje wyłącznie numeryczny adres IPv4 (LAN lub Tailscale).";
+            error = TrayStrings.Get("Pairing_IPv4Only");
             return false;
         }
 
         if (!IsAllowedPairingAddress(ip))
         {
-            error = "Kod QR może zawierać tylko prywatny adres sieci LAN lub adres Tailscale (100.64.0.0/10).";
+            error = TrayStrings.Get("Pairing_PrivateRangeOnly");
             return false;
         }
 
@@ -125,14 +126,14 @@ internal static class PairingUriBuilder
         trimmedKey = string.Empty;
         if (string.IsNullOrWhiteSpace(apiKey))
         {
-            error = "Podaj klucz dostępu, aby wygenerować kod QR.";
+            error = TrayStrings.Get("Pairing_MissingKey");
             return false;
         }
 
         trimmedKey = apiKey.Trim();
         if (trimmedKey.Length > MaxKeyLength)
         {
-            error = "Klucz dostępu jest zbyt długi do zakodowania w QR.";
+            error = TrayStrings.Get("Pairing_KeyTooLong");
             return false;
         }
 
@@ -140,7 +141,7 @@ internal static class PairingUriBuilder
         {
             if (char.IsWhiteSpace(ch) || char.IsControl(ch))
             {
-                error = "Klucz dostępu nie może zawierać spacji ani znaków kontrolnych.";
+                error = TrayStrings.Get("Pairing_KeyInvalidChars");
                 return false;
             }
         }
