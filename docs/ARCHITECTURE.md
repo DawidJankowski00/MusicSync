@@ -1,65 +1,68 @@
-# Architektura MusicSync
+# MusicSync Architecture
 
-Dokument opisuje strukturę rozwiązania, przepływ danych między telefonem i serwerem PC, kontrakt REST API z przykładami JSON opartymi o DTO z `MusicSync.Shared`, aktualizację playlist (wspólna biblioteka `All` + pliki `.m3u8`), wbudowany odtwarzacz (Media3, Android Auto, wyjście dźwięku) oraz sposób dodania nowego silnika pobierania (`IDownloadProvider`).
+**English** | [Polski](ARCHITECTURE.pl.md)
 
-## Struktura rozwiązania (`MusicSync.sln`)
+This document describes the solution structure, the data flow between the phone and the PC server, the REST API contract with JSON examples based on the DTOs in `MusicSync.Shared`, playlist updates (a shared `All` library plus `.m3u8` files), the built-in player (Media3, Android Auto, audio output) and how to add a new download engine (`IDownloadProvider`).
 
-- `src/MusicSync.Shared` (`net10.0`) — wspólne kontrakty HTTP/JSON (`CreateJobRequest`, `HealthResponse`, `JobStatusResponse`, `TrackFileDto`, `PlaylistSnapshotResponse`, `PlaylistTrackDto`, `DownloadEngine`, `JobStatus`, `MusicSyncJson`, `CamelCaseEnumConverter`).
-- `src/MusicSync.PcServer` (`net10.0`) — serwer ASP.NET Core Minimal API na Windows: uwierzytelnianie `ApiKeyMiddleware`, endpointy REST (`Health`, `Jobs`, `Playlists`, `Tools`), kolejka `JobQueueService`, magazynowanie stanu `JobStateStore`, silniki pobierania (`SpotDlProvider`, `SpotifyDirectProvider`), odczyt składu playlisty (`PlaylistSnapshotService`, `PlaylistReader`, `PlaylistSnapshotParser`), obsługa narzędzi (`ToolBootstrapper`, `IToolUpdateRunner`, `ToolUpdateService`, `ToolAutoUpdateScheduler`).
-- `src/MusicSync.AndroidApp` (`net10.0-android`) — aplikacja .NET MAUI (Android 10+): odbieranie linków z akcji **Udostępnij** (`MainActivity`), ekran główny i ustawień (`MainViewModel`, `SettingsViewModel`), klient HTTP z obsługą wznowienia `Range` i SHA-256 (`SyncApiClient`), orkiestrator synchronizacji albumów i utworów (`SyncOrchestrator`), zapis do biblioteki przez `MediaStore` (`MediaStoreSaver`), aktualizacja playlist (`PlaylistUpdateService`, `LibraryIndex`, `PlaylistDiff`, `M3uWriter`, `MediaStorePlaylistWriter`) także raz dziennie w tle (`PlaylistUpdateWorker` na WorkManager, `PlaylistAutoUpdateRunner`) i przeniesienie starych folderów playlist do `All` (`LibraryMigrationPlan`, `LegacyTrackMatcher`, `AndroidLibraryMigrationMediaStore`) oraz wbudowany odtwarzacz (`PlaybackService` na Media3, `AndroidPlaybackController`, `AutoLibraryCallback`, `AudioOutputController` — część [Odtwarzacz](#odtwarzacz-media3-android-auto-wyjście-dźwięku)).
-- `tests/MusicSync.Shared.Tests`, `tests/MusicSync.PcServer.Tests`, `tests/MusicSync.AndroidApp.Tests`, `tests/MusicSync.Repository.Tests` — testy jednostkowe, kontraktowe, integracyjne i repozytorium.
+## Solution Structure (`MusicSync.sln`)
 
-## Przepływ danych (end-to-end)
+- `src/MusicSync.Shared` (`net10.0`) — shared HTTP/JSON contracts (`CreateJobRequest`, `HealthResponse`, `JobStatusResponse`, `TrackFileDto`, `PlaylistSnapshotResponse`, `PlaylistTrackDto`, `DownloadEngine`, `JobStatus`, `MusicSyncJson`, `CamelCaseEnumConverter`).
+- `src/MusicSync.PcServer` (`net10.0`) — ASP.NET Core Minimal API server on Windows: `ApiKeyMiddleware` authentication, REST endpoints (`Health`, `Jobs`, `Playlists`, `Tools`), the `JobQueueService` queue, the `JobStateStore` state store, download engines (`SpotDlProvider`, `SpotifyDirectProvider`), reading the playlist contents (`PlaylistSnapshotService`, `PlaylistReader`, `PlaylistSnapshotParser`) and tool handling (`ToolBootstrapper`, `IToolUpdateRunner`, `ToolUpdateService`, `ToolAutoUpdateScheduler`).
+- `src/MusicSync.AndroidApp` (`net10.0-android`) — .NET MAUI app (Android 10+): receiving links from the **Share** action (`MainActivity`), the main and settings screens (`MainViewModel`, `SettingsViewModel`), an HTTP client with `Range` resume and SHA-256 checks (`SyncApiClient`), the album and track sync orchestrator (`SyncOrchestrator`), saving to the library through `MediaStore` (`MediaStoreSaver`), playlist updates (`PlaylistUpdateService`, `LibraryIndex`, `PlaylistDiff`, `M3uWriter`, `MediaStorePlaylistWriter`), also once a day in the background (`PlaylistUpdateWorker` on WorkManager, `PlaylistAutoUpdateRunner`), moving old playlist folders into `All` (`LibraryMigrationPlan`, `LegacyTrackMatcher`, `AndroidLibraryMigrationMediaStore`) and the built-in player (`PlaybackService` on Media3, `AndroidPlaybackController`, `AutoLibraryCallback`, `AudioOutputController` — see [Player](#player-media3-android-auto-audio-output)).
+- `src/MusicSync.PcTray` (`net10.0-windows`) — the Windows tray app that hosts the server, starts with Windows and shows the configuration window (access key, addresses and QR code for the phone).
+- `tests/MusicSync.Shared.Tests`, `tests/MusicSync.PcServer.Tests`, `tests/MusicSync.PcTray.Tests`, `tests/MusicSync.AndroidApp.Tests`, `tests/MusicSync.Repository.Tests` — unit, contract, integration and repository tests.
 
-Diagram pokazuje zwykłe zadanie: album albo pojedynczy utwór trafia do folderu `Music/MusicSync/{folder}`. Link do **playlisty** Spotify idzie inną drogą — przez odczyt składu i bibliotekę `All` (część [Aktualizacja playlist](#aktualizacja-playlist-biblioteka-all-i-pliki-m3u8)).
+## Data Flow (End-to-End)
+
+The diagram shows an ordinary job: an album or a single track goes into the `Music/MusicSync/{folder}` folder. A Spotify **playlist** link takes another path — through reading its contents and the `All` library (see [Playlist Updates](#playlist-updates-all-library-and-m3u8-files)).
 
 ```mermaid
 sequenceDiagram
-    participant U as Spotify / Użytkownik
+    participant U as Spotify / User
     participant App as MusicSync.AndroidApp
     participant Api as MusicSync.PcServer (REST + ApiKeyMiddleware)
     participant Q as JobQueueService (Channel<Guid>)
     participant P as IDownloadProvider (spotDl / spotifyDirect)
     participant MS as Android MediaStore (Music/MusicSync)
 
-    U->>App: Udostępnij link lub kliknij "Pobierz na telefon"
+    U->>App: Share a link or tap "Download to phone"
     App->>Api: POST /api/jobs (X-Api-Key, CreateJobRequest)
     Api-->>App: 202 Accepted { "jobId": "..." }
-    Api->>Q: Zapis w JobStateStore + kolejka Channel<Guid>
+    Api->>Q: Saved in JobStateStore + Channel<Guid> queue
     Q->>P: DownloadAsync(url, workDir, format, progress)
-    loop Odpytywanie postępu (SyncOrchestrator)
+    loop Progress polling (SyncOrchestrator)
         App->>Api: GET /api/jobs/{id}
         Api-->>App: 200 OK (JobStatusResponse: queued/running/completed)
     end
-    Note over P,Q: JobFileScanner wylicza SizeBytes + SHA-256 gotowych plików
-    loop Dla każdego pliku na liście files
+    Note over P,Q: JobFileScanner computes SizeBytes + SHA-256 of the finished files
+    loop For each file in the files list
         App->>MS: ContainsAsync(folder, fileName, sizeBytes)
-        alt Pliku nie ma jeszcze w bibliotece
-            App->>Api: GET /api/jobs/{id}/files/{name} (opcjonalnie Range: bytes=N-)
+        alt The file is not in the library yet
+            App->>Api: GET /api/jobs/{id}/files/{name} (optional Range: bytes=N-)
             Api-->>App: 200 OK / 206 Partial Content
-            App->>App: Weryfikacja SHA-256 (VerifySha256OrThrow)
-            App->>MS: Zapis audio/mpeg do Music/MusicSync/{folder}
+            App->>App: SHA-256 check (VerifySha256OrThrow)
+            App->>MS: Save audio/mpeg to Music/MusicSync/{folder}
         end
     end
-    App->>Api: DELETE /api/jobs/{id} (sprzątanie po zapisie na telefon)
+    App->>Api: DELETE /api/jobs/{id} (clean-up after saving on the phone)
     Api-->>App: 204 No Content
 ```
 
-### Uwierzytelnianie i kontrakt JSON
+### Authentication and JSON Contract
 
-- **Autoryzacja (`ApiKeyMiddleware`):** każde żądanie HTTP **poza** `GET /api/health` musi zawierać nagłówek `X-Api-Key` zgodny z `Server:ApiKey`. Porównanie odbywa się stałoczasowo (`CryptographicOperations.FixedTimeEquals`); brak lub niezgodność klucza zwraca `401 Unauthorized`.
-- **Serializacja JSON (`MusicSyncJson.Options`):**
-  - nazwy właściwości w `camelCase` (`PropertyNamingPolicy = JsonNamingPolicy.CamelCase`),
-  - enumy serializowane jako tekst w `camelCase` (`DownloadEngine`: `"spotDl"`, `"spotifyDirect"`; `JobStatus`: `"queued"`, `"running"`, `"completed"`, `"partiallyCompleted"`, `"failed"`; `ToolUpdateState`: `"idle"`, `"running"`, `"completed"`),
-  - rygorystyczna walidacja wymaganych parametrów konstruktorów rekordów i adnotacji nullability (`RespectRequiredConstructorParameters = true`, `RespectNullableAnnotations = true`).
+- **Authorization (`ApiKeyMiddleware`):** every HTTP request **except** `GET /api/health` must carry an `X-Api-Key` header equal to `Server:ApiKey`. The comparison is constant-time (`CryptographicOperations.FixedTimeEquals`); a missing or wrong key returns `401 Unauthorized`.
+- **JSON serialization (`MusicSyncJson.Options`):**
+  - property names in `camelCase` (`PropertyNamingPolicy = JsonNamingPolicy.CamelCase`),
+  - enums serialized as `camelCase` text (`DownloadEngine`: `"spotDl"`, `"spotifyDirect"`; `JobStatus`: `"queued"`, `"running"`, `"completed"`, `"partiallyCompleted"`, `"failed"`; `ToolUpdateState`: `"idle"`, `"running"`, `"completed"`),
+  - strict validation of required record constructor parameters and nullability annotations (`RespectRequiredConstructorParameters = true`, `RespectNullableAnnotations = true`).
 
-## Endpointy REST API
+## REST API Endpoints
 
 ### `GET /api/health`
 
-Publiczny endpoint (nie wymaga `X-Api-Key`). Zwraca wersję serwera i informację, które silniki pobierania są gotowe do pracy na PC.
+Public endpoint (no `X-Api-Key` needed). Returns the server version and which download engines are ready on the PC.
 
-**Odpowiedź `200 OK` (`HealthResponse`):**
+**Response `200 OK` (`HealthResponse`):**
 
 <!-- dto:HealthResponse -->
 ```json
@@ -72,9 +75,9 @@ Publiczny endpoint (nie wymaga `X-Api-Key`). Zwraca wersję serwera i informacj�
 
 ### `POST /api/jobs`
 
-Wymaga `X-Api-Key`. Waliduje adres `http://` lub `https://`, poprawność enuma `engine` oraz format audio (`mp3`, `m4a`, `flac`, `opus`, `ogg`, `wav`, `aac`), po czym wstawia zadanie do kolejki `JobQueueService`.
+Requires `X-Api-Key`. Validates the `http://` or `https://` address, the `engine` enum value and the audio format (`mp3`, `m4a`, `flac`, `opus`, `ogg`, `wav`, `aac`), then adds the job to the `JobQueueService` queue.
 
-**Żądanie (`CreateJobRequest`):**
+**Request (`CreateJobRequest`):**
 
 <!-- dto:CreateJobRequest -->
 ```json
@@ -86,9 +89,9 @@ Wymaga `X-Api-Key`. Waliduje adres `http://` lub `https://`, poprawność enuma 
 }
 ```
 
-(`folderName` jest opcjonalne; wartość `null` oznacza domyślny folder po stronie klienta `FallbackFolderName` = `"Playlista"`.)
+(`folderName` is optional; `null` means the client-side default folder `FallbackFolderName` = `"Playlista"`.)
 
-**Pobranie wybranych utworów playlisty (`trackIds`):** przy aktualizacji playlisty telefon nie zleca całej playlisty, tylko utwory, których brakuje w bibliotece. Podaje wtedy listę Spotify track ID wyznaczoną ze snapshotu (`GET /api/playlists/snapshot`); `url` pozostaje linkiem playlisty (kontekst zadania), a serwer pobiera wyłącznie wskazane utwory, nie sprawdzając, czy nadal należą do playlisty:
+**Downloading selected playlist tracks (`trackIds`):** when updating a playlist, the phone does not order the whole playlist, only the tracks missing from the library. It then sends a list of Spotify track IDs taken from the snapshot (`GET /api/playlists/snapshot`); `url` stays the playlist link (the job context), and the server downloads only the listed tracks, without checking whether they still belong to the playlist:
 
 ```json
 {
@@ -99,11 +102,11 @@ Wymaga `X-Api-Key`. Waliduje adres `http://` lub `https://`, poprawność enuma 
 }
 ```
 
-- `trackIds` pominięte albo `null` — pobierana jest cała zawartość `url` (jak dotąd),
-- pusta lista, więcej niż 200 identyfikatorów (`JobsEndpoints.MaxTrackIds`) albo identyfikator inny niż 22 znaki base62 — `400 Bad Request` z błędem w polu `trackIds`,
-- duplikaty są usuwane; telefon dzieli dłuższe listy na kilka zadań.
+- `trackIds` omitted or `null` — the whole content of `url` is downloaded (as before),
+- an empty list, more than 200 IDs (`JobsEndpoints.MaxTrackIds`) or an ID that is not 22 base62 characters — `400 Bad Request` with an error on the `trackIds` field,
+- duplicates are removed; the phone splits longer lists into several jobs.
 
-**Odpowiedź `202 Accepted` (`Location: /api/jobs/{jobId}`):**
+**Response `202 Accepted` (`Location: /api/jobs/{jobId}`):**
 
 ```json
 {
@@ -111,13 +114,13 @@ Wymaga `X-Api-Key`. Waliduje adres `http://` lub `https://`, poprawność enuma 
 }
 ```
 
-Kody błędów: `400 Bad Request` (`ValidationProblem`), `401 Unauthorized`.
+Error codes: `400 Bad Request` (`ValidationProblem`), `401 Unauthorized`.
 
 ### `GET /api/jobs/{id}`
 
-Wymaga `X-Api-Key`. Zwraca aktualny stan zadania. Lista `files` pozostaje pusta do czasu zakończenia pracy silnika (gdy `JobFileScanner` wyliczy rozmiary i sumy SHA-256).
+Requires `X-Api-Key`. Returns the current job state. The `files` list stays empty until the engine finishes (when `JobFileScanner` has computed sizes and SHA-256 checksums).
 
-**Odpowiedź `200 OK` (`JobStatusResponse`):**
+**Response `200 OK` (`JobStatusResponse`):**
 
 <!-- dto:JobStatusResponse -->
 ```json
@@ -126,7 +129,7 @@ Wymaga `X-Api-Key`. Zwraca aktualny stan zadania. Lista `files` pozostaje pusta 
   "status": "completed",
   "totalFiles": 2,
   "readyFiles": 2,
-  "lastMessage": "Pobrano 2 z 2 utworów.",
+  "lastMessage": "Downloaded 2 of 2 tracks.",
   "files": [
     {
       "fileName": "Axemo - Touch Me.mp3",
@@ -142,7 +145,7 @@ Wymaga `X-Api-Key`. Zwraca aktualny stan zadania. Lista `files` pozostaje pusta 
 }
 ```
 
-Struktura pojedynczego elementu z tablicy `files`:
+A single item of the `files` array:
 
 <!-- dto:TrackFileDto -->
 ```json
@@ -154,33 +157,33 @@ Struktura pojedynczego elementu z tablicy `files`:
 }
 ```
 
-`trackId` (opcjonalne) to Spotify track ID pliku. `JobFileScanner` odczytuje je z pliku `*.spotdl` zapisanego przez spotDL w katalogu zadania i dopasowuje do nazwy pliku audio; gdy dopasowanie nie jest jednoznaczne (albo serwer jest starszy), pola nie ma. Telefon używa go jako klucza w indeksie biblioteki: w zadaniu aktualizacji playlisty plik bez `trackId` (albo z ID spoza zleconych `trackIds`) nie jest przesyłany na telefon i liczy się jako niepobrany — telefon zleci go ponownie przy następnej aktualizacji.
+`trackId` (optional) is the file's Spotify track ID. `JobFileScanner` reads it from the `*.spotdl` file that spotDL writes into the job folder and matches it to the audio file name; when the match is not unique (or the server is older), the field is missing. The phone uses it as the key of the library index: in a playlist update job, a file without `trackId` (or with an ID outside the ordered `trackIds`) is not transferred to the phone and counts as not downloaded — the phone orders it again at the next update.
 
-Kody błędów: `401 Unauthorized`, `404 Not Found`.
+Error codes: `401 Unauthorized`, `404 Not Found`.
 
 ### `GET /api/jobs/{id}/files/{name}`
 
-Wymaga `X-Api-Key`. Strumieniuje gotowy plik audio z katalogu roboczego zadania. Ścieżka jest sprawdzana przez `JobsPathGuard` (ochrona przed path traversal). Włączona obsługa `enableRangeProcessing: true`: obsługuje nagłówek `Range: bytes=N-` i zwraca `206 Partial Content` (albo `416 Requested Range Not Satisfiable` gdy offset odpowiada końcowi pliku).
+Requires `X-Api-Key`. Streams a finished audio file from the job's working folder. The path is checked by `JobsPathGuard` (path traversal protection). `enableRangeProcessing: true` is on: the `Range: bytes=N-` header is supported and returns `206 Partial Content` (or `416 Requested Range Not Satisfiable` when the offset is at the end of the file).
 
-Nagłówki odpowiedzi: odpowiedni typ MIME audio (`audio/mpeg` dla `.mp3`), `Accept-Ranges: bytes`, `Content-Length`.
+Response headers: the matching audio MIME type (`audio/mpeg` for `.mp3`), `Accept-Ranges: bytes`, `Content-Length`.
 
-Kody błędów: `400 Bad Request` (niebezpieczna nazwa/ścieżka), `401 Unauthorized`, `404 Not Found`, `416 Requested Range Not Satisfiable`.
+Error codes: `400 Bad Request` (unsafe name or path), `401 Unauthorized`, `404 Not Found`, `416 Requested Range Not Satisfiable`.
 
 ### `DELETE /api/jobs/{id}`
 
-Wymaga `X-Api-Key`. Anuluje trwające zadanie lub usuwa zakończone zadanie wraz z jego plikami tymczasowymi na PC (`JobQueueService.DeleteJob`).
+Requires `X-Api-Key`. Cancels a running job or deletes a finished job together with its temporary files on the PC (`JobQueueService.DeleteJob`).
 
-Kody odpowiedzi:
-- `204 No Content` — zadanie zostało usunięte (lub zlecono jego anulowanie),
-- `404 Not Found` — zadanie o podanym ID nie istnieje,
-- `409 Conflict` — plik z katalogu zadania jest chwilowo zablokowany przez system operacyjny,
+Response codes:
+- `204 No Content` — the job was deleted (or its cancellation was requested),
+- `404 Not Found` — no job with this ID,
+- `409 Conflict` — a file in the job folder is temporarily locked by the operating system,
 - `401 Unauthorized`.
 
 ### `POST /api/tools/update`
 
-Wymaga `X-Api-Key`. Zleca (lub zwraca bieżący stan) asynchronicznej aktualizacji narzędzi CLI (`yt-dlp -U` i `pip install -U spotdl`) realizowanej w tle przez `ToolUpdateService` (niezależnie od czasu trwania żądania HTTP).
+Requires `X-Api-Key`. Starts (or returns the current state of) an asynchronous update of the CLI tools (`yt-dlp -U` and `pip install -U spotdl`), run in the background by `ToolUpdateService` (independent of how long the HTTP request lasts).
 
-**Odpowiedź `202 Accepted` (`Location: /api/tools/update/status`, model `ToolUpdateStatus`):**
+**Response `202 Accepted` (`Location: /api/tools/update/status`, model `ToolUpdateStatus`):**
 
 ```json
 {
@@ -198,9 +201,9 @@ Wymaga `X-Api-Key`. Zleca (lub zwraca bieżący stan) asynchronicznej aktualizac
 
 ### `GET /api/tools/update/status`
 
-Wymaga `X-Api-Key`. Zwraca aktualny lub ostatni wynik aktualizacji narzędzi (`ToolUpdateStatus` + wyniki `ToolCommandResult` dla `ytDlp` i `spotDl`).
+Requires `X-Api-Key`. Returns the current or last tool update result (`ToolUpdateStatus` plus `ToolCommandResult` results for `ytDlp` and `spotDl`).
 
-**Odpowiedź `200 OK`:**
+**Response `200 OK`:**
 
 ```json
 {
@@ -228,19 +231,19 @@ Wymaga `X-Api-Key`. Zwraca aktualny lub ostatni wynik aktualizacji narzędzi (`T
 }
 ```
 
-`automatic` mówi, czy bieżący lub ostatni przebieg zlecił harmonogram (`true`) czy żądanie HTTP (`false`); `nextAutomaticRunAtUtc` to data następnej automatycznej próby albo `null`, gdy harmonogram jest wyłączony.
+`automatic` tells whether the current or last run was started by the schedule (`true`) or by an HTTP request (`false`); `nextAutomaticRunAtUtc` is the time of the next automatic attempt, or `null` when the schedule is off.
 
-### Automatyczna aktualizacja narzędzi (`Tools:AutoUpdate`)
+### Automatic Tool Updates (`Tools:AutoUpdate`)
 
-Serwer sam uruchamia tę samą aktualizację (`yt-dlp -U` i `pip install -U spotdl`) według harmonogramu realizowanego przez `ToolAutoUpdateScheduler`:
+The server runs the same update (`yt-dlp -U` and `pip install -U spotdl`) on its own, on a schedule kept by `ToolAutoUpdateScheduler`:
 
-- pierwsza próba wypada `StartupDelayMinutes` po starcie serwera (domyślnie 5 minut), kolejne co `IntervalMinutes` (domyślnie 1440 = 24 h),
-- gdy `JobQueueService` ma zadanie w kolejce albo w toku, przebieg czeka na zakończenie kolejki (sprawdza stan co 30 s) i dopiero wtedy startuje,
-- aktualizację wykonuje ten sam `ToolUpdateService`, więc ręczne `POST /api/tools/update` w trakcie przebiegu automatycznego (i odwrotnie) nie uruchamia drugiego przebiegu,
-- wynik każdego przebiegu trafia do logu serwera (`Aktualizacja narzędzi (automatyczna) zakończona sukcesem/błędem`) oraz do `GET /api/tools/update/status`,
-- błąd narzędzia albo nieoczekiwany wyjątek jest zapisywany i nie zatrzymuje serwera ani kolejnych przebiegów.
+- the first attempt comes `StartupDelayMinutes` after the server starts (5 minutes by default), the next ones every `IntervalMinutes` (1440 = 24 h by default),
+- when `JobQueueService` has a queued or running job, the run waits until the queue is empty (checking every 30 s) and only then starts,
+- the update is done by the same `ToolUpdateService`, so a manual `POST /api/tools/update` during an automatic run (and the other way round) does not start a second run,
+- the result of every run goes to the server log and to `GET /api/tools/update/status`,
+- a tool error or an unexpected exception is recorded and stops neither the server nor the next runs.
 
-Konfiguracja w `appsettings.json` (można nadpisać w `appsettings.Local.json`):
+Configuration in `appsettings.json` (can be overridden in `appsettings.Local.json`):
 
 ```json
 {
@@ -254,137 +257,137 @@ Konfiguracja w `appsettings.json` (można nadpisać w `appsettings.Local.json`):
 }
 ```
 
-`IntervalMinutes` musi być liczbą dodatnią, a `StartupDelayMinutes` nieujemną; złe wartości zatrzymują start serwera (`OptionsValidationException`). `Enabled: false` wyłącza tylko harmonogram — ręczne `POST /api/tools/update` dalej działa.
+`IntervalMinutes` must be positive and `StartupDelayMinutes` must not be negative; wrong values stop the server at startup (`OptionsValidationException`). `Enabled: false` turns off only the schedule — a manual `POST /api/tools/update` still works.
 
 ### `GET /api/playlists/snapshot`
 
-Wymaga `X-Api-Key`, parametr `url` = link playlisty Spotify. Zwraca aktualny skład playlisty (Spotify track ID w kolejności playlisty) — podstawa aktualizacji playlist na telefonie. Serwer uruchamia w tle `spotdl save <url> --save-file … --lyrics` (puste `--lyrics` wyłącza szukanie tekstów) i czyta zapisany plik `.spotdl` (`PlaylistReader`, `PlaylistSnapshotParser`). Odczyt trwa od kilkudziesięciu sekund do kilku minut (Spotify dławi zapytania), dlatego odpowiedź jest asynchroniczna (`PlaylistSnapshotService`): naraz czytana jest jedna playlista, wynik jest pamiętany 10 min, błąd 60 s (`PlaylistSnapshot:*` w konfiguracji), limit jednego odczytu to 15 min.
+Requires `X-Api-Key`; the `url` parameter is a Spotify playlist link. Returns the current playlist contents (Spotify track IDs in playlist order) — the basis of playlist updates on the phone. The server runs `spotdl save <url> --save-file … --lyrics` in the background (an empty `--lyrics` turns off the lyrics search) and reads the saved `.spotdl` file (`PlaylistReader`, `PlaylistSnapshotParser`). Reading takes from tens of seconds to a few minutes (Spotify throttles requests), so the answer is asynchronous (`PlaylistSnapshotService`): one playlist is read at a time, a result is cached for 10 min and an error for 60 s (`PlaylistSnapshot:*` in the configuration), and one read is limited to 15 min.
 
-Link jest sprowadzany do postaci `https://open.spotify.com/playlist/{id}` (parametry `?si=…` i prefiks `intl-xx` są pomijane).
+The link is normalized to `https://open.spotify.com/playlist/{id}` (`?si=…` parameters and the `intl-xx` prefix are dropped).
 
-Kody odpowiedzi:
-- `202 Accepted` + `Retry-After: 5` — odczyt trwa; zapytaj ponownie tym samym adresem: `{ "state": "running", "message": "…" }`,
+Response codes:
+- `202 Accepted` + `Retry-After: 5` — reading is in progress; ask again with the same address: `{ "state": "running", "message": "…" }`,
 - `200 OK` — model `PlaylistSnapshotResponse`:
 
 ```json
 {
   "url": "https://open.spotify.com/playlist/6XrnWzz8pX8GdbAyceGoQC",
-  "name": "Moja playlista nr 1",
+  "name": "My playlist no. 1",
   "tracks": [
-    { "trackId": "748InvlEYQiWTVFQN1okdX", "title": "Tytuł", "artists": ["Wykonawca"], "album": "Album", "durationSeconds": 98 }
+    { "trackId": "748InvlEYQiWTVFQN1okdX", "title": "Title", "artists": ["Artist"], "album": "Album", "durationSeconds": 98 }
   ]
 }
 ```
 
-- `400 Bad Request` — `url` nie jest linkiem do playlisty Spotify: `{ "error": "…" }`,
-- `502 Bad Gateway` — spotDL nie odczytał playlisty; `error` mówi dlaczego (np. playlista prywatna albo generowana dla konta, jak Daily Mix),
+- `400 Bad Request` — `url` is not a Spotify playlist link: `{ "error": "…" }`,
+- `502 Bad Gateway` — spotDL could not read the playlist; `error` says why (for example a private playlist or one generated for an account, like Daily Mix),
 - `401 Unauthorized`.
 
-## Aktualizacja playlist (biblioteka `All` i pliki `.m3u8`)
+## Playlist Updates (`All` Library and `.m3u8` Files)
 
-Playlisty Spotify nie są już kopiowane do osobnych folderów. Każdy utwór leży na telefonie **raz**, we wspólnej bibliotece, a playlista to plik `.m3u8` ze ścieżkami do tych plików:
+Spotify playlists are no longer copied into separate folders. Each track is stored on the phone **once**, in a shared library, and a playlist is an `.m3u8` file with paths to those files:
 
 ```text
 Music/MusicSync/
-├── All/                                   ← każdy utwór jeden raz (MediaStore, RELATIVE_PATH = Music/MusicSync/All/)
+├── All/                                   ← every track once (MediaStore, RELATIVE_PATH = Music/MusicSync/All/)
 │   ├── Axemo - Touch Me.mp3
 │   └── PUMPSOUND - ROSES.mp3
-├── Road Trip.m3u8                         ← playlista: #EXTM3U, #EXTINF + ścieżki względne „All/<plik>”
+├── Road Trip.m3u8                         ← playlist: #EXTM3U, #EXTINF + relative paths "All/<file>"
 └── Chill.m3u8
 ```
 
-- **Indeks biblioteki** (`LibraryIndex`, plik `library-index.json` w prywatnym katalogu aplikacji) trzyma utwory (`trackId` → nazwa pliku w `All`, tytuł, wykonawcy, album, długość, rozmiar, SHA-256) i zsynchronizowane playlisty (link, nazwa, `trackIds` w kolejności Spotify, nazwa pliku `.m3u8`, liczba dodanych/usuniętych przy ostatniej aktualizacji). Kluczem jest Spotify track ID, więc utwór obecny w dwóch playlistach pobiera się raz, a obie listy `.m3u8` wskazują ten sam plik.
-- **Plik `.m3u8`** (`M3uWriter`) to UTF-8 bez BOM, ścieżki względne `All/<plik>` (z separatorem `/`), więc odtwarzacz znajduje pliki niezależnie od tego, gdzie zamontowana jest pamięć. Nazwa pochodzi od nazwy playlisty w Spotify (znaki niedozwolone są zastępowane); dwie różne playlisty o tej samej nazwie dostają sufiks z 6 pierwszych znaków ID playlisty, np. `Chill (37i9dQ).m3u8`. Zapis i usuwanie idą przez `MediaStore` (`MediaStorePlaylistWriter`), bez uprawnień do całej pamięci.
-- **Różnica** (`PlaylistDiff`) porównuje zapisaną playlistę i indeks z aktualnym snapshotem: utwory do pobrania (nie ma ich w `All`), utwory użyte z biblioteki bez pobierania (są już z innej playlisty), dodane, usunięte i zmiana kolejności. Plik `.m3u8` jest przepisywany tylko przy zmianie składu, kolejności lub nazwy albo po pobraniu brakujących plików — bez zmian odtwarzacze nie muszą go ponownie skanować.
-- **Utwory usunięte z playlisty w Spotify** znikają z jej `.m3u8`, ale plik zostaje w `All` (nic nie jest kasowane z telefonu). Utwory, których nie ma już na żadnej playliście, ekran główny pokazuje jako „Utwory spoza playlist: N (zostają w Music/MusicSync/All)”.
-- **Zmiana nazwy playlisty w Spotify** — powstaje plik `.m3u8` pod nową nazwą, stary jest usuwany.
-- **Przeniesienie starych folderów** (`LibraryMigrationPlan`, `AndroidLibraryMigrationMediaStore`): przy pierwszym uruchomieniu nowej wersji pliki z `Music/MusicSync/<playlista>/` są przenoszone do `All` przez zmianę `RELATIVE_PATH` (bez kopiowania bajtów) i dostają tymczasowe ID `legacy:…`; folder staje się wpisem `legacy-folder:…` z własnym `.m3u8`. Przy pierwszej aktualizacji tej playlisty z linku Spotify `LegacyTrackMatcher` podmienia tymczasowe ID na Spotify ID (jednoznaczne dopasowanie po wykonawcy i tytule), a wpis starego folderu jest zastępowany playlistą Spotify — bez ponownego pobierania tych utworów.
-- **Uruchomienie:** udostępnienie linku playlisty do MusicSync dopisuje ją do indeksu i od razu pobiera (`AddPlaylistAsync`); przycisk **Aktualizuj playlisty** na zakładce **Dodaj playlistę** aktualizuje po kolei wszystkie playlisty z indeksu (`UpdateAllAsync`). Błąd jednej playlisty (np. PC nie odczytał składu) nie zatrzymuje pozostałych. Albumy i pojedyncze utwory nadal idą zwykłym zadaniem do folderu (diagram wyżej).
-- **Automatyczna aktualizacja w tle** (`PlaylistAutoUpdateRunner`, `PlaylistUpdateWorker`, `WorkManagerPlaylistScheduler`): domyślnie włączona; okresowe zadanie WorkManager `musicsync-playlist-auto-update` raz na dobę, z jedynym warunkiem „jest jakakolwiek sieć” (bez wymogu Wi-Fi ani ładowania). `MainApplication.OnCreate` przy każdym starcie aplikacji planuje je (`ExistingPeriodicWorkPolicy.Update`, bez dublowania) albo odwołuje, zależnie od włącznika. Przebieg:
-  1. włącznik wyłączony → koniec; brak adresu PC lub klucza w Ustawieniach → koniec bez błędu;
-  2. `GET /api/health` z limitem 20 s — PC wyłączony albo telefon poza siecią domową → wynik `Retry` bez komunikatu dla użytkownika; WorkManager ponawia z rosnącym liniowo odstępem (pierwszy raz po 30 min), a następny dzienny przebieg i tak przyjdzie;
-  3. `UpdateAllAsync` (ten sam kod co przycisk), zapis daty i podsumowania w `Preferences` (`musicsync.playlists.auto_update_last_utc`, `…_last_summary`);
-  4. powiadomienie (kanał „Zmiany w playlistach”) **tylko** gdy któraś playlista się zmieniła: tytuł „MusicSync — playlisty zaktualizowane”, treść np. `Road Trip: +3, −1 · Chill: +1, −0`; playlisty z błędem są pomijane w treści (ich stan widać na zakładce **Dodaj playlistę**).
+- **Library index** (`LibraryIndex`, the `library-index.json` file in the app's private folder) keeps the tracks (`trackId` → file name in `All`, title, artists, album, duration, size, SHA-256) and the synced playlists (link, name, `trackIds` in Spotify order, `.m3u8` file name, number of tracks added and removed at the last update). The key is the Spotify track ID, so a track that is on two playlists is downloaded once and both `.m3u8` lists point to the same file.
+- **The `.m3u8` file** (`M3uWriter`) is UTF-8 without BOM with relative `All/<file>` paths (using `/`), so a player finds the files wherever the storage is mounted. The name comes from the Spotify playlist name (forbidden characters are replaced); two different playlists with the same name get a suffix with the first 6 characters of the playlist ID, for example `Chill (37i9dQ).m3u8`. Writing and deleting go through `MediaStore` (`MediaStorePlaylistWriter`), without access to the whole storage.
+- **Difference** (`PlaylistDiff`) compares the saved playlist and the index with the current snapshot: tracks to download (not in `All`), tracks reused from the library without downloading (already there from another playlist), added, removed and reordered tracks. The `.m3u8` file is rewritten only when the contents, order or name change, or after missing files were downloaded — without changes, players do not need to rescan it.
+- **Tracks removed from the playlist in Spotify** disappear from its `.m3u8`, but the file stays in `All` (nothing is deleted from the phone). Tracks that are no longer on any playlist are shown on the main screen as "Tracks outside playlists: N (they stay in Music/MusicSync/All)".
+- **Renaming a playlist in Spotify** — a new `.m3u8` file with the new name is created and the old one is deleted.
+- **Moving old folders** (`LibraryMigrationPlan`, `AndroidLibraryMigrationMediaStore`): at the first start of the new version, files from `Music/MusicSync/<playlist>/` are moved into `All` by changing `RELATIVE_PATH` (no bytes are copied) and get a temporary `legacy:…` ID; the folder becomes a `legacy-folder:…` entry with its own `.m3u8`. At the first update of that playlist from a Spotify link, `LegacyTrackMatcher` replaces the temporary IDs with Spotify IDs (a unique match by artist and title), and the old folder entry is replaced by the Spotify playlist — without downloading those tracks again.
+- **Starting:** sharing a playlist link to MusicSync adds it to the index and downloads it right away (`AddPlaylistAsync`); the **Update playlists** button on the **Add playlist** tab updates all playlists from the index one after another (`UpdateAllAsync`). An error in one playlist (for example the PC could not read its contents) does not stop the others. Albums and single tracks still go through an ordinary job into a folder (diagram above).
+- **Automatic update in the background** (`PlaylistAutoUpdateRunner`, `PlaylistUpdateWorker`, `WorkManagerPlaylistScheduler`): on by default; a periodic WorkManager job `musicsync-playlist-auto-update` once a day, with the only condition "any network is available" (no Wi-Fi or charging requirement). `MainApplication.OnCreate` schedules it at every app start (`ExistingPeriodicWorkPolicy.Update`, no duplicates) or cancels it, depending on the switch. A run:
+  1. switch off → stop; no PC address or key in Settings → stop without an error;
+  2. `GET /api/health` with a 20 s limit — PC off or the phone outside the home network → result `Retry` without a message for the user; WorkManager retries with a linearly growing delay (first after 30 min), and the next daily run comes anyway;
+  3. `UpdateAllAsync` (the same code as the button), then the date and a summary are saved in `Preferences` (`musicsync.playlists.auto_update_last_utc`, `…_last_summary`);
+  4. a notification (channel "Playlist changes") **only** when some playlist changed: title "MusicSync — playlists updated", text for example `Road Trip: +3, −1 · Chill: +1, −0`; playlists with an error are left out of the text (their state is shown on the **Add playlist** tab).
   
-  Ekran **Ustawienia** ma sekcję **Playlisty**: włącznik „Aktualizuj playlisty automatycznie raz dziennie” (zapis w `Preferences` i zaplanowanie/odwołanie zadania od razu) i datę ostatniej automatycznej aktualizacji z podsumowaniem. HyperOS/MIUI może opóźniać zadania w tle bez Autostartu i baterii „Bez ograniczeń” ([SETUP_XIAOMI](SETUP_XIAOMI.md), część 2).
+  The **Settings** screen has a **Playlists** section: the switch "Update playlists automatically once a day" (saved in `Preferences`, and the job is scheduled or cancelled right away) and the date of the last automatic update with its summary. HyperOS/MIUI may delay background jobs without Autostart and the **No restrictions** battery setting ([SETUP_XIAOMI](SETUP_XIAOMI.md), section 2).
 
 ```mermaid
 sequenceDiagram
-    participant U as Użytkownik
-    participant App as PlaylistUpdateService (telefon)
+    participant U as User
+    participant App as PlaylistUpdateService (phone)
     participant Idx as library-index.json
     participant Api as MusicSync.PcServer
     participant MS as MediaStore (Music/MusicSync)
 
-    U->>App: Udostępnij link playlisty / „Aktualizuj playlisty”
-    App->>Idx: LoadAsync (utwory w All + playlisty)
-    loop Dla każdej playlisty z indeksu
-        loop Aż odczyt skończony
+    U->>App: Share a playlist link / "Update playlists"
+    App->>Idx: LoadAsync (tracks in All + playlists)
+    loop For each playlist in the index
+        loop Until reading is finished
             App->>Api: GET /api/playlists/snapshot?url=…
-            Api-->>App: 202 Accepted (running, Retry-After) albo 200 OK (PlaylistSnapshotResponse)
+            Api-->>App: 202 Accepted (running, Retry-After) or 200 OK (PlaylistSnapshotResponse)
         end
         App->>App: LegacyTrackMatcher.ReconcileWithSnapshot + PlaylistDiff.Compute
-        opt Są utwory, których nie ma w All (paczki po ≤ 200)
-            App->>Api: POST /api/jobs { url, trackIds: [brakujące] }
-            loop Odpytywanie
+        opt Some tracks are not in All (batches of ≤ 200)
+            App->>Api: POST /api/jobs { url, trackIds: [missing] }
+            loop Polling
                 App->>Api: GET /api/jobs/{id}
             end
-            loop Pliki z trackId z listy
+            loop Files with a trackId from the list
                 App->>Api: GET /api/jobs/{id}/files/{name}
-                App->>MS: Zapis do Music/MusicSync/All
-                App->>Idx: UpsertTrack (trackId → plik)
+                App->>MS: Save to Music/MusicSync/All
+                App->>Idx: UpsertTrack (trackId → file)
             end
             App->>Api: DELETE /api/jobs/{id}
         end
-        opt Skład, kolejność lub nazwa się zmieniły albo coś pobrano
-            App->>MS: Zapis {Playlista}.m3u8 (ścieżki All/…), usunięcie starego pliku po zmianie nazwy
+        opt Contents, order or name changed, or something was downloaded
+            App->>MS: Save {Playlist}.m3u8 (All/… paths), delete the old file after a rename
         end
-        App->>Idx: UpsertPlaylist (trackIds w kolejności, +dodane, −usunięte) + SaveAsync
+        App->>Idx: UpsertPlaylist (trackIds in order, +added, −removed) + SaveAsync
     end
-    App-->>U: „Zaktualizowano N/M playlist: …” (usunięte utwory zostają w All)
+    App-->>U: "Updated N/M playlists: …" (removed tracks stay in All)
 ```
 
-## Odtwarzacz (Media3, Android Auto, wyjście dźwięku)
+## Player (Media3, Android Auto, Audio Output)
 
-Aplikacja ma własny odtwarzacz offline; zewnętrzny odtwarzacz nie jest już potrzebny (pliki `.m3u8` nadal działają w Poweramp, VLC czy Musicolet). Zakładka **Odtwarzacz** jest ekranem startowym; obok są **Dodaj playlistę** (dawny ekran główny z linkami Spotify) i **Ustawienia**.
+The app has its own offline player; an external player is no longer needed (`.m3u8` files still work in Poweramp, VLC or Musicolet). The **Player** tab is the start screen; next to it are **Add playlist** (the former main screen with Spotify links) and **Settings**.
 
-**Biblioteka do odtwarzania.** `PlayerLibrary` składa playlisty i utwory z indeksu `library-index.json` (ten sam, który prowadzi aktualizacja playlist) i z `MediaStore` (`MediaStoreTrackFileResolver` szuka pliku utworu w `Music/MusicSync/All`). Utwór bez pliku na telefonie nie jest pokazywany. Biblioteka czytana jest na żądanie (`IPlayerLibraryProvider`), więc ekran widzi wynik **Aktualizuj playlisty** bez restartu. Pliki z poprzedniej instalacji aplikacji należą w `MediaStore` do innego właściciela — żeby je widzieć, aplikacja prosi o `READ_MEDIA_AUDIO` (Android 13+; `READ_EXTERNAL_STORAGE` do Androida 12), a bez zgody pokazuje baner z przyciskiem (`MediaPermissionPrompt`).
+**Library for playback.** `PlayerLibrary` builds playlists and tracks from the `library-index.json` index (the same one the playlist update keeps) and from `MediaStore` (`MediaStoreTrackFileResolver` looks for the track file in `Music/MusicSync/All`). A track without a file on the phone is not shown. The library is read on demand (`IPlayerLibraryProvider`), so the screen sees the result of **Update playlists** without a restart. Files from a previous installation of the app belong to another owner in `MediaStore` — to see them, the app asks for `READ_MEDIA_AUDIO` (Android 13+; `READ_EXTERNAL_STORAGE` up to Android 12), and without permission it shows a banner with a button (`MediaPermissionPrompt`).
 
-**Ekrany.** `PlayerHomeViewModel` (kafelki playlist, „Ostatnio odtwarzane”, lista playlist), `SearchViewModel` (`LibrarySearch`: tytuł, wykonawca, playlista, bez polskich znaków i wielkości liter), `PlaylistDetailViewModel` (lista utworów, odtwarzanie od wybranego, losowo), pasek bieżącego utworu `MiniPlayerViewModel` nad zakładkami, pełny ekran `NowPlayingViewModel` (okładka, przewijanie, losowo / powtarzanie) i kolejka `QueueViewModel` (następne utwory w kolejności grania, skok do wybranego).
+**Screens.** `PlayerHomeViewModel` (playlist tiles, "Recently played", the playlist list), `SearchViewModel` (`LibrarySearch`: title, artist, playlist, ignoring Polish diacritics and letter case), `PlaylistDetailViewModel` (track list, play from the chosen track, shuffle), the current track bar `MiniPlayerViewModel` above the tabs, the full screen `NowPlayingViewModel` (cover, seeking, shuffle / repeat) and the queue `QueueViewModel` (next tracks in play order, jump to the chosen one).
 
-**Silnik.** `PlaybackService` to `MediaLibraryService` z Media3 i jednym współdzielonym `ExoPlayer`. Media3 sama pokazuje powiadomienie multimedialne i sterowanie na ekranie blokady, trzyma usługę na pierwszym planie (`foregroundServiceType="mediaPlayback"`) na czas grania i obsługuje przyciski słuchawek. ExoPlayer ma fokus audio (pauza przy rozmowie, ściszenie przy nawigacji) i pauzę po odłączeniu słuchawek (`SetHandleAudioBecomingNoisy`). `AndroidPlaybackController` (`IPlaybackController`) jest jedynym miejscem, które steruje odtwarzaczem — ekrany telefonu i Android Auto korzystają z tej samej kolejki (`PlaybackQueue`: kolejność, losowo, powtarzanie).
+**Engine.** `PlaybackService` is a Media3 `MediaLibraryService` with one shared `ExoPlayer`. Media3 itself shows the media notification and the lock screen controls, keeps the service in the foreground (`foregroundServiceType="mediaPlayback"`) while playing and handles headset buttons. ExoPlayer holds audio focus (pause during a call, ducking during navigation) and pauses when headphones are unplugged (`SetHandleAudioBecomingNoisy`). `AndroidPlaybackController` (`IPlaybackController`) is the only place that controls the player — the phone screens and Android Auto use the same queue (`PlaybackQueue`: order, shuffle, repeat).
 
-**Stan na dysku** (katalog danych aplikacji, poza `Music/`):
+**State on disk** (the app data folder, outside `Music/`):
 
-| Plik | Zawartość | Po co |
-|------|-----------|-------|
-| `library-index.json` | playlisty, utwory (Spotify ID), nazwy plików w `All` | biblioteka i aktualizacja playlist |
-| `playback-queue.json` | kolejka, bieżący utwór, pozycja, losowo / powtarzanie | wznowienie po ponownym uruchomieniu (`PlaybackRestoreInitializer`) |
-| `playback-history.json` | do 20 ostatnio odtwarzanych playlist i utworów (`PlaybackHistory`) | „Ostatnio odtwarzane” na telefonie i w Android Auto |
+| File | Contents | Purpose |
+|------|----------|---------|
+| `library-index.json` | playlists, tracks (Spotify ID), file names in `All` | library and playlist updates |
+| `playback-queue.json` | queue, current track, position, shuffle / repeat | resume after a restart (`PlaybackRestoreInitializer`) |
+| `playback-history.json` | up to 20 recently played playlists and tracks (`PlaybackHistory`) | "Recently played" on the phone and in Android Auto |
 
-**Android Auto.** Usługa ma filtry `androidx.media3.session.MediaLibraryService` i `android.media.browse.MediaBrowserService`, a manifest wpis `com.google.android.gms.car.application` — dzięki temu MusicSync pojawia się w aucie jako aplikacja multimedialna. `AutoLibraryCallback` zamienia węzły `BrowseTree` (bez zależności od Androida, testowane jednostkowo) na elementy Media3:
+**Android Auto.** The service has the `androidx.media3.session.MediaLibraryService` and `android.media.browse.MediaBrowserService` filters, and the manifest has a `com.google.android.gms.car.application` entry — this makes MusicSync appear in the car as a media app. `AutoLibraryCallback` turns `BrowseTree` nodes (no Android dependency, unit tested) into Media3 items:
 
 ```
 root
-├── recent        „Ostatnio odtwarzane” (z playback-history.json)
-├── playlists     „Playlisty” → playlist|<id> → track|<id>
-└── playlist|all-tracks  „Wszystkie utwory” → track|<id>
+├── recent        "Recently played" (from playback-history.json)
+├── playlists     "Playlists" → playlist|<id> → track|<id>
+└── playlist|all-tracks  "All tracks" → track|<id>
 ```
 
-Identyfikatory węzłów są stabilne, więc auto może je zapamiętać. Wybór utworu w playliście gra całą playlistę od tego utworu, przez ten sam kontroler co na telefonie (ta sama historia i wznowienie). Wyszukiwanie głosowe i z klawiatury w aucie (`OnSearch` / `OnGetSearchResult`) używa `LibrarySearch`. Aplikacja zainstalowana spoza Sklepu Play pojawia się w Android Auto dopiero po włączeniu **Nieznanych źródeł** w ustawieniach programisty Android Auto ([SETUP_XIAOMI](SETUP_XIAOMI.md#44-android-auto)).
+Node IDs are stable, so the car can remember them. Choosing a track in a playlist plays the whole playlist from that track, through the same controller as on the phone (the same history and resume). Voice and keyboard search in the car (`OnSearch` / `OnGetSearchResult`) uses `LibrarySearch`. An app installed outside the Play Store appears in Android Auto only after **Unknown sources** is turned on in the Android Auto developer settings ([SETUP_XIAOMI](SETUP_XIAOMI.md#44-android-auto)).
 
-**Wyjście dźwięku.** `AudioOutputController` (bez zależności od Androida) trzyma listę wyjść i bieżące wyjście; `AndroidAudioOutputPlatform` czyta je z `AudioManager.GetDevices` (głośnik, przewodowe, Bluetooth A2DP / LE, USB), słucha podłączeń (`AudioDeviceCallback`) i zmian trasy (`MediaRouter`). Przycisk na pasku bieżącego utworu i na pełnym ekranie otwiera systemowe okno wyboru wyjścia (`SystemOutputSwitcherDialogController`); gdy system go nie pokaże, aplikacja otwiera własny arkusz (`AudioOutputSheet`) i kieruje dźwięk przez `ExoPlayer.setPreferredAudioDevice`. Ikona ma kolor akcentu, gdy dźwięk nie idzie przez głośnik; odłączenie wybranego urządzenia przywraca wyjście domyślne.
+**Audio output.** `AudioOutputController` (no Android dependency) keeps the list of outputs and the current output; `AndroidAudioOutputPlatform` reads them from `AudioManager.GetDevices` (speaker, wired, Bluetooth A2DP / LE, USB), listens for connections (`AudioDeviceCallback`) and route changes (`MediaRouter`). A button on the current track bar and on the full screen opens the system output picker (`SystemOutputSwitcherDialogController`); when the system does not show it, the app opens its own sheet (`AudioOutputSheet`) and routes the sound through `ExoPlayer.setPreferredAudioDevice`. The icon has the accent colour when the sound does not go through the speaker; disconnecting the chosen device returns to the default output.
 
-## Jak dopisać nowy `IDownloadProvider`
+## Adding a New `IDownloadProvider`
 
-Kolejka `JobQueueService` korzysta z wzorca Strategy opartego o Keyed DI (`IDownloadProvider` rejestrowany dla wartości enuma `DownloadEngine`). Aby dodać nowy silnik:
+The `JobQueueService` queue uses the Strategy pattern with keyed DI (`IDownloadProvider` registered for a `DownloadEngine` enum value). To add a new engine:
 
-1. **Rozszerz enum `DownloadEngine`** w `src/MusicSync.Shared/DownloadEngine.cs` (atrybut `[JsonConverter(typeof(CamelCaseEnumConverter<DownloadEngine>))]` automatycznie zmapuje go w JSON na `camelCase`).
-2. **Zaimplementuj `IDownloadProvider`** w `src/MusicSync.PcServer/Providers/` (wzoruj się na `SpotDlProvider` lub `SpotifyDirectProvider`):
-   - ustaw właściwość `Engine` na nową wartość `DownloadEngine`,
-   - w `DownloadAsync(url, outputDirectory, audioFormat, progress, cancellationToken)` zapisuj gotowe pliki do `outputDirectory`, raportuj postęp przez `progress?.Report(new DownloadProgress(total, ready, message))`, respektuj `cancellationToken` i zwróć `DownloadResult(DownloadOutcome, totalFiles, lastMessage)`.
-   - nie musisz ręcznie liczyć SHA-256 plików — po powrocie z `DownloadAsync` wykonuje to automatycznie `JobFileScanner.ScanAsync(workingDirectory)`.
-3. **Zarejestruj providera w DI** w `src/MusicSync.PcServer/Program.cs`, używając `builder.Services.AddDownloadProvider<MojProvider>(DownloadEngine.MojSilnik)` (z `JobServiceCollectionExtensions`) albo `AddKeyedSingleton<IDownloadProvider>(DownloadEngine.MojSilnik, ...)`.
-4. **Dodaj wykrywanie gotowości w `/api/health` i testy:**
-   - rozbuduj `IEngineAvailabilityProbe` (`ToolEngineAvailabilityProbe`) oraz `HealthResponse`, jeśli klient mobilny ma widzieć dostępność nowego silnika,
-   - dodaj testy jednostkowe i integracyjne w `tests/MusicSync.PcServer.Tests/`.
+1. **Extend the `DownloadEngine` enum** in `src/MusicSync.Shared/DownloadEngine.cs` (the `[JsonConverter(typeof(CamelCaseEnumConverter<DownloadEngine>))]` attribute maps it to `camelCase` in JSON automatically).
+2. **Implement `IDownloadProvider`** in `src/MusicSync.PcServer/Providers/` (use `SpotDlProvider` or `SpotifyDirectProvider` as a model):
+   - set the `Engine` property to the new `DownloadEngine` value,
+   - in `DownloadAsync(url, outputDirectory, audioFormat, progress, cancellationToken)`, write the finished files to `outputDirectory`, report progress with `progress?.Report(new DownloadProgress(total, ready, message))`, respect `cancellationToken` and return `DownloadResult(DownloadOutcome, totalFiles, lastMessage)`.
+   - you do not need to compute the SHA-256 of the files — `JobFileScanner.ScanAsync(workingDirectory)` does it automatically after `DownloadAsync` returns.
+3. **Register the provider in DI** in `src/MusicSync.PcServer/Program.cs` with `builder.Services.AddDownloadProvider<MyProvider>(DownloadEngine.MyEngine)` (from `JobServiceCollectionExtensions`) or `AddKeyedSingleton<IDownloadProvider>(DownloadEngine.MyEngine, ...)`.
+4. **Add readiness detection in `/api/health` and tests:**
+   - extend `IEngineAvailabilityProbe` (`ToolEngineAvailabilityProbe`) and `HealthResponse` if the mobile client should see whether the new engine is available,
+   - add unit and integration tests in `tests/MusicSync.PcServer.Tests/`.

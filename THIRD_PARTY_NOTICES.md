@@ -1,92 +1,94 @@
 # THIRD_PARTY_NOTICES
 
-Wykaz zewnętrznych narzędzi, środowisk uruchomieniowych i bibliotek używanych przez MusicSync,
-wraz z licencjami i linkami do oficjalnych źródeł. Własny kod projektu jest objęty licencją MIT
-(patrz [LICENSE](LICENSE)).
+**English** | [Polski](THIRD_PARTY_NOTICES.pl.md)
 
-Stan na 2026-12-02. Wersje pakietów NuGet odpowiadają odwołaniom w plikach `.csproj`.
+A list of the external tools, runtimes and libraries used by MusicSync, with their licenses and
+links to the official sources. The project's own code is under the MIT license
+(see [LICENSE](LICENSE)).
 
-## 1. Frameworki i środowiska uruchomieniowe
+As of 2026-12-02. The NuGet package versions match the references in the `.csproj` files.
 
-| Zasób | Rola w projekcie | Licencja | Oficjalne źródło |
+## 1. Frameworks and Runtimes
+
+| Resource | Role in the project | License | Official source |
 | :--- | :--- | :--- | :--- |
-| **.NET 10 / ASP.NET Core** | Framework serwera API na PC | MIT | https://github.com/dotnet/aspnetcore |
-| **.NET 10 / .NET Runtime** | Wspólny runtime i biblioteki bazowe | MIT | https://github.com/dotnet/runtime |
-| **.NET MAUI** | Framework aplikacji mobilnej na Androida | MIT | https://github.com/dotnet/maui |
-| **Python 3** | Środowisko uruchomieniowe narzędzi CLI (spotDL, Zotify) | PSF License (PSF-2.0) | https://www.python.org/ · https://docs.python.org/3/license.html |
+| **.NET 10 / ASP.NET Core** | API server framework on the PC | MIT | https://github.com/dotnet/aspnetcore |
+| **.NET 10 / .NET Runtime** | Shared runtime and base libraries | MIT | https://github.com/dotnet/runtime |
+| **.NET MAUI** | Android mobile app framework | MIT | https://github.com/dotnet/maui |
+| **Python 3** | Runtime of the CLI tools (spotDL, Zotify) | PSF License (PSF-2.0) | https://www.python.org/ · https://docs.python.org/3/license.html |
 
-## 2. Narzędzia CLI używane przez serwer PC
+## 2. CLI Tools Used by the PC Server
 
-Serwer nie dołącza binariów do repozytorium — pobiera je lub korzysta z instalacji na PC
+The server does not ship binaries in the repository — it downloads them or uses the ones installed on the PC
 (`ToolBootstrapper`, `appsettings.Local.json`).
 
-| Zasób | Rola w projekcie | Licencja | Oficjalne źródło |
+| Resource | Role in the project | License | Official source |
 | :--- | :--- | :--- | :--- |
-| **spotDL** | Silnik 1: metadane Spotify, dopasowanie i tagowanie ID3 | MIT | https://github.com/spotDL/spotify-downloader |
-| **yt-dlp** | Zależność Silnika 1: pobieranie strumieni audio | Unlicense | https://github.com/yt-dlp/yt-dlp |
-| **FFmpeg** | Konwersja audio (MP3/M4A) i osadzanie okładek — szczegóły i wymagania w sekcji 5 | **GPL v3+** (kompilacja „gpl” z BtbN: `--enable-gpl --enable-version3`, archiwum zawiera `COPYING.GPLv3`); wariant „lgpl” z BtbN to LGPL v3 | https://ffmpeg.org/ · kompilacje Windows: https://github.com/FFmpeg-Builds/FFmpeg-Builds |
-| **librespot** | Bazowy protokół open source używany przez narzędzia Silnika 2 | MIT | https://github.com/librespot-org/librespot |
-| **Zotify** | Silnik 2: pobieranie z konta Spotify przez CLI (integracja: MS-14) | Zlib | https://github.com/zotify-dev/zotify (oryginał) · https://github.com/Googolplexed0/zotify (aktywny fork) |
+| **spotDL** | Engine 1: Spotify metadata, matching and ID3 tagging | MIT | https://github.com/spotDL/spotify-downloader |
+| **yt-dlp** | Engine 1 dependency: downloading audio streams | Unlicense | https://github.com/yt-dlp/yt-dlp |
+| **FFmpeg** | Audio conversion (MP3/M4A) and embedding covers — details and requirements in section 5 | **GPL v3+** (BtbN "gpl" build: `--enable-gpl --enable-version3`, the archive contains `COPYING.GPLv3`); the BtbN "lgpl" variant is LGPL v3 | https://ffmpeg.org/ · Windows builds: https://github.com/FFmpeg-Builds/FFmpeg-Builds |
+| **librespot** | Open source base protocol used by the Engine 2 tools | MIT | https://github.com/librespot-org/librespot |
+| **Zotify** | Engine 2: downloading from a Spotify account through a CLI (integration: MS-14) | Zlib | https://github.com/zotify-dev/zotify (original) · https://github.com/Googolplexed0/zotify (active fork) |
 
-Zotify jest uruchamiane jako zewnętrzne CLI (domyślne narzędzie Silnika 2); nie jest dołączane do
-repozytorium ani paczki Release. Oryginalne repozytorium `zotify-dev/zotify` jest nieaktywne od lat,
-a aktywnie rozwijanym forkiem jest `Googolplexed0/zotify` — oba są objęte licencją **Zlib**
-(plik `LICENSE` w każdym z repozytoriów). Stan potwierdzony 2026-12-02.
+Zotify runs as an external CLI (the default Engine 2 tool); it is not included in the
+repository or in the Release package. The original `zotify-dev/zotify` repository has been inactive for years,
+and the actively developed fork is `Googolplexed0/zotify` — both are under the **Zlib** license
+(the `LICENSE` file in each repository). Confirmed on 2026-12-02.
 
-## 3. Aplikacje i usługi opcjonalne
+## 3. Optional Apps and Services
 
-Nie są częścią repozytorium ani paczek Release; użytkownik instaluje je samodzielnie.
+They are not part of the repository or the Release packages; the user installs them.
 
-| Zasób | Rola w projekcie | Licencja | Oficjalne źródło |
+| Resource | Role in the project | License | Official source |
 | :--- | :--- | :--- | :--- |
-| **Tailscale** *(opcjonalnie)* | Bezpieczny tunel VPN między telefonem a domowym PC poza Wi-Fi | BSD-3-Clause (klient) / usługa freemium | https://tailscale.com/ |
-| **VLC for Android** *(odtwarzacz OSS)* | Odtwarzanie pobranych plików offline + Android Auto | GPL v2+ | https://code.videolan.org/videolan/vlc-android |
-| **Auxio** *(alternatywny odtwarzacz OSS)* | Minimalistyczny odtwarzacz offline + Android Auto | GPL v3 | https://github.com/OxygenCobalt/Auxio |
+| **Tailscale** *(optional)* | Secure VPN tunnel between the phone and the home PC outside Wi-Fi | BSD-3-Clause (client) / freemium service | https://tailscale.com/ |
+| **VLC for Android** *(OSS player)* | Offline playback of downloaded files + Android Auto | GPL v2+ | https://code.videolan.org/videolan/vlc-android |
+| **Auxio** *(alternative OSS player)* | Minimalist offline player + Android Auto | GPL v3 | https://github.com/OxygenCobalt/Auxio |
 
-## 4. Pakiety NuGet
+## 4. NuGet Packages
 
-Tabela obejmuje bezpośrednie odwołania (`PackageReference`) z plików `.csproj`. Zależności
-przechodnie mają własne licencje zgodne z pakietami nadrzędnymi; pełną listę można odtworzyć
-poleceniem `dotnet list package --include-transitive` w katalogu rozwiązania.
+The table covers the direct references (`PackageReference`) in the `.csproj` files. Transitive
+dependencies have their own licenses compatible with the parent packages; the full list can be rebuilt
+with `dotnet list package --include-transitive` in the solution folder.
 
-| Pakiet | Wersja | Projekty | Licencja | Oficjalne źródło |
+| Package | Version | Projects | License | Official source |
 | :--- | :--- | :--- | :--- | :--- |
-| **Microsoft.Maui.Controls** | `$(MauiVersion)` (workload .NET 10) | `MusicSync.AndroidApp` | MIT | https://github.com/dotnet/maui |
+| **Microsoft.Maui.Controls** | `$(MauiVersion)` (.NET 10 workload) | `MusicSync.AndroidApp` | MIT | https://github.com/dotnet/maui |
 | **Microsoft.Extensions.Logging.Debug** | 10.0.0 | `MusicSync.AndroidApp` | MIT | https://github.com/dotnet/runtime |
 | **Microsoft.AspNetCore.Mvc.Testing** | 10.0.0 | `MusicSync.PcServer.Tests` | MIT | https://github.com/dotnet/aspnetcore |
-| **Microsoft.NET.Test.Sdk** | 17.14.1 | wszystkie projekty testowe | MIT | https://github.com/microsoft/vstest |
-| **coverlet.collector** | 6.0.4 | wszystkie projekty testowe | MIT | https://github.com/coverlet-coverage/coverlet |
-| **xunit** | 2.9.3 | wszystkie projekty testowe | Apache-2.0 | https://github.com/xunit/xunit |
-| **xunit.runner.visualstudio** | 3.1.4 | wszystkie projekty testowe | Apache-2.0 | https://github.com/xunit/visualstudio.xunit |
+| **Microsoft.NET.Test.Sdk** | 17.14.1 | all test projects | MIT | https://github.com/microsoft/vstest |
+| **coverlet.collector** | 6.0.4 | all test projects | MIT | https://github.com/coverlet-coverage/coverlet |
+| **xunit** | 2.9.3 | all test projects | Apache-2.0 | https://github.com/xunit/xunit |
+| **xunit.runner.visualstudio** | 3.1.4 | all test projects | Apache-2.0 | https://github.com/xunit/visualstudio.xunit |
 
-Projekty testowe: `MusicSync.AndroidApp.Tests`, `MusicSync.PcServer.Tests`,
+Test projects: `MusicSync.AndroidApp.Tests`, `MusicSync.PcServer.Tests`,
 `MusicSync.Repository.Tests`, `MusicSync.Shared.Tests`.
 
-## 5. FFmpeg — wymagania licencyjne
+## 5. FFmpeg — License Requirements
 
-- `ToolBootstrapper` pobiera kompilację **`ffmpeg-master-latest-win64-gpl.zip`** z
-  [FFmpeg-Builds/FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) (dawne
-  `BtbN/FFmpeg-Builds`, które dziś przekierowuje na nowy adres). Wariant „gpl” jest budowany z
-  `--enable-gpl --enable-version3` i zawiera `COPYING.GPLv3`, więc jest objęty licencją **GPL v3+**,
-  a nie LGPL. Wariant „lgpl” z tego samego repozytorium (`--enable-version3`, `COPYING.LGPLv3`)
-  to **LGPL v3**, nie LGPL v2.1. Konfiguracja wariantów:
+- `ToolBootstrapper` downloads the **`ffmpeg-master-latest-win64-gpl.zip`** build from
+  [FFmpeg-Builds/FFmpeg-Builds](https://github.com/FFmpeg-Builds/FFmpeg-Builds) (formerly
+  `BtbN/FFmpeg-Builds`, which now redirects to the new address). The "gpl" variant is built with
+  `--enable-gpl --enable-version3` and contains `COPYING.GPLv3`, so it is under the **GPL v3+** license,
+  not LGPL. The "lgpl" variant from the same repository (`--enable-version3`, `COPYING.LGPLv3`)
+  is **LGPL v3**, not LGPL v2.1. Variant configuration:
   https://github.com/FFmpeg-Builds/FFmpeg-Builds/blob/master/variants/defaults-gpl.sh
-- FFmpeg **nie jest przechowywany w repozytorium** i nie jest dołączany do paczki serwera
-  (`PcServer-win-x64.zip` zawiera wyłącznie kod projektu); serwer pobiera go przy pierwszym
-  uruchomieniu na komputerze użytkownika.
-- Jeżeli w przyszłości binarium FFmpeg zostanie dołączone do paczki Release, obowiązkowo trzeba
-  dołączyć **pełny tekst licencji GPL v3**, plik `COPYING.GPLv3` z pobranego archiwum oraz
-  **link do źródeł FFmpeg** (https://ffmpeg.org/download.html, https://git.ffmpeg.org/ffmpeg.git)
-  i źródeł kompilacji (https://github.com/FFmpeg-Builds/FFmpeg-Builds), zgodnie z wymaganiami GPL.
-- Tekst licencji GPL v3: https://www.gnu.org/licenses/gpl-3.0.html
+- FFmpeg **is not stored in the repository** and is not included in the server package
+  (`PcServer-win-x64.zip` contains only the project's code); the server downloads it at the first
+  start on the user's computer.
+- If an FFmpeg binary is ever included in a Release package, it is mandatory to include
+  **the full text of the GPL v3 license**, the `COPYING.GPLv3` file from the downloaded archive and
+  **a link to the FFmpeg sources** (https://ffmpeg.org/download.html, https://git.ffmpeg.org/ffmpeg.git)
+  and the build sources (https://github.com/FFmpeg-Builds/FFmpeg-Builds), as the GPL requires.
+- GPL v3 license text: https://www.gnu.org/licenses/gpl-3.0.html
 
-## 6. Uwagi
+## 6. Notes
 
-- Projekt jest prywatny; narzędzia pobierające strumienie z serwisów streamingowych mogą naruszać
-  ich regulaminy — używaj zgodnie z prawem i na własną odpowiedzialność (plan, sekcja bezpieczeństwa).
-- Linki do Zotify (oryginał i aktywny fork) oraz licencja Zlib zostały potwierdzone 2026-12-02 na
-  podstawie plików `LICENSE` obu repozytoriów; jeśli któryś projekt zmieni adres lub licencję,
-  zaktualizuj wpis w sekcji 2.
-- Adresy pobierania w `ToolBootstrapperOptions` (MS-04) używają starego adresu
-  `BtbN/FFmpeg-Builds`, który dziś przekierowuje na `FFmpeg-Builds/FFmpeg-Builds`. Działa, ale
-  aktualizacja tych adresów w kodzie serwera to osobna zmiana poza zakresem tego dokumentu.
+- The project is private; tools that download streams from streaming services may break
+  their terms of service — use them lawfully and at your own risk (plan, security section).
+- The Zotify links (original and active fork) and the Zlib license were confirmed on 2026-12-02 from
+  the `LICENSE` files of both repositories; if either project changes its address or license,
+  update the entry in section 2.
+- The download addresses in `ToolBootstrapperOptions` (MS-04) use the old
+  `BtbN/FFmpeg-Builds` address, which now redirects to `FFmpeg-Builds/FFmpeg-Builds`. It works, but
+  updating those addresses in the server code is a separate change outside this document's scope.
