@@ -31,13 +31,20 @@ public sealed class BrowseTreeTests
         var children = BrowseTree.GetChildren(BrowseTree.RootId, Library(), [])!;
 
         Assert.Equal([BrowseTree.RecentId, BrowseTree.PlaylistsId, BrowseTree.AllTracksId], children.Select(c => c.MediaId));
-        Assert.Equal([BrowseTree.RecentTitle, BrowseTree.PlaylistsTitle, PlayerLibrary.AllTracksPlaylistName], children.Select(c => c.Title));
+        Assert.Equal(["Recently played", "Playlists", "All tracks"], children.Select(c => c.Title));
         Assert.All(children, c => Assert.True(c.IsBrowsable));
         Assert.False(children[0].IsPlayable);
         Assert.False(children[1].IsPlayable);
-        // „Wszystkie utwory” można też od razu zagrać.
+        // "All tracks" is also playable immediately.
         Assert.True(children[2].IsPlayable);
         Assert.Equal("3 tracks", children[2].Subtitle);
+
+        using (new UiCultureScope("pl-PL"))
+        {
+            var polishChildren = BrowseTree.GetChildren(BrowseTree.RootId, Library(), [])!;
+            Assert.Equal(["Ostatnio odtwarzane", "Playlisty", "Wszystkie utwory"], polishChildren.Select(c => c.Title));
+            Assert.Equal("Ostatnio odtwarzane", BrowseTree.GetItem(BrowseTree.RecentId, Library(), [])!.Title);
+        }
     }
 
     [Fact]
@@ -163,7 +170,7 @@ public sealed class BrowseTreeTests
         Assert.Equal("Akord", track.Title);
         Assert.Equal(Running, track.Playlist!.Id);
 
-        Assert.Equal(BrowseTree.RecentTitle, BrowseTree.GetItem(BrowseTree.RecentId, library, [])!.Title);
+        Assert.Equal("Recently played", BrowseTree.GetItem(BrowseTree.RecentId, library, [])!.Title);
         Assert.Same(BrowseTree.Root, BrowseTree.GetItem(BrowseTree.RootId, library, []));
     }
 

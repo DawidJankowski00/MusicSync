@@ -246,6 +246,7 @@ public static class PlayerLibraryBuilder
             resolvedTracks[track.TrackId] = track;
         }
 
+        // Intentionally use the same Polish diacritic-aware collation regardless of UI language so track and playlist ordering stays identical in EN and PL.
         var sortedAllTracks = resolvedTracks.Values
             .OrderBy(t => t.Title, PlayerLibrary.PolishIgnoreCaseComparer)
             .ThenBy(t => t.ArtistsDisplay, PlayerLibrary.PolishIgnoreCaseComparer)
