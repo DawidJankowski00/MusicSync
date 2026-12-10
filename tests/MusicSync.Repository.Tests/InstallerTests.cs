@@ -6,9 +6,9 @@ using System.Text.RegularExpressions;
 namespace MusicSync.Repository.Tests;
 
 /// <summary>
-/// Pilnuje instalatora MusicSync Server: samodzielnej publikacji PcTray, reguł zapory TCP 5222 / UDP 5223,
-/// autostartu dla użytkownika instalującego, zachowania konfiguracji przy aktualizacji i pytania o dane
-/// przy odinstalowaniu.
+/// Guards MusicSync Server Windows installer invariants: self-contained PcTray publish,
+/// TCP 5222 / UDP 5223 firewall rules, per-user autostart, settings preservation on upgrade,
+/// uninstall cleanup prompt, and English/Polish localization.
 /// </summary>
 public sealed partial class InstallerTests
 {
@@ -93,8 +93,7 @@ public sealed partial class InstallerTests
     [Fact]
     public void Installer_uses_the_same_run_value_argument_and_instance_name_as_the_tray_app()
     {
-        // Gdy ktoś zmieni nazwy w programie, a nie w instalatorze, autostart z instalatora byłby
-        // dla programu „wyłączony”, a okno konfiguracji nie otworzyłoby się po instalacji.
+        // If the tray app constants change without updating the installer, autostart or Configuration activation breaks.
         var autostart = File.ReadAllText(Path.Combine(RepositoryRoot, "src", "MusicSync.PcTray", "Hosting", "AutostartManager.cs"));
         var guard = File.ReadAllText(Path.Combine(RepositoryRoot, "src", "MusicSync.PcTray", "Hosting", "SingleInstanceGuard.cs"));
 
@@ -120,7 +119,7 @@ public sealed partial class InstallerTests
             return;
         }
 
-        // Losowa nazwa: prawdziwy program właściciela (Local\MusicSync.PcTray) nie dostaje sygnału.
+        // Random event name so the owner's real tray instance (Local\MusicSync.PcTray) is never signaled.
         var name = @"Local\MusicSync.InstallerTests." + Guid.NewGuid().ToString("N");
         using var activate = new EventWaitHandle(false, EventResetMode.AutoReset, name + ".Activate");
 
@@ -217,7 +216,7 @@ public sealed partial class InstallerTests
             var toolsDirectory = first["Tools"]!["ToolsDirectory"]!.GetValue<string>();
             Assert.EndsWith(Path.Combine("MusicSync", "tools"), toolsDirectory, StringComparison.OrdinalIgnoreCase);
 
-            // Aktualizacja: klucz i własne sekcje zostają, brakujący katalog narzędzi jest dopisywany.
+            // Upgrade: existing API key and custom JSON sections stay intact, missing ToolsDirectory is added.
             first.Remove("Tools");
             first["Custom"] = new JsonObject { ["Keep"] = "yes" };
             File.WriteAllText(settingsPath, first.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
@@ -248,7 +247,124 @@ public sealed partial class InstallerTests
         Assert.Equal(0, exitCode);
     }
 
-    private static int RunScript(params string[] scriptArguments)
+    [Fact]
+    public void Installer_script_has_utf8_bom_so_polish_diacritics_render_correctly()
+    {
+        var bytes = File.ReadAllBytes(IssPath);
+        Assert.True(
+            bytes.Length >= 3 && bytes[0] == 0xEF && bytes[1] == 0xBB && bytes[2] == 0xBF,
+            "MusicSyncServer.iss must start with a UTF-8 BOM (EF BB BF) so Inno Setup decodes Polish letters cleanly on any locale.");
+    }
+
+    [Fact]
+    public void Installer_configures_english_default_and_polish_with_ui_language_detection()
+    {
+        Assert.Contains("LanguageDetectionMethod=uilanguage", Iss, StringComparison.Ordinal);
+
+        var englishIndex = Iss.IndexOf("Name: \"english\"; MessagesFile: \"compiler:Default.isl\"", StringComparison.Ordinal);
+        var polishIndex = Iss.IndexOf("Name: \"polish\"; MessagesFile: \"compiler:Languages\\Polish.isl\"", StringComparison.Ordinal);
+
+        Assert.True(englishIndex >= 0, "Missing English language entry in [Languages].");
+        Assert.True(polishIndex > englishIndex, "English must come first as default, followed by Polish.");
+    }
+
+    [Fact]
+    public void Installer_defines_every_custom_message_in_both_english_and_polish()
+    {
+        var customSectionStart = Iss.IndexOf("[CustomMessages]", StringComparison.Ordinal);
+        Assert.True(customSectionStart >= 0, "Missing [CustomMessages] section.");
+        var customSectionEnd = Iss.IndexOf("\n[", customSectionStart + 1, StringComparison.Ordinal);
+        var customSection = customSectionEnd >= 0 ? Iss[customSectionStart..customSectionEnd] : Iss[customSectionStart..];
+
+        var englishMessages = new Dictionary<string, string>(StringComparer.Ordinal);
+        var polishMessages = new Dictionary<string, string>(StringComparer.Ordinal);
+        foreach (Match match in CustomMessageRegex().Matches(customSection))
+        {
+            var lang = match.Groups["lang"].Value;
+            var key = match.Groups["key"].Value;
+            var value = match.Groups["value"].Value;
+
+            if (lang == "english")
+            {
+                englishMessages[key] = value;
+            }
+            else if (lang == "polish")
+            {
+                polishMessages[key] = value;
+            }
+        }
+
+        Assert.NotEmpty(englishMessages);
+
+        var missingInPolish = englishMessages.Keys.Except(polishMessages.Keys, StringComparer.Ordinal).OrderBy(k => k).ToArray();
+        Assert.True(missingInPolish.Length == 0, $"Missing Polish custom messages: {string.Join(", ", missingInPolish)}");
+
+        var missingInEnglish = polishMessages.Keys.Except(englishMessages.Keys, StringComparer.Ordinal).OrderBy(k => k).ToArray();
+        Assert.True(missingInEnglish.Length == 0, $"Missing English custom messages: {string.Join(", ", missingInEnglish)}");
+
+        foreach (var (key, value) in englishMessages)
+        {
+            Assert.False(string.IsNullOrWhiteSpace(value), $"Empty English custom message '{key}'.");
+            Assert.False(string.IsNullOrWhiteSpace(polishMessages[key]), $"Empty Polish custom message '{key}'.");
+        }
+
+        var referencedKeys = CustomMessageReferenceRegex()
+            .Matches(Iss)
+            .Select(m => m.Groups["key"].Value)
+            .Distinct(StringComparer.Ordinal);
+        foreach (var key in referencedKeys)
+        {
+            Assert.True(englishMessages.ContainsKey(key), $"Referenced custom message '{{cm:{key}}}' is missing in English.");
+            Assert.True(polishMessages.ContainsKey(key), $"Referenced custom message '{{cm:{key}}}' is missing in Polish.");
+        }
+    }
+
+    [Fact]
+    public void Installer_passes_active_language_to_first_run_script_and_script_translates_warnings()
+    {
+        Assert.Contains("'-Language ' + ActiveLanguage", Iss.Replace("' -Language ' + ActiveLanguage", "'-Language ' + ActiveLanguage", StringComparison.Ordinal), StringComparison.Ordinal);
+        Assert.Contains("[string]$Language", FirstRun, StringComparison.Ordinal);
+
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var tempDirectory = Path.Combine(Path.GetTempPath(), "musicsync-installer-i18n-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDirectory);
+        try
+        {
+            var settingsPath = Path.Combine(tempDirectory, "appsettings.Local.json");
+            var fakeExecutable = Path.Combine(tempDirectory, "MusicSyncServer.exe");
+            File.WriteAllText(fakeExecutable, string.Empty);
+            File.WriteAllText(settingsPath, "[]");
+
+            var (_, enOut, _) = RunScriptCapture(
+                "-ExecutablePath", fakeExecutable,
+                "-SettingsPath", settingsPath,
+                "-Language", "english",
+                "-SkipAutostart",
+                "-SkipLaunch");
+            Assert.Contains("does not contain a JSON object", enOut, StringComparison.Ordinal);
+
+            var (_, plOut, _) = RunScriptCapture(
+                "-ExecutablePath", fakeExecutable,
+                "-SettingsPath", settingsPath,
+                "-Language", "polish",
+                "-SkipAutostart",
+                "-SkipLaunch");
+            Assert.Contains("nie zawiera obiektu JSON", plOut, StringComparison.Ordinal);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    private static int RunScript(params string[] scriptArguments) =>
+        RunScriptCapture(scriptArguments).ExitCode;
+
+    private static (int ExitCode, string StdOut, string StdErr) RunScriptCapture(params string[] scriptArguments)
     {
         var powershell = Path.Combine(
             Environment.GetFolderPath(Environment.SpecialFolder.System),
@@ -282,11 +398,11 @@ public sealed partial class InstallerTests
         var stderr = process.StandardError.ReadToEnd();
         process.WaitForExit();
 
-        // Kod 2 to umówiony wynik „program się nie zgłosił” (-SignalOnly); każdy inny niezerowy to błąd skryptu.
+        // Exit code 2 means "tray app did not signal in time" (-SignalOnly); any other non-zero code is a script failure.
         Assert.True(
             process.ExitCode is 0 or 2,
             $"Skrypt pierwszego uruchomienia zwrócił {process.ExitCode}.\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
-        return process.ExitCode;
+        return (process.ExitCode, stdout, stderr);
     }
 
     private static string FindRepositoryRoot()
@@ -304,4 +420,10 @@ public sealed partial class InstallerTests
 
     [GeneratedRegex("^[A-HJ-NP-Z2-9]{4}(-[A-HJ-NP-Z2-9]{4}){5}$")]
     private static partial Regex ApiKeyRegex();
+
+    [GeneratedRegex(@"^(?<lang>english|polish)\.(?<key>[A-Za-z0-9_]+)=(?<value>.*)$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex CustomMessageRegex();
+
+    [GeneratedRegex(@"\{cm:(?<key>[A-Za-z0-9_]+)\}|CustomMessage\('(?<key>[A-Za-z0-9_]+)'\)", RegexOptions.CultureInvariant)]
+    private static partial Regex CustomMessageReferenceRegex();
 }
