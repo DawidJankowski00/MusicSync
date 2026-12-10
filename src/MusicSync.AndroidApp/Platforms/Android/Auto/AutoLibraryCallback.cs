@@ -6,6 +6,8 @@ using MusicSync.AndroidApp.Services.Player;
 using static AndroidX.Media3.Session.MediaLibraryService;
 using Media3MediaMetadata = AndroidX.Media3.Common.MediaMetadata;
 
+using MusicSync.AndroidApp.Resources.Strings;
+
 namespace MusicSync.AndroidApp.Auto;
 
 /// <summary>
@@ -42,7 +44,7 @@ internal sealed class AutoLibraryCallback : Java.Lang.Object, MediaLibrarySessio
     /// </summary>
     public MediaSession.ConnectionResult OnConnect(MediaSession? session, MediaSession.ControllerInfo? controller)
     {
-        Android.Util.Log.Debug(LogTag, $"Połączenie kontrolera: {controller?.PackageName}");
+        Android.Util.Log.Debug(LogTag, $"Controller connected: {controller?.PackageName}");
         return MediaSession.ConnectionResult.Accept(
             MediaSession.ConnectionResult.DefaultSessionAndLibraryCommands!,
             MediaSession.ConnectionResult.DefaultPlayerCommands!)!;
@@ -124,7 +126,7 @@ internal sealed class AutoLibraryCallback : Java.Lang.Object, MediaLibrarySessio
         var first = mediaItems is { Count: > 0 } ? mediaItems[Math.Clamp(startIndex, 0, mediaItems.Count - 1)] : null;
         var mediaId = first?.MediaId;
         var searchQuery = first is null ? null : Media3Jni.RequestMetadataOf(first)?.SearchQuery;
-        Android.Util.Log.Info(LogTag, $"Odtwarzanie z auta: id=„{mediaId}” zapytanie=„{searchQuery}” elementów={mediaItems?.Count ?? 0}");
+        Android.Util.Log.Info(LogTag, $"Auto playback request: id=\"{mediaId}\" query=\"{searchQuery}\" items={mediaItems?.Count ?? 0}");
         return Media3Jni.ToFuture(async () =>
         {
             var library = await LoadLibraryAsync().ConfigureAwait(false);
@@ -133,13 +135,13 @@ internal sealed class AutoLibraryCallback : Java.Lang.Object, MediaLibrarySessio
                 : BrowseTree.ResolvePlay(mediaId, library);
             if (request is null)
             {
-                throw new InvalidOperationException($"Nie ma czego zagrać dla „{mediaId ?? searchQuery}”.");
+                throw new InvalidOperationException($"Nothing playable found for \"{mediaId ?? searchQuery}\".");
             }
 
             var queue = await MainThread.InvokeOnMainThreadAsync(() => _controller.AdoptBrowserPlay(request)).ConfigureAwait(false)
-                ?? throw new InvalidOperationException("Brak plików do odtworzenia na tym telefonie.");
+                ?? throw new InvalidOperationException(Player.NoPlayableFilesOnPhone);
 
-            Android.Util.Log.Info(LogTag, $"Kolejka z auta: {queue.Items.Count} utworów, start {queue.StartIndex}");
+            Android.Util.Log.Info(LogTag, $"Auto queue: {queue.Items.Count} tracks, start {queue.StartIndex}");
             _ = RecordAndRefreshRecentAsync(request, mediaSession as MediaLibrarySession, library);
             return Media3Jni.ItemsWithStartPosition(queue.Items, queue.StartIndex, C.TimeUnset);
         });
@@ -162,7 +164,7 @@ internal sealed class AutoLibraryCallback : Java.Lang.Object, MediaLibrarySessio
         }
         catch (Exception ex)
         {
-            Android.Util.Log.Warn(LogTag, $"Odświeżenie „Ostatnio odtwarzanych”: {ex.Message}");
+            Android.Util.Log.Warn(LogTag, $"Refresh of Recently played failed: {ex.Message}");
         }
     }
 

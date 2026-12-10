@@ -1,6 +1,9 @@
 using System.Collections.ObjectModel;
 using MusicSync.AndroidApp.Services.Player;
 
+using MusicSync.AndroidApp.Localization;
+using MusicSync.AndroidApp.Resources.Strings;
+
 namespace MusicSync.AndroidApp.ViewModels;
 
 public enum PlayerHomeFilter
@@ -126,7 +129,7 @@ public sealed class PlayerHomeViewModel : PlayerObservable
         }
         catch (Exception ex)
         {
-            _dispatch(() => StatusMessage = $"Nie udało się wczytać biblioteki: {ex.Message}");
+            _dispatch(() => StatusMessage = Text.Format(Player.LibraryLoadFailed, ex.Message));
         }
         finally
         {
@@ -146,7 +149,7 @@ public sealed class PlayerHomeViewModel : PlayerObservable
         ArgumentNullException.ThrowIfNull(playlist);
         if (playlist.PlayableTrackCount == 0)
         {
-            StatusMessage = "Brak plików do odtworzenia w tej playliście.";
+            StatusMessage = Player.NoPlayableFilesInPlaylist;
             return;
         }
 
@@ -188,7 +191,7 @@ public sealed class PlayerHomeViewModel : PlayerObservable
     {
         if (!track.IsPlayable)
         {
-            StatusMessage = "Brak pliku tego utworu na telefonie.";
+            StatusMessage = Player.TrackFileMissing;
             return;
         }
 

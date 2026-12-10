@@ -31,7 +31,7 @@ public sealed class MediaStoreTrackFileResolver : ITrackFileResolver
         ArgumentNullException.ThrowIfNull(resolver);
 
         var collection = MediaStore.Audio.Media.GetContentUri(MediaStore.VolumeExternal)
-            ?? throw new InvalidOperationException("MediaStore nie udostępnia kolekcji audio.");
+            ?? throw new InvalidOperationException("MediaStore does not expose an audio collection.");
         var relativePath = MediaStoreNames.BuildRelativePath(LibraryIndex.DefaultLibrarySubfolder);
         string[] projection =
         [

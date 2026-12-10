@@ -74,7 +74,7 @@ public sealed class JsonPlaybackHistoryStore : IPlaybackHistoryStore
         ArgumentException.ThrowIfNullOrWhiteSpace(filePath);
         if (maxEntries <= 0)
         {
-            throw new ArgumentOutOfRangeException(nameof(maxEntries), "Limit historii musi być większy od zera.");
+            throw new ArgumentOutOfRangeException(nameof(maxEntries), "History limit must be positive.");
         }
 
         _filePath = filePath;
@@ -140,7 +140,7 @@ public sealed class JsonPlaybackHistoryStore : IPlaybackHistoryStore
     {
         ArgumentNullException.ThrowIfNull(playlist);
 
-        var subtitle = $"{playlist.PlayableTrackCount} utworów";
+        var subtitle = BrowseTree.TrackCountLabel(playlist.PlayableTrackCount);
         var entry = new PlaybackHistoryEntry(
             PlaybackHistoryItemKind.Playlist,
             playlist.Id,

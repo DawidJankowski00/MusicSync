@@ -1,5 +1,6 @@
 using MusicSync.AndroidApp.Services;
 using MusicSync.AndroidApp.Services.Player;
+using MusicSync.AndroidApp.Tests.Localization;
 
 namespace MusicSync.AndroidApp.Tests.Player;
 
@@ -30,13 +31,20 @@ public sealed class BrowseTreeTests
         var children = BrowseTree.GetChildren(BrowseTree.RootId, Library(), [])!;
 
         Assert.Equal([BrowseTree.RecentId, BrowseTree.PlaylistsId, BrowseTree.AllTracksId], children.Select(c => c.MediaId));
-        Assert.Equal([BrowseTree.RecentTitle, BrowseTree.PlaylistsTitle, PlayerLibrary.AllTracksPlaylistName], children.Select(c => c.Title));
+        Assert.Equal(["Recently played", "Playlists", "All tracks"], children.Select(c => c.Title));
         Assert.All(children, c => Assert.True(c.IsBrowsable));
         Assert.False(children[0].IsPlayable);
         Assert.False(children[1].IsPlayable);
-        // „Wszystkie utwory” można też od razu zagrać.
+        // "All tracks" is also playable immediately.
         Assert.True(children[2].IsPlayable);
-        Assert.Equal("3 utwory", children[2].Subtitle);
+        Assert.Equal("3 tracks", children[2].Subtitle);
+
+        using (new UiCultureScope("pl-PL"))
+        {
+            var polishChildren = BrowseTree.GetChildren(BrowseTree.RootId, Library(), [])!;
+            Assert.Equal(["Ostatnio odtwarzane", "Playlisty", "Wszystkie utwory"], polishChildren.Select(c => c.Title));
+            Assert.Equal("Ostatnio odtwarzane", BrowseTree.GetItem(BrowseTree.RecentId, Library(), [])!.Title);
+        }
     }
 
     [Fact]
@@ -47,10 +55,10 @@ public sealed class BrowseTreeTests
         Assert.Equal(["Biegowe", "Pusta"], playlists.Select(p => p.Title));
         Assert.Equal(BrowseTree.PlaylistNodeId(Running), playlists[0].MediaId);
         Assert.True(playlists[0].IsPlayable);
-        Assert.Equal("2 utwory", playlists[0].Subtitle);
+        Assert.Equal("2 tracks", playlists[0].Subtitle);
         Assert.True(playlists[1].IsBrowsable);
         Assert.False(playlists[1].IsPlayable);
-        Assert.Equal("0 utworów", playlists[1].Subtitle);
+        Assert.Equal("0 tracks", playlists[1].Subtitle);
     }
 
     [Fact]
@@ -162,7 +170,7 @@ public sealed class BrowseTreeTests
         Assert.Equal("Akord", track.Title);
         Assert.Equal(Running, track.Playlist!.Id);
 
-        Assert.Equal(BrowseTree.RecentTitle, BrowseTree.GetItem(BrowseTree.RecentId, library, [])!.Title);
+        Assert.Equal("Recently played", BrowseTree.GetItem(BrowseTree.RecentId, library, [])!.Title);
         Assert.Same(BrowseTree.Root, BrowseTree.GetItem(BrowseTree.RootId, library, []));
     }
 
@@ -206,6 +214,22 @@ public sealed class BrowseTreeTests
     }
 
     [Theory]
+    [InlineData(0, "0 tracks")]
+    [InlineData(1, "1 track")]
+    [InlineData(2, "2 tracks")]
+    [InlineData(4, "4 tracks")]
+    [InlineData(5, "5 tracks")]
+    [InlineData(12, "12 tracks")]
+    [InlineData(14, "14 tracks")]
+    [InlineData(22, "22 tracks")]
+    [InlineData(112, "112 tracks")]
+    [InlineData(123, "123 tracks")]
+    public void Track_count_label_uses_english_plural_forms(int count, string expected)
+    {
+        Assert.Equal(expected, BrowseTree.TrackCountLabel(count));
+    }
+
+    [Theory]
     [InlineData(0, "0 utworów")]
     [InlineData(1, "1 utwór")]
     [InlineData(2, "2 utwory")]
@@ -218,6 +242,7 @@ public sealed class BrowseTreeTests
     [InlineData(123, "123 utwory")]
     public void Track_count_label_uses_polish_plural_forms(int count, string expected)
     {
+        using var _ = new UiCultureScope("pl-PL");
         Assert.Equal(expected, BrowseTree.TrackCountLabel(count));
     }
 

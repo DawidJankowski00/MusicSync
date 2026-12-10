@@ -2,6 +2,9 @@ using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using MusicSync.AndroidApp.Services.Player;
 
+using MusicSync.AndroidApp.Localization;
+using MusicSync.AndroidApp.Resources.Strings;
+
 namespace MusicSync.AndroidApp.ViewModels;
 
 /// <summary>Wspólna podstawa view-modeli odtwarzacza (INotifyPropertyChanged bez MAUI).</summary>
@@ -43,13 +46,13 @@ public static class PlayerFormat
     {
         if (count == 1)
         {
-            return "1 utwór";
+            return Text.Format(Player.TrackCountOne, count);
         }
 
         var last = count % 10;
         var lastTwo = count % 100;
         var few = last is >= 2 and <= 4 && lastTwo is not (>= 12 and <= 14);
-        return few ? $"{count} utwory" : $"{count} utworów";
+        return few ? Text.Format(Player.TrackCountFew, count) : Text.Format(Player.TrackCountMany, count);
     }
 
     /// <summary>Czas utworu jako <c>m:ss</c> albo pusty tekst, gdy nieznany.</summary>
@@ -72,14 +75,16 @@ public static class PlayerFormat
         }
 
         var hours = (int)total.TotalHours;
-        return hours > 0 ? $"{hours} godz. {total.Minutes} min" : $"{Math.Max(1, total.Minutes)} min";
+        return hours > 0
+            ? Text.Format(Player.DurationHoursMinutes, hours, total.Minutes)
+            : Text.Format(Player.DurationMinutes, Math.Max(1, total.Minutes));
     }
 
     public static string Greeting(int hour) => hour switch
     {
-        >= 5 and < 10 => "Dzień dobry",
-        >= 10 and < 18 => "Miłego dnia",
-        _ => "Dobry wieczór"
+        >= 5 and < 10 => Player.GreetingMorning,
+        >= 10 and < 18 => Player.GreetingDay,
+        _ => Player.GreetingEvening
     };
 }
 

@@ -1,6 +1,9 @@
 using System.Collections.ObjectModel;
 using MusicSync.AndroidApp.Services.Player;
 
+using MusicSync.AndroidApp.Localization;
+using MusicSync.AndroidApp.Resources.Strings;
+
 namespace MusicSync.AndroidApp.ViewModels;
 
 /// <summary>
@@ -100,7 +103,7 @@ public sealed class PlaylistDetailViewModel : PlayerObservable
         }
         catch (Exception ex)
         {
-            _dispatch(() => StatusMessage = $"Nie udało się wczytać playlisty: {ex.Message}");
+            _dispatch(() => StatusMessage = Text.Format(Player.PlaylistLoadFailed, ex.Message));
         }
     }
 
@@ -131,7 +134,7 @@ public sealed class PlaylistDetailViewModel : PlayerObservable
 
         if (!item.IsPlayable)
         {
-            StatusMessage = "Brak pliku tego utworu na telefonie.";
+            StatusMessage = Player.TrackFileMissing;
             return;
         }
 
@@ -148,7 +151,7 @@ public sealed class PlaylistDetailViewModel : PlayerObservable
 
         if (_playlist.PlayableTrackCount == 0)
         {
-            StatusMessage = "Brak plików do odtworzenia w tej playliście.";
+            StatusMessage = Player.NoPlayableFilesInPlaylist;
             return;
         }
 

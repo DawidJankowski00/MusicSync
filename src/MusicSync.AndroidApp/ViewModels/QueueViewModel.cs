@@ -1,6 +1,9 @@
 using System.Collections.ObjectModel;
 using MusicSync.AndroidApp.Services.Player;
 
+using MusicSync.AndroidApp.Localization;
+using MusicSync.AndroidApp.Resources.Strings;
+
 namespace MusicSync.AndroidApp.ViewModels;
 
 /// <summary>Pozycja kolejki odtwarzania zachowująca swój oryginalny indeks w <see cref="PlaybackStatus.Queue"/>.</summary>
@@ -121,7 +124,7 @@ public sealed class QueueViewModel : PlayerObservable
             }
 
             CurrentItem = null;
-            Subtitle = "Kolejka jest pusta";
+            Subtitle = Player.QueueEmpty;
             RaiseUpcomingFlagsIfChanged(hadUpcoming, hadNoUpcoming);
             return;
         }
@@ -165,10 +168,10 @@ public sealed class QueueViewModel : PlayerObservable
 
         Subtitle = Upcoming.Count == 0
             ? status.Repeat == PlaybackRepeatMode.Playlist
-                ? "Powtarzanie playlisty"
-                : "Koniec kolejki"
+                ? Player.QueueRepeatPlaylist
+                : Player.QueueEnd
             : status.Shuffle
-                ? $"Losowo · {FormatRemaining(Upcoming.Count)}"
+                ? Text.Format(Player.QueueShufflePrefix, FormatRemaining(Upcoming.Count))
                 : FormatRemaining(Upcoming.Count);
 
         RaiseUpcomingFlagsIfChanged(hadUpcoming, hadNoUpcoming);
@@ -245,8 +248,8 @@ public sealed class QueueViewModel : PlayerObservable
 
     private static string FormatRemaining(int count) => count switch
     {
-        1 => "1 kolejny utwór",
-        _ when count % 10 is >= 2 and <= 4 && count % 100 is not (>= 12 and <= 14) => $"{count} kolejne utwory",
-        _ => $"{count} kolejnych utworów"
+        1 => Text.Format(Player.QueueRemainingOne, count),
+        _ when count % 10 is >= 2 and <= 4 && count % 100 is not (>= 12 and <= 14) => Text.Format(Player.QueueRemainingFew, count),
+        _ => Text.Format(Player.QueueRemainingMany, count)
     };
 }

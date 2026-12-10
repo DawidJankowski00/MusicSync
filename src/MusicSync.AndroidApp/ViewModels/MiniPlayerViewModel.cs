@@ -1,5 +1,8 @@
 using MusicSync.AndroidApp.Services.Player;
 
+using MusicSync.AndroidApp.Localization;
+using MusicSync.AndroidApp.Resources.Strings;
+
 namespace MusicSync.AndroidApp.ViewModels;
 
 /// <summary>
@@ -81,7 +84,7 @@ public sealed class MiniPlayerViewModel : PlayerObservable
     /// <summary>Znak na przycisku: pauza podczas grania, trójkąt gdy wstrzymane.</summary>
     public string PlayPauseGlyph => _isPlaying ? "\u23F8\uFE0E" : "\u25B6\uFE0E";
 
-    public string PlayPauseDescription => _isPlaying ? "Wstrzymaj" : "Wznów";
+    public string PlayPauseDescription => _isPlaying ? Player.PauseAction : Player.ResumeAction;
 
     /// <summary>Postęp utworu 0–1 (0, gdy czas trwania nieznany).</summary>
     public double Progress
@@ -120,7 +123,7 @@ public sealed class MiniPlayerViewModel : PlayerObservable
         private set => SetProperty(ref _isExternalAudioOutput, value);
     }
 
-    public string AudioOutputDescription => $"Wyjście dźwięku: {AudioOutputName}";
+    public string AudioOutputDescription => Text.Format(Player.AudioOutputDescriptionFormat, AudioOutputName);
 
     public Task TogglePlayPauseAsync() => _controller.TogglePlayPauseAsync();
 

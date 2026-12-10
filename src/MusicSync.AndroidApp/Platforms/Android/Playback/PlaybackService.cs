@@ -71,7 +71,7 @@ public sealed class PlaybackService : MediaLibraryService
         }
         catch (Exception ex)
         {
-            AndroidLog.Warn(LogTag, $"Zapis kolejki przy zamykaniu usługi: {ex.Message}");
+            AndroidLog.Warn(LogTag, $"Saving queue on service destroy: {ex.Message}");
         }
 
         if (_session is not null)

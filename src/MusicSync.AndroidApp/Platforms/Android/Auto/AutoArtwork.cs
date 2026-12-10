@@ -45,7 +45,7 @@ internal sealed class AutoArtwork
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             // Okładka to dodatek: bez niej lista w aucie i tak działa.
-            Android.Util.Log.Warn(AutoLibraryCallback.LogTag, $"Okładka dla Android Auto: {ex.Message}");
+            Android.Util.Log.Warn(AutoLibraryCallback.LogTag, $"Android Auto cover art: {ex.Message}");
             return null;
         }
 

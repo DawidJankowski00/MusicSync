@@ -116,7 +116,7 @@ public sealed class AndroidAudioOutputPlatform : IAudioOutputPlatform, IDisposab
         }
         catch (Exception ex)
         {
-            AndroidLog.Warn(LogTag, $"Błąd otwarcia systemowego okna wyjścia audio: {ex.Message}");
+            AndroidLog.Warn(LogTag, $"Failed to open system audio output sheet: {ex.Message}");
             return false;
         }
     }
@@ -160,7 +160,7 @@ public sealed class AndroidAudioOutputPlatform : IAudioOutputPlatform, IDisposab
         }
         catch (Exception ex)
         {
-            AndroidLog.Warn(LogTag, $"MediaRouter niedostępny: {ex.Message}");
+            AndroidLog.Warn(LogTag, $"MediaRouter unavailable: {ex.Message}");
         }
     }
 

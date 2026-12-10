@@ -1,18 +1,19 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:strings="clr-namespace:MusicSync.AndroidApp.Resources.Strings"
              xmlns:views="clr-namespace:MusicSync.AndroidApp.Views"
              xmlns:vm="clr-namespace:MusicSync.AndroidApp.ViewModels"
              xmlns:playback="clr-namespace:MusicSync.AndroidApp.Playback"
              x:Class="MusicSync.AndroidApp.Views.PlayerPage"
              x:DataType="vm:PlayerHomeViewModel"
-             Title="Odtwarzacz"
+             Title="{x:Static strings:Common.TabPlayer}"
              Shell.NavBarIsVisible="False"
              BackgroundColor="{StaticResource PageBackground}">
 
     <Grid RowDefinitions="Auto,Auto,Auto,*" Padding="16,12,16,0" RowSpacing="12">
 
-        <!-- Nagłówek: powitanie zależne od pory dnia i ikona wyszukiwania -->
+        <!-- Header: time-of-day greeting and search icon -->
         <Grid Grid.Row="0" ColumnDefinitions="*,Auto">
             <Label Text="{Binding Greeting}"
                    TextColor="{StaticResource TextPrimary}"
@@ -29,10 +30,10 @@
                     HeightRequest="48"
                     Padding="0"
                     CornerRadius="24"
-                    SemanticProperties.Description="Szukaj w bibliotece" />
+                    SemanticProperties.Description="{x:Static strings:Player.SearchInLibrary}" />
         </Grid>
 
-        <!-- Zgoda na dostęp do muzyki (MS-51): pliki z poprzedniej instalacji; odmowa nie blokuje odtwarzacza. -->
+        <!-- Music access permission (MS-51): files from previous installs; denial does not block the player. -->
         <Border x:Name="MediaPermissionBanner"
                 Grid.Row="1"
                 x:DataType="playback:MediaPermissionPrompt"
@@ -46,17 +47,17 @@
                        TextColor="{StaticResource TextSecondary}"
                        FontSize="14"
                        LineBreakMode="WordWrap" />
-                <Button Text="Zezwól na dostęp do muzyki"
+                <Button Text="{x:Static strings:Player.AllowMusicAccess}"
                         Clicked="OnMediaPermissionRetryClicked"
                         HorizontalOptions="Start"
                         Padding="18,10"
-                        SemanticProperties.Hint="Prosi o zgodę na odczyt plików muzyki z Music/MusicSync" />
+                        SemanticProperties.Hint="{x:Static strings:Player.AllowMusicAccessHint}" />
             </VerticalStackLayout>
         </Border>
 
         <!-- Filtry -->
         <HorizontalStackLayout Grid.Row="2" Spacing="8" IsVisible="{Binding HasContent}">
-            <Button Text="Playlisty"
+            <Button Text="{x:Static strings:Player.Playlists}"
                     Clicked="OnPlaylistsFilterClicked"
                     CornerRadius="18"
                     HeightRequest="36"
@@ -71,7 +72,7 @@
                     </DataTrigger>
                 </Button.Triggers>
             </Button>
-            <Button Text="Utwory"
+            <Button Text="{x:Static strings:Player.Tracks}"
                     Clicked="OnTracksFilterClicked"
                     CornerRadius="18"
                     HeightRequest="36"
@@ -116,20 +117,20 @@
                                    FontSize="44"
                                    TextColor="{StaticResource Primary}"
                                    HorizontalTextAlignment="Center" />
-                            <Label Text="Brak pobranych playlist — dodaj pierwszą"
+                            <Label Text="{x:Static strings:Player.EmptyLibraryMessage}"
                                    TextColor="{StaticResource TextSecondary}"
                                    FontSize="15"
                                    HorizontalTextAlignment="Center"
                                    LineBreakMode="WordWrap" />
-                            <Button Text="Dodaj playlistę"
+                            <Button Text="{x:Static strings:Common.TabAddPlaylist}"
                                     Clicked="OnAddPlaylistClicked"
                                     HorizontalOptions="Center"
                                     Padding="24,12"
-                                    SemanticProperties.Hint="Przechodzi do zakładki Dodaj playlistę" />
+                                    SemanticProperties.Hint="{x:Static strings:Player.AddPlaylistHint}" />
                         </VerticalStackLayout>
                     </Border>
 
-                    <!-- Siatka 2×N kafelków -->
+                    <!-- 2×N tile grid -->
                     <FlexLayout Wrap="Wrap"
                                 Direction="Row"
                                 JustifyContent="SpaceBetween"
@@ -170,7 +171,7 @@
 
                     <!-- Ostatnio odtwarzane -->
                     <VerticalStackLayout Spacing="10" IsVisible="{Binding HasRecent}">
-                        <Label Text="Ostatnio odtwarzane"
+                        <Label Text="{x:Static strings:Player.RecentlyPlayed}"
                                TextColor="{StaticResource TextPrimary}"
                                FontSize="20"
                                FontAttributes="Bold" />
@@ -206,7 +207,7 @@
 
                     <!-- Twoje playlisty -->
                     <VerticalStackLayout Spacing="10" IsVisible="{Binding HasPlaylists}">
-                        <Label Text="Twoje playlisty"
+                        <Label Text="{x:Static strings:Player.YourPlaylists}"
                                TextColor="{StaticResource TextPrimary}"
                                FontSize="20"
                                FontAttributes="Bold" />
@@ -241,7 +242,7 @@
                 </VerticalStackLayout>
             </ScrollView>
 
-            <!-- Filtr „Utwory”: wirtualizowana lista wszystkich utworów -->
+            <!-- Tracks filter: virtualized list of all tracks -->
             <CollectionView ItemsSource="{Binding Tracks}"
                             IsVisible="{Binding IsTracksFilter}"
                             SelectionMode="None">

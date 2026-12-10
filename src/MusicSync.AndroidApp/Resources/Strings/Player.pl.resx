@@ -1,0 +1,276 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="1" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SearchInLibrary" xml:space="preserve">
+    <value>Szukaj w bibliotece</value>
+  </data>
+  <data name="AllowMusicAccess" xml:space="preserve">
+    <value>Zezwól na dostęp do muzyki</value>
+  </data>
+  <data name="AllowMusicAccessHint" xml:space="preserve">
+    <value>Prosi o zgodę na odczyt plików muzyki z Music/MusicSync</value>
+  </data>
+  <data name="Playlists" xml:space="preserve">
+    <value>Playlisty</value>
+  </data>
+  <data name="Tracks" xml:space="preserve">
+    <value>Utwory</value>
+  </data>
+  <data name="EmptyLibraryMessage" xml:space="preserve">
+    <value>Brak pobranych playlist — dodaj pierwszą</value>
+  </data>
+  <data name="AddPlaylistHint" xml:space="preserve">
+    <value>Przechodzi do zakładki Dodaj playlistę</value>
+  </data>
+  <data name="RecentlyPlayed" xml:space="preserve">
+    <value>Ostatnio odtwarzane</value>
+  </data>
+  <data name="YourPlaylists" xml:space="preserve">
+    <value>Twoje playlisty</value>
+  </data>
+  <data name="PlaylistNotFound" xml:space="preserve">
+    <value>Nie znaleziono playlisty</value>
+  </data>
+  <data name="PlayButtonWithGlyph" xml:space="preserve">
+    <value>&#x25B6;&#xFE0E;  Odtwarzaj</value>
+  </data>
+  <data name="ShuffleButtonWithGlyph" xml:space="preserve">
+    <value>&#x1F500;&#xFE0E;  Losowo</value>
+  </data>
+  <data name="NowPlayingTitle" xml:space="preserve">
+    <value>Teraz gra</value>
+  </data>
+  <data name="CollapseNowPlaying" xml:space="preserve">
+    <value>Zwiń ekran odtwarzacza</value>
+  </data>
+  <data name="TrackProgress" xml:space="preserve">
+    <value>Postęp utworu</value>
+  </data>
+  <data name="PreviousTrack" xml:space="preserve">
+    <value>Poprzedni utwór</value>
+  </data>
+  <data name="NextTrack" xml:space="preserve">
+    <value>Następny utwór</value>
+  </data>
+  <data name="OpenPlaybackQueue" xml:space="preserve">
+    <value>Otwórz kolejkę odtwarzania</value>
+  </data>
+  <data name="QueueTitle" xml:space="preserve">
+    <value>Kolejka</value>
+  </data>
+  <data name="QueueEmpty" xml:space="preserve">
+    <value>Kolejka jest pusta</value>
+  </data>
+  <data name="QueueNextUp" xml:space="preserve">
+    <value>Następne w kolejce</value>
+  </data>
+  <data name="QueueNoUpcoming" xml:space="preserve">
+    <value>Brak kolejnych utworów w kolejce</value>
+  </data>
+  <data name="SearchTitle" xml:space="preserve">
+    <value>Szukaj</value>
+  </data>
+  <data name="SearchPlaceholder" xml:space="preserve">
+    <value>Playlisty i utwory</value>
+  </data>
+  <data name="SearchNoResults" xml:space="preserve">
+    <value>Brak wyników</value>
+  </data>
+  <data name="AudioOutputTitle" xml:space="preserve">
+    <value>Wyjście dźwięku</value>
+  </data>
+  <data name="AudioOutputClose" xml:space="preserve">
+    <value>Zamknij wybór wyjścia dźwięku</value>
+  </data>
+  <data name="AudioOutputAutoButton" xml:space="preserve">
+    <value>Automatyczne (domyślne systemu)</value>
+  </data>
+  <data name="AudioOutputResetHint" xml:space="preserve">
+    <value>Przywróć automatyczne wyjście dźwięku</value>
+  </data>
+  <data name="TrackCountOne" xml:space="preserve">
+    <value>{0} utwór</value>
+  </data>
+  <data name="TrackCountFew" xml:space="preserve">
+    <value>{0} utwory</value>
+  </data>
+  <data name="TrackCountMany" xml:space="preserve">
+    <value>{0} utworów</value>
+  </data>
+  <data name="DurationHoursMinutes" xml:space="preserve">
+    <value>{0} godz. {1} min</value>
+  </data>
+  <data name="DurationMinutes" xml:space="preserve">
+    <value>{0} min</value>
+  </data>
+  <data name="GreetingMorning" xml:space="preserve">
+    <value>Dzień dobry</value>
+  </data>
+  <data name="GreetingDay" xml:space="preserve">
+    <value>Miłego dnia</value>
+  </data>
+  <data name="GreetingEvening" xml:space="preserve">
+    <value>Dobry wieczór</value>
+  </data>
+  <data name="PauseAction" xml:space="preserve">
+    <value>Wstrzymaj</value>
+  </data>
+  <data name="ResumeAction" xml:space="preserve">
+    <value>Wznów</value>
+  </data>
+  <data name="AudioOutputDescriptionFormat" xml:space="preserve">
+    <value>Wyjście dźwięku: {0}</value>
+  </data>
+  <data name="QueueButtonCount" xml:space="preserve">
+    <value>Kolejka ({0})</value>
+  </data>
+  <data name="ShuffleOn" xml:space="preserve">
+    <value>Losowo: włączone</value>
+  </data>
+  <data name="ShuffleOff" xml:space="preserve">
+    <value>Losowo: wyłączone</value>
+  </data>
+  <data name="RepeatPlaylist" xml:space="preserve">
+    <value>Powtarzaj playlistę</value>
+  </data>
+  <data name="QueueRepeatPlaylist" xml:space="preserve">
+    <value>Powtarzanie playlisty</value>
+  </data>
+  <data name="RepeatTrack" xml:space="preserve">
+    <value>Powtarzaj utwór</value>
+  </data>
+  <data name="RepeatOff" xml:space="preserve">
+    <value>Powtarzanie wyłączone</value>
+  </data>
+  <data name="NothingPlaying" xml:space="preserve">
+    <value>Nic nie gra</value>
+  </data>
+  <data name="SourcePlayingTrack" xml:space="preserve">
+    <value>Odtwarzanie utworu</value>
+  </data>
+  <data name="SourcePlayingFrom" xml:space="preserve">
+    <value>Odtwarzanie z: {0}</value>
+  </data>
+  <data name="SourcePlayingFromPlaylistNamed" xml:space="preserve">
+    <value>Odtwarzanie z playlisty {0}</value>
+  </data>
+  <data name="SourcePlayingFromPlaylist" xml:space="preserve">
+    <value>Odtwarzanie z playlisty</value>
+  </data>
+  <data name="LibraryLoadFailed" xml:space="preserve">
+    <value>Nie udało się wczytać biblioteki: {0}</value>
+  </data>
+  <data name="PlaylistLoadFailed" xml:space="preserve">
+    <value>Nie udało się wczytać playlisty: {0}</value>
+  </data>
+  <data name="NoPlayableFilesInPlaylist" xml:space="preserve">
+    <value>Brak plików do odtworzenia w tej playliście.</value>
+  </data>
+  <data name="TrackFileMissing" xml:space="preserve">
+    <value>Brak pliku tego utworu na telefonie.</value>
+  </data>
+  <data name="QueueEnd" xml:space="preserve">
+    <value>Koniec kolejki</value>
+  </data>
+  <data name="QueueShufflePrefix" xml:space="preserve">
+    <value>Losowo · {0}</value>
+  </data>
+  <data name="QueueRemainingOne" xml:space="preserve">
+    <value>{0} kolejny utwór</value>
+  </data>
+  <data name="QueueRemainingFew" xml:space="preserve">
+    <value>{0} kolejne utwory</value>
+  </data>
+  <data name="QueueRemainingMany" xml:space="preserve">
+    <value>{0} kolejnych utworów</value>
+  </data>
+  <data name="AudioOutputSpeaker" xml:space="preserve">
+    <value>Głośnik</value>
+  </data>
+  <data name="AudioOutputWiredDefault" xml:space="preserve">
+    <value>Słuchawki przewodowe</value>
+  </data>
+  <data name="AudioOutputBluetooth" xml:space="preserve">
+    <value>Bluetooth</value>
+  </data>
+  <data name="AudioOutputUsbDefault" xml:space="preserve">
+    <value>Audio USB</value>
+  </data>
+  <data name="AudioOutputOtherDefault" xml:space="preserve">
+    <value>Inne wyjście</value>
+  </data>
+  <data name="AudioOutputKindSpeaker" xml:space="preserve">
+    <value>Głośnik telefonu</value>
+  </data>
+  <data name="AudioOutputKindWired" xml:space="preserve">
+    <value>Przewodowe</value>
+  </data>
+  <data name="AudioOutputKindUsb" xml:space="preserve">
+    <value>USB</value>
+  </data>
+  <data name="AudioOutputKindOther" xml:space="preserve">
+    <value>Wyjście audio</value>
+  </data>
+  <data name="BrowseRecentTitle" xml:space="preserve">
+    <value>Ostatnio odtwarzane</value>
+  </data>
+  <data name="BrowsePlaylistsTitle" xml:space="preserve">
+    <value>Playlisty</value>
+  </data>
+  <data name="AllTracksPlaylistName" xml:space="preserve">
+    <value>Wszystkie utwory</value>
+  </data>
+  <data name="DefaultPlaylistName" xml:space="preserve">
+    <value>Playlista</value>
+  </data>
+  <data name="MediaPermissionDeniedMessage" xml:space="preserve">
+    <value>Bez zgody na dostęp do muzyki odtwarzacz widzi tylko utwory pobrane w tej instalacji. Utwory z poprzedniej instalacji (Music/MusicSync/All) pojawią się po przyznaniu zgody.</value>
+  </data>
+  <data name="MediaPermissionSettingsMessage" xml:space="preserve">
+    <value>Android nie pokaże już okna zgody. W otwartych ustawieniach wybierz Uprawnienia → Muzyka i dźwięk → Zezwól, a potem wróć do MusicSync.</value>
+  </data>
+  <data name="NoPlayableFilesOnPhone" xml:space="preserve">
+    <value>Brak plików do odtworzenia na tym telefonie.</value>
+  </data>
+  <data name="TrackPlaybackFailed" xml:space="preserve">
+    <value>Nie udało się odtworzyć utworu.</value>
+  </data>
+</root>

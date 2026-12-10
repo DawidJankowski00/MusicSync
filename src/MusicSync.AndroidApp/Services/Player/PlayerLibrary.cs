@@ -1,5 +1,7 @@
 using System.Globalization;
 
+using PlayerStrings = MusicSync.AndroidApp.Resources.Strings.Player;
+
 namespace MusicSync.AndroidApp.Services.Player;
 
 /// <summary>
@@ -173,7 +175,7 @@ public sealed class PlayerPlaylist
 public sealed class PlayerLibrary
 {
     public const string AllTracksPlaylistId = "all-tracks";
-    public const string AllTracksPlaylistName = "Wszystkie utwory";
+    public static string AllTracksPlaylistName => PlayerStrings.AllTracksPlaylistName;
 
     internal static readonly IComparer<string> PolishIgnoreCaseComparer =
         CultureInfo.GetCultureInfo("pl-PL").CompareInfo.GetStringComparer(CompareOptions.IgnoreCase);
@@ -244,6 +246,7 @@ public static class PlayerLibraryBuilder
             resolvedTracks[track.TrackId] = track;
         }
 
+        // Intentionally use the same Polish diacritic-aware collation regardless of UI language so track and playlist ordering stays identical in EN and PL.
         var sortedAllTracks = resolvedTracks.Values
             .OrderBy(t => t.Title, PlayerLibrary.PolishIgnoreCaseComparer)
             .ThenBy(t => t.ArtistsDisplay, PlayerLibrary.PolishIgnoreCaseComparer)
@@ -328,7 +331,7 @@ public static class PlayerLibraryBuilder
             id = entry.Url.Trim();
         }
 
-        var name = string.IsNullOrWhiteSpace(entry.Name) ? "Playlista" : entry.Name.Trim();
+        var name = string.IsNullOrWhiteSpace(entry.Name) ? PlayerStrings.DefaultPlaylistName : entry.Name.Trim();
         return new PlayerPlaylist(
             id: id,
             name: name,
