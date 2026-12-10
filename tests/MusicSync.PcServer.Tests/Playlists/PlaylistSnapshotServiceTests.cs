@@ -85,7 +85,7 @@ public sealed class PlaylistSnapshotServiceTests
 
         var result = service.GetOrStart(SpotdlSaveFixtures.PlaylistUrl);
         Assert.Equal(PlaylistSnapshotState.Failed, result.State);
-        Assert.Equal("Nieoczekiwany błąd serwera przy odczycie playlisty.", result.Error);
+        Assert.Equal("Unexpected server error while reading the playlist.", result.Error);
     }
 
     [Fact]

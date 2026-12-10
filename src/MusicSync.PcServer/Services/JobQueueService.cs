@@ -1,15 +1,19 @@
+using System.Collections.Concurrent;
+using System.Globalization;
 using System.Threading.Channels;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using MusicSync.PcServer.Localization;
 using MusicSync.PcServer.Providers;
+using MusicSync.PcServer.Resources;
 using MusicSync.Shared;
 
 namespace MusicSync.PcServer.Services;
 
 /// <summary>
-/// Kolejkuje zadania pobierania w <see cref="Channel{T}"/> i wykonuje je sekwencyjnie w tle przez <see cref="IDownloadProvider"/>.
+/// Queues download jobs in a <see cref="Channel{T}"/> and runs them one after another in the background through <see cref="IDownloadProvider"/>.
 /// </summary>
 public sealed class JobQueueService : BackgroundService
 {
@@ -18,6 +22,9 @@ public sealed class JobQueueService : BackgroundService
     private readonly JobQueueOptions _options;
     private readonly ILogger<JobQueueService> _logger;
     private readonly Channel<Guid> _channel;
+
+    // Language of the phone that created each queued job; its status texts are written in that language.
+    private readonly ConcurrentDictionary<Guid, CultureInfo> _jobCultures = new();
 
     public JobQueueService(
         JobStateStore stateStore,
@@ -53,6 +60,7 @@ public sealed class JobQueueService : BackgroundService
         var workingDirectory = Path.GetFullPath(Path.Combine(_options.DownloadsDirectory, jobId.ToString("N")));
 
         _stateStore.CreateQueued(jobId, request, workingDirectory);
+        _jobCultures[jobId] = ServerCulture.Current;
 
         try
         {
@@ -61,14 +69,15 @@ public sealed class JobQueueService : BackgroundService
         }
         catch
         {
+            _jobCultures.TryRemove(jobId, out _);
             _stateStore.TryRemove(jobId, out _);
             throw;
         }
     }
 
     /// <summary>
-    /// Czy kolejka ma zadanie oczekujące albo właśnie wykonywane. Automatyczna aktualizacja narzędzi
-    /// czeka z przebiegiem, dopóki ta wartość jest <c>true</c>.
+    /// Whether the queue has a waiting or running job. The automatic tools update
+    /// waits with its run while this value is <c>true</c>.
     /// </summary>
     public bool HasJobInProgress =>
         _stateStore.ListAll().Any(job => job.Status is JobStatus.Queued or JobStatus.Running);
@@ -94,7 +103,7 @@ public sealed class JobQueueService : BackgroundService
             }
             catch (ObjectDisposedException)
             {
-                // Zadanie mogło zakończyć się równolegle; sprzątanie wykona blok finally lub kolejny DELETE.
+                // The job may have finished at the same time; the finally block or the next DELETE cleans up.
             }
 
             return true;
@@ -131,13 +140,15 @@ public sealed class JobQueueService : BackgroundService
             }
             catch (Exception ex)
             {
-                _logger.LogError(ex, "Nieoczekiwany błąd w pętli przetwarzania zadania {JobId}.", jobId);
+                _logger.LogError(ex, "Unexpected error in the processing loop of job {JobId}.", jobId);
             }
         }
     }
 
     private async Task ProcessJobAsync(Guid jobId, CancellationToken stoppingToken)
     {
+        var culture = _jobCultures.TryRemove(jobId, out var jobCulture) ? jobCulture : ServerCulture.English;
+        using var language = ServerCulture.Use(culture);
         using var jobCts = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
 
         if (!_stateStore.TryStartRunning(jobId, jobCts, out var request, out var workingDirectory) ||
@@ -158,12 +169,12 @@ public sealed class JobQueueService : BackgroundService
                     jobId,
                     JobStatus.Failed,
                     totalFiles: 0,
-                    $"Silnik pobierania '{request.Engine}' nie jest zarejestrowany.",
+                    ServerCulture.Format(ServerMessages.EngineNotRegistered, request.Engine),
                     files: []);
                 return;
             }
 
-            // Synchroniczny adapter IProgress zapobiega wyścigom z System.Progress<T> po Complete().
+            // A synchronous IProgress adapter prevents races with System.Progress<T> after Complete().
             var progress = new SynchronousProgress(p => _stateStore.UpdateProgress(jobId, p));
 
             DownloadResult result;
@@ -175,7 +186,7 @@ public sealed class JobQueueService : BackgroundService
                         jobId,
                         JobStatus.Failed,
                         totalFiles: 0,
-                        $"Silnik pobierania '{request.Engine}' nie obsługuje pobierania wybranych utworów (trackIds).",
+                        ServerCulture.Format(ServerMessages.EngineCannotSelectTracks, request.Engine),
                         files: []);
                     return;
                 }
@@ -212,7 +223,7 @@ public sealed class JobQueueService : BackgroundService
                 jobId,
                 JobStatus.Failed,
                 files.Count,
-                "Zadanie zostało anulowane podczas zamykania serwera.",
+                ServerMessages.JobCancelledOnShutdown,
                 files);
             throw;
         }
@@ -223,12 +234,12 @@ public sealed class JobQueueService : BackgroundService
                 jobId,
                 JobStatus.Failed,
                 files.Count,
-                "Zadanie zostało anulowane.",
+                ServerMessages.JobCancelled,
                 files);
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Zadanie {JobId} ({Engine}) zakończyło się nieobsłużonym błędem.", jobId, request.Engine);
+            _logger.LogError(ex, "Job {JobId} ({Engine}) ended with an unhandled error.", jobId, request.Engine);
             var files = await ScanBestEffortAsync(workingDirectory).ConfigureAwait(false);
             _stateStore.TryComplete(jobId, JobStatus.Failed, files.Count, ex.Message, files);
         }
@@ -249,7 +260,7 @@ public sealed class JobQueueService : BackgroundService
                 {
                     _logger.LogWarning(
                         ex,
-                        "Nie udało się usunąć katalogu zadania {JobId}; zadanie pozostaje do ponownego usunięcia.",
+                        "Could not delete the folder of job {JobId}; the job stays for another delete.",
                         jobId);
                     _stateStore.AbortDelete(jobId);
                 }

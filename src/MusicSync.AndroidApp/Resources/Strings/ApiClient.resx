@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ServerAddressEmpty" xml:space="preserve">
+    <value>The PC server address cannot be empty.</value>
+  </data>
+  <data name="ServerAddressInvalid" xml:space="preserve">
+    <value>Invalid PC server address: '{0}'. Expected an http:// or https:// address.</value>
+  </data>
+  <data name="ServerAddressNotSet" xml:space="preserve">
+    <value>The PC server address is not set.</value>
+  </data>
+  <data name="EmptyJobId" xml:space="preserve">
+    <value>The server returned an empty job ID (jobId).</value>
+  </data>
+  <data name="IncompleteSnapshot" xml:space="preserve">
+    <value>The server returned incomplete playlist contents (no address or track list).</value>
+  </data>
+  <data name="CannotConnect" xml:space="preserve">
+    <value>Cannot connect to the PC server ({0}).</value>
+  </data>
+  <data name="Timeout" xml:space="preserve">
+    <value>The PC server did not answer in time.</value>
+  </data>
+  <data name="Unauthorized" xml:space="preserve">
+    <value>Access denied (401): wrong or missing X-Api-Key key.</value>
+  </data>
+  <data name="NotFound" xml:space="preserve">
+    <value>Not found on the PC server (404).</value>
+  </data>
+  <data name="ServerError" xml:space="preserve">
+    <value>PC server error (HTTP {0}).</value>
+  </data>
+  <data name="ServerErrorWithBody" xml:space="preserve">
+    <value>PC server error (HTTP {0}): {1}</value>
+  </data>
+  <data name="EmptyJson" xml:space="preserve">
+    <value>The server returned an empty JSON answer.</value>
+  </data>
+  <data name="InvalidJson" xml:space="preserve">
+    <value>Invalid JSON answer from the PC server: {0}</value>
+  </data>
+  <data name="UnsupportedResponse" xml:space="preserve">
+    <value>Unsupported answer type from the PC server: {0}</value>
+  </data>
+  <data name="ConnectionLost" xml:space="preserve">
+    <value>The connection broke while downloading a file from the PC server ({0}).</value>
+  </data>
+  <data name="ChecksumMismatch" xml:space="preserve">
+    <value>SHA-256 checksum mismatch for file '{0}'.</value>
+  </data>
+</root>

@@ -4,8 +4,9 @@ using System.Text.RegularExpressions;
 namespace MusicSync.Repository.Tests;
 
 /// <summary>
-/// Sprawdza zgodność dokumentacji (README, ARCHITECTURE, SETUP_XIAOMI) z rzeczywistym kodem
-/// endpointów REST oraz konfiguracją <c>appsettings.Local.json</c>.
+/// Keeps the documentation (README, ARCHITECTURE, SETUP_XIAOMI, TESTING_DEVICE, installer README,
+/// THIRD_PARTY_NOTICES) in line with the REST endpoints and <c>appsettings.Local.json</c>, and keeps every
+/// English file and its Polish <c>*.pl.md</c> copy in step.
 /// </summary>
 public sealed partial class DocumentationTests
 {
@@ -23,17 +24,23 @@ public sealed partial class DocumentationTests
             Assert.Contains("PcServer-win-x64.zip", readme, StringComparison.Ordinal);
         }
 
-        var architecture = ReadDoc(Path.Combine("docs", "ARCHITECTURE.md"));
-        Assert.Contains("IDownloadProvider", architecture, StringComparison.Ordinal);
-        Assert.Contains("sequenceDiagram", architecture, StringComparison.Ordinal);
+        foreach (var architecturePath in new[] { "docs/ARCHITECTURE.md", "docs/ARCHITECTURE.pl.md" })
+        {
+            var architecture = ReadDoc(architecturePath);
+            Assert.Contains("IDownloadProvider", architecture, StringComparison.Ordinal);
+            Assert.Contains("sequenceDiagram", architecture, StringComparison.Ordinal);
+        }
 
-        var setupXiaomi = ReadDoc(Path.Combine("docs", "SETUP_XIAOMI.md"));
-        Assert.Contains("Autostart", setupXiaomi, StringComparison.Ordinal);
-        Assert.Contains("Bez ograniczeń", setupXiaomi, StringComparison.Ordinal);
-        Assert.Contains("Tailscale", setupXiaomi, StringComparison.Ordinal);
-        Assert.Contains("Android Auto", setupXiaomi, StringComparison.Ordinal);
-        Assert.Contains("allowBackup", setupXiaomi, StringComparison.Ordinal);
-        Assert.Contains("usesCleartextTraffic", setupXiaomi, StringComparison.Ordinal);
+        foreach (var (setupPath, noRestrictions) in new[] { ("docs/SETUP_XIAOMI.md", "No restrictions"), ("docs/SETUP_XIAOMI.pl.md", "Bez ograniczeń") })
+        {
+            var setupXiaomi = ReadDoc(setupPath);
+            Assert.Contains("Autostart", setupXiaomi, StringComparison.Ordinal);
+            Assert.Contains(noRestrictions, setupXiaomi, StringComparison.Ordinal);
+            Assert.Contains("Tailscale", setupXiaomi, StringComparison.Ordinal);
+            Assert.Contains("Android Auto", setupXiaomi, StringComparison.Ordinal);
+            Assert.Contains("allowBackup", setupXiaomi, StringComparison.Ordinal);
+            Assert.Contains("usesCleartextTraffic", setupXiaomi, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -62,9 +69,9 @@ public sealed partial class DocumentationTests
         var plAdvanced = plReadme.IndexOf("## Dla zaawansowanych", StringComparison.Ordinal);
         var plFirstSection = plReadme.IndexOf("\n## ", StringComparison.Ordinal);
 
-        Assert.True(plInstall >= 0, "README.pl.md musi mieć sekcję „Instalacja w 5 minut”.");
+        Assert.True(plInstall >= 0, "README.pl.md must have the \"Instalacja w 5 minut\" section.");
         Assert.Equal(plFirstSection + 1, plInstall);
-        Assert.True(plAdvanced > plInstall, "Instrukcje konsolowe muszą być niżej, w sekcji „Dla zaawansowanych”.");
+        Assert.True(plAdvanced > plInstall, "README.pl.md: console instructions must be lower, under \"Dla zaawansowanych\".");
 
         var plFiveMinutes = plReadme[plInstall..plReadme.IndexOf("## Jak to działa", plInstall, StringComparison.Ordinal)];
         Assert.Contains("MusicSync-Server-Setup.exe", plFiveMinutes, StringComparison.Ordinal);
@@ -73,7 +80,7 @@ public sealed partial class DocumentationTests
         Assert.Contains("Klucz dostępu", plFiveMinutes, StringComparison.Ordinal);
         Assert.DoesNotContain("```powershell", plFiveMinutes, StringComparison.Ordinal);
 
-        // Odpowiedź właściciela (Q9): bez certyfikatu, ostrzeżenie SmartScreen opisane krok po kroku.
+        // Owner's answer (Q9): no certificate, so the SmartScreen warning is described step by step.
         Assert.Contains("System Windows ochronił ten komputer", plFiveMinutes, StringComparison.Ordinal);
         Assert.Contains("Więcej informacji", plFiveMinutes, StringComparison.Ordinal);
         Assert.Contains("Uruchom mimo to", plFiveMinutes, StringComparison.Ordinal);
@@ -107,23 +114,132 @@ public sealed partial class DocumentationTests
             .ToArray();
     }
 
-    [Fact]
-    public void Setup_guide_describes_find_computer_and_what_to_do_when_nothing_is_found()
+    [Theory]
+    [InlineData("docs/SETUP_XIAOMI.md", "### 3.1. Find Computer on the Network", "### 3.2. The Phone Cannot Find the Computer", "### 3.3. Entering the Address Manually", "same Wi-Fi network")]
+    [InlineData("docs/SETUP_XIAOMI.pl.md", "### 3.1. Znajdź komputer w sieci", "### 3.2. Telefon nie znajduje komputera", "### 3.3. Adres wpisany ręcznie", "tej samej sieci")]
+    public void Setup_guide_describes_find_computer_and_what_to_do_when_nothing_is_found(
+        string document, string findHeading, string notFoundHeading, string manualHeading, string sameNetwork)
     {
-        var setup = ReadDoc(Path.Combine("docs", "SETUP_XIAOMI.md"));
+        var setup = ReadDoc(document);
 
-        Assert.Contains("### 3.1. Znajdź komputer w sieci", setup, StringComparison.Ordinal);
-        Assert.Contains("### 3.2. Telefon nie znajduje komputera", setup, StringComparison.Ordinal);
-        Assert.Contains("### 3.3. Adres wpisany ręcznie", setup, StringComparison.Ordinal);
-        Assert.Contains("tej samej sieci", setup, StringComparison.Ordinal);
+        Assert.Contains(findHeading, setup, StringComparison.Ordinal);
+        Assert.Contains(notFoundHeading, setup, StringComparison.Ordinal);
+        Assert.Contains(manualHeading, setup, StringComparison.Ordinal);
+        Assert.Contains(sameNetwork, setup, StringComparison.Ordinal);
         Assert.Contains("UDP 5223", setup, StringComparison.Ordinal);
         Assert.Contains("Tailscale", setup, StringComparison.Ordinal);
     }
 
+    /// <summary>Every English documentation file that has a Polish copy, as repository-relative paths.</summary>
+    public static TheoryData<string> TranslatedDocuments()
+    {
+        var data = new TheoryData<string>();
+        foreach (var english in EnglishDocumentsWithPolishCopy())
+        {
+            data.Add(english);
+        }
+
+        return data;
+    }
+
+    /// <summary>Every English file with a Polish copy and every Polish copy.</summary>
+    public static TheoryData<string> AllTranslatedDocuments()
+    {
+        var data = new TheoryData<string>();
+        foreach (var english in EnglishDocumentsWithPolishCopy())
+        {
+            data.Add(english);
+            data.Add(PolishCopyOf(english));
+        }
+
+        return data;
+    }
+
+    [Fact]
+    public void Every_document_that_must_be_translated_has_a_polish_copy()
+    {
+        var translated = EnglishDocumentsWithPolishCopy().ToHashSet(StringComparer.Ordinal);
+        string[] required =
+        [
+            "README.md",
+            "THIRD_PARTY_NOTICES.md",
+            "docs/ARCHITECTURE.md",
+            "docs/SETUP_XIAOMI.md",
+            "docs/TESTING_DEVICE.md",
+            "installer/README.md",
+        ];
+
+        foreach (var document in required)
+        {
+            Assert.True(translated.Contains(document), $"{document} has no Polish copy {PolishCopyOf(document)}.");
+        }
+
+        var orphans = Directory
+            .EnumerateFiles(RepositoryRoot, "*.pl.md", SearchOption.AllDirectories)
+            .Select(RelativePath)
+            .Where(path => !IsIgnoredPath(path))
+            .Where(path => !File.Exists(Path.Combine(RepositoryRoot, EnglishOriginalOf(path))))
+            .ToArray();
+        Assert.True(orphans.Length == 0, $"Polish copies without an English file: {string.Join(", ", orphans)}");
+    }
+
     [Theory]
-    [InlineData("README.md")]
-    [InlineData("README.pl.md")]
-    [InlineData("docs/SETUP_XIAOMI.md")]
+    [MemberData(nameof(TranslatedDocuments))]
+    public void English_and_polish_copies_have_the_same_headings_and_language_links(string english)
+    {
+        var polish = PolishCopyOf(english);
+        var englishText = ReadDoc(english);
+        var polishText = ReadDoc(polish);
+
+        var englishLevels = HeadingLevels(englishText);
+        var polishLevels = HeadingLevels(polishText);
+        Assert.NotEmpty(englishLevels);
+        Assert.True(
+            englishLevels.SequenceEqual(polishLevels),
+            $"{english} has headings [{string.Join(", ", englishLevels)}], {polish} has [{string.Join(", ", polishLevels)}].");
+
+        var englishName = Path.GetFileName(english);
+        var polishName = Path.GetFileName(polish);
+        Assert.Contains($"**English** | [Polski]({polishName})", TopOf(englishText), StringComparison.Ordinal);
+        Assert.Contains($"[English]({englishName}) | **Polski**", TopOf(polishText), StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [MemberData(nameof(AllTranslatedDocuments))]
+    public void Documents_link_to_documents_in_their_own_language(string document)
+    {
+        var path = Path.Combine(RepositoryRoot, document);
+        var directory = Path.GetDirectoryName(path)!;
+        var isPolish = document.EndsWith(".pl.md", StringComparison.Ordinal);
+        var text = ReadDoc(document);
+        var languageLine = TopOf(text);
+
+        foreach (Match link in LocalMarkdownLinkRegex().Matches(text))
+        {
+            if (languageLine.Contains(link.Value, StringComparison.Ordinal))
+            {
+                continue;
+            }
+
+            var target = RelativePath(Path.GetFullPath(Path.Combine(directory, link.Groups["file"].Value)));
+            if (isPolish && !target.EndsWith(".pl.md", StringComparison.Ordinal))
+            {
+                Assert.False(
+                    File.Exists(Path.Combine(RepositoryRoot, PolishCopyOf(target))),
+                    $"{document}: {link.Value} should point to the Polish copy {PolishCopyOf(target)}.");
+            }
+
+            if (!isPolish)
+            {
+                Assert.False(
+                    target.EndsWith(".pl.md", StringComparison.Ordinal),
+                    $"{document}: {link.Value} points to a Polish copy; link the English file.");
+            }
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(AllTranslatedDocuments))]
     public void Every_image_and_local_link_with_an_anchor_points_to_something_that_exists(string document)
     {
         var path = Path.Combine(RepositoryRoot, document.Replace('/', Path.DirectorySeparatorChar));
@@ -133,14 +249,14 @@ public sealed partial class DocumentationTests
         foreach (Match image in ImageRegex().Matches(text))
         {
             var target = Path.GetFullPath(Path.Combine(directory, image.Groups["path"].Value));
-            Assert.True(File.Exists(target), $"{document}: brak obrazu {image.Groups["path"].Value}");
+            Assert.True(File.Exists(target), $"{document}: missing image {image.Groups["path"].Value}");
         }
 
         foreach (Match link in AnchorLinkRegex().Matches(text))
         {
             var file = link.Groups["file"].Value;
             var targetPath = file.Length == 0 ? path : Path.GetFullPath(Path.Combine(directory, file));
-            Assert.True(File.Exists(targetPath), $"{document}: brak pliku {file}");
+            Assert.True(File.Exists(targetPath), $"{document}: missing file {file}");
 
             var anchors = HeadingRegex()
                 .Matches(File.ReadAllText(targetPath))
@@ -148,11 +264,33 @@ public sealed partial class DocumentationTests
                 .ToHashSet(StringComparer.Ordinal);
             Assert.True(
                 anchors.Contains(link.Groups["anchor"].Value),
-                $"{document}: odnośnik {link.Value} nie trafia w żaden nagłówek.");
+                $"{document}: link {link.Value} does not match any heading.");
         }
     }
 
-    /// <summary>Kotwica nagłówka tak jak na GitHubie: małe litery, bez interpunkcji, spacje na myślniki.</summary>
+    [Theory]
+    [MemberData(nameof(AllTranslatedDocuments))]
+    public void Every_screenshot_is_in_the_language_of_the_document(string document)
+    {
+        var text = ReadDoc(document);
+        var isPolish = document.EndsWith(".pl.md", StringComparison.Ordinal);
+        var expected = isPolish ? "-pl.png" : "-en.png";
+
+        foreach (Match image in ImageRegex().Matches(text))
+        {
+            var target = image.Groups["path"].Value;
+            if (!target.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            Assert.True(
+                target.EndsWith(expected, StringComparison.Ordinal),
+                $"{document}: screenshot {target} should be the {(isPolish ? "Polish" : "English")} one (*{expected}).");
+        }
+    }
+
+    /// <summary>A heading anchor as GitHub builds it: lower case, no punctuation, spaces become hyphens.</summary>
     private static string GitHubAnchor(string title)
     {
         var builder = new System.Text.StringBuilder();
@@ -199,7 +337,7 @@ public sealed partial class DocumentationTests
     {
         var readme = ReadDoc(readmeFile);
         var match = AppsettingsBlockRegex().Match(readme);
-        Assert.True(match.Success, $"{readmeFile} musi zawierać blok <!-- config:appsettings.Local.json --> z kodem JSON.");
+        Assert.True(match.Success, $"{readmeFile} must contain a <!-- config:appsettings.Local.json --> block with JSON.");
 
         using var doc = JsonDocument.Parse(match.Groups["json"].Value);
         Assert.True(doc.RootElement.TryGetProperty("Server", out var server));
@@ -212,9 +350,43 @@ public sealed partial class DocumentationTests
     private static string ReadDoc(string relativePath)
     {
         var fullPath = Path.Combine(RepositoryRoot, relativePath);
-        Assert.True(File.Exists(fullPath), $"Brak pliku dokumentacji: {relativePath}");
+        Assert.True(File.Exists(fullPath), $"Missing documentation file: {relativePath}");
         return File.ReadAllText(fullPath);
     }
+
+    private static IEnumerable<string> EnglishDocumentsWithPolishCopy() =>
+        Directory
+            .EnumerateFiles(RepositoryRoot, "*.pl.md", SearchOption.AllDirectories)
+            .Select(RelativePath)
+            .Where(path => !IsIgnoredPath(path))
+            .Select(EnglishOriginalOf)
+            .Where(path => File.Exists(Path.Combine(RepositoryRoot, path)))
+            .OrderBy(path => path, StringComparer.Ordinal);
+
+    private static string PolishCopyOf(string english) => english[..^".md".Length] + ".pl.md";
+
+    private static string EnglishOriginalOf(string polish) => polish[..^".pl.md".Length] + ".md";
+
+    private static string RelativePath(string fullPath) =>
+        Path.GetRelativePath(RepositoryRoot, fullPath).Replace(Path.DirectorySeparatorChar, '/');
+
+    /// <summary>Build output, dependencies and agent folders are not documentation.</summary>
+    private static bool IsIgnoredPath(string relativePath) =>
+        relativePath.Split('/').Any(part =>
+            part.StartsWith('.') || part is "bin" or "obj" or "node_modules" or "build" or "dist");
+
+    /// <summary>The text above the first <c>##</c> section (title and language line).</summary>
+    private static string TopOf(string markdown)
+    {
+        var firstSection = markdown.IndexOf("\n## ", StringComparison.Ordinal);
+        return firstSection < 0 ? markdown : markdown[..firstSection];
+    }
+
+    private static int[] HeadingLevels(string markdown) =>
+        AnyHeadingRegex()
+            .Matches(FencedCodeBlockRegex().Replace(markdown, string.Empty))
+            .Select(m => m.Groups["hashes"].Value.Length)
+            .ToArray();
 
     private static string NormalizeRoute(string route)
     {
@@ -261,4 +433,10 @@ public sealed partial class DocumentationTests
 
     [GeneratedRegex(@"^(?<hashes>#{2,3})\s+.+?$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
     private static partial Regex SectionHeadingRegex();
+
+    [GeneratedRegex(@"^(?<hashes>#{1,6})\s+.+?$", RegexOptions.Multiline | RegexOptions.CultureInvariant)]
+    private static partial Regex AnyHeadingRegex();
+
+    [GeneratedRegex(@"\]\((?<file>(?![a-z]+:)[^)\s#]+\.md)(?:#[^)\s]*)?\)", RegexOptions.CultureInvariant)]
+    private static partial Regex LocalMarkdownLinkRegex();
 }

@@ -85,7 +85,7 @@ public sealed class RetryDownloadTests : IDisposable
         Assert.Equal(SyncJobPhase.Failed, snapshot.Phase);
         Assert.Equal(1, snapshot.FailedFiles);
         Assert.StartsWith("Saved 1, already present 0, errors 1 (of 2). Error: B - Dead.mp3: could not download after 3 attempts (", snapshot.LastMessage, StringComparison.Ordinal);
-        Assert.Contains("Przerwano połączenie", snapshot.LastMessage, StringComparison.Ordinal);
+        Assert.Contains("The connection broke", snapshot.LastMessage, StringComparison.Ordinal);
         Assert.Empty(_server.DeletedJobs);
         Assert.Empty(Directory.EnumerateFileSystemEntries(_tempDir));
     }

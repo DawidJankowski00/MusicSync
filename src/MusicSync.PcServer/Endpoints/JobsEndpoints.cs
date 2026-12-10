@@ -2,10 +2,13 @@ using System.Text.RegularExpressions;
 using MusicSync.PcServer.Services;
 using MusicSync.Shared;
 
+using MusicSync.PcServer.Localization;
+using MusicSync.PcServer.Resources;
+
 namespace MusicSync.PcServer.Endpoints;
 
 /// <summary>
-/// Endpointy REST zarządzania zadaniami pobierania i strumieniowania gotowych plików audio.
+/// REST endpoints that manage download jobs and stream finished audio files.
 /// </summary>
 public static partial class JobsEndpoints
 {
@@ -26,10 +29,10 @@ public static partial class JobsEndpoints
     };
 
     /// <summary>
-    /// Rejestruje endpointy <c>/api/jobs</c>. W żądaniu <c>POST /api/jobs</c> z podanym <c>trackIds</c>
-    /// pole <c>url</c> jest walidowane jako adres <c>http(s)://</c> kontekstu zadania, natomiast serwer
-    /// pobiera wyłącznie wskazane identyfikatory Spotify bez weryfikacji ich przynależności do playlisty
-    /// z <c>url</c> (telefon wyznacza <c>trackIds</c> ze snapshotu playlisty).
+    /// Registers the <c>/api/jobs</c> endpoints. In a <c>POST /api/jobs</c> request with <c>trackIds</c>
+    /// the <c>url</c> field is validated as the job's <c>http(s)://</c> context address, while the server
+    /// downloads only the given Spotify IDs without checking that they belong to the playlist
+    /// at <c>url</c> (the phone takes <c>trackIds</c> from the playlist snapshot).
     /// </summary>
     public static IEndpointRouteBuilder MapJobsEndpoints(this IEndpointRouteBuilder endpoints)
     {
@@ -73,7 +76,7 @@ public static partial class JobsEndpoints
         {
             if (!JobsPathGuard.IsSafeFileName(name))
             {
-                return Results.BadRequest(new { error = "Nieprawidłowa nazwa pliku." });
+                return Results.BadRequest(new { error = ServerMessages.InvalidFileName });
             }
 
             var workingDir = queue.GetJobWorkingDirectory(id);
@@ -84,7 +87,7 @@ public static partial class JobsEndpoints
 
             if (!JobsPathGuard.TryResolveSafeFilePath(workingDir, name!, out var fullPath))
             {
-                return Results.BadRequest(new { error = "Nieprawidłowa ścieżka pliku." });
+                return Results.BadRequest(new { error = ServerMessages.InvalidFilePath });
             }
 
             if (!File.Exists(fullPath))
@@ -111,7 +114,7 @@ public static partial class JobsEndpoints
             {
                 return Results.Conflict(new
                 {
-                    error = "Nie można usunąć katalogu zadania (plik jest w użyciu). Spróbuj ponownie."
+                    error = ServerMessages.JobFolderInUse
                 });
             }
         });
@@ -127,33 +130,33 @@ public static partial class JobsEndpoints
             !Uri.TryCreate(request.Url.Trim(), UriKind.Absolute, out var uri) ||
             (uri.Scheme != Uri.UriSchemeHttp && uri.Scheme != Uri.UriSchemeHttps))
         {
-            errors["url"] = ["Pole 'url' musi być poprawnym adresem http:// lub https://."];
+            errors["url"] = [ServerMessages.UrlMustBeHttp];
         }
 
         if (!Enum.IsDefined(request.Engine))
         {
-            errors["engine"] = ["Nieobsługiwany silnik pobierania."];
+            errors["engine"] = [ServerMessages.UnsupportedEngine];
         }
 
         if (string.IsNullOrWhiteSpace(request.AudioFormat) ||
             !AllowedAudioFormats.Contains(request.AudioFormat.Trim()))
         {
-            errors["audioFormat"] = ["Nieobsługiwany format audio (dozwolone: mp3, m4a, flac, opus, ogg, wav, aac)."];
+            errors["audioFormat"] = [ServerMessages.UnsupportedAudioFormat];
         }
 
         if (request.TrackIds is { } trackIds)
         {
             if (trackIds.Count == 0)
             {
-                errors["trackIds"] = ["Lista 'trackIds' nie może być pusta; pomiń pole lub przekaż null, aby pobrać całą playlistę."];
+                errors["trackIds"] = [ServerMessages.TrackIdsEmpty];
             }
             else if (trackIds.Count > MaxTrackIds)
             {
-                errors["trackIds"] = [$"Lista 'trackIds' może zawierać maksymalnie {MaxTrackIds} utworów w jednym zadaniu."];
+                errors["trackIds"] = [ServerCulture.Format(ServerMessages.TrackIdsTooMany, MaxTrackIds)];
             }
             else if (trackIds.Any(id => string.IsNullOrWhiteSpace(id) || !SpotifyTrackIdRegex().IsMatch(id.Trim())))
             {
-                errors["trackIds"] = ["Każdy identyfikator w 'trackIds' musi być poprawnym 22-znakowym Spotify ID (litery i cyfry)."];
+                errors["trackIds"] = [ServerMessages.TrackIdsInvalid];
             }
         }
 

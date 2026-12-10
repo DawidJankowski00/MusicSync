@@ -63,7 +63,7 @@ public sealed class PlaylistSnapshotParserTests
     {
         var ex = Assert.Throws<PlaylistReadException>(() => PlaylistSnapshotParser.Parse(json, SpotdlSaveFixtures.PlaylistUrl));
 
-        Assert.Contains("identyfikatora Spotify", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("valid Spotify ID", ex.Message, StringComparison.Ordinal);
     }
 
     [Theory]

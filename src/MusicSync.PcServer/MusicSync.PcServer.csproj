@@ -2,10 +2,25 @@
 
   <PropertyGroup>
     <TargetFramework>$(MusicSyncTargetFramework)</TargetFramework>
+    <!-- Texts for the phone (MS-72): English is the neutral language, Polish is a satellite assembly. -->
+    <NeutralLanguage>en</NeutralLanguage>
+    <SatelliteResourceLanguages>pl</SatelliteResourceLanguages>
   </PropertyGroup>
 
   <ItemGroup>
     <ProjectReference Include="..\MusicSync.Shared\MusicSync.Shared.csproj" />
+  </ItemGroup>
+
+  <!-- Resources/ServerMessages.resx gets a strongly typed class MusicSync.PcServer.Resources.ServerMessages. -->
+  <ItemGroup>
+    <EmbeddedResource Update="Resources\ServerMessages.resx">
+      <Generator>MSBuild:Compile</Generator>
+      <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+      <StronglyTypedNamespace>MusicSync.PcServer.Resources</StronglyTypedNamespace>
+      <StronglyTypedClassName>ServerMessages</StronglyTypedClassName>
+      <StronglyTypedFileName>$(IntermediateOutputPath)ServerMessages.Designer.cs</StronglyTypedFileName>
+      <PublicClass>true</PublicClass>
+    </EmbeddedResource>
   </ItemGroup>
 
 </Project>

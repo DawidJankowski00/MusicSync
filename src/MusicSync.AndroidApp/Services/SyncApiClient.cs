@@ -1,15 +1,18 @@
+using System.Globalization;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
+using MusicSync.AndroidApp.Localization;
+using MusicSync.AndroidApp.Resources.Strings;
 using MusicSync.Shared;
 
 namespace MusicSync.AndroidApp.Services;
 
 /// <summary>
-/// Kategoria błędu zgłaszanego przez <see cref="SyncApiClient"/>.
+/// Kind of error raised by <see cref="SyncApiClient"/>.
 /// </summary>
 public enum SyncApiErrorKind
 {
@@ -23,7 +26,7 @@ public enum SyncApiErrorKind
 }
 
 /// <summary>
-/// Czytelny wyjątek warstwy komunikacji HTTP z serwerem PC.
+/// Readable exception of the HTTP communication layer with the PC server; its message is in the app's language.
 /// </summary>
 public sealed class SyncApiException : Exception
 {
@@ -49,7 +52,7 @@ public sealed class SyncApiException : Exception
 }
 
 /// <summary>
-/// Początkowa konfiguracja klienta HTTP serwera PC.
+/// Initial settings of the PC server HTTP client.
 /// </summary>
 public sealed class SyncApiClientOptions
 {
@@ -82,7 +85,7 @@ public interface ISyncApiClient
 }
 
 /// <summary>
-/// Klient HTTP komunikujący się z serwerem PC MusicSync (X-Api-Key, Range, weryfikacja SHA-256).
+/// HTTP client that talks to the MusicSync PC server (X-Api-Key, Range, SHA-256 verification, Accept-Language).
 /// </summary>
 public sealed class SyncApiClient : ISyncApiClient
 {
@@ -120,7 +123,7 @@ public sealed class SyncApiClient : ISyncApiClient
         {
             throw new SyncApiException(
                 SyncApiErrorKind.InvalidConfiguration,
-                "Adres bazowy serwera PC nie może być pusty.");
+                ApiClient.ServerAddressEmpty);
         }
 
         var trimmed = baseUrl.Trim();
@@ -129,7 +132,7 @@ public sealed class SyncApiClient : ISyncApiClient
         {
             throw new SyncApiException(
                 SyncApiErrorKind.InvalidConfiguration,
-                $"Nieprawidłowy adres serwera PC: '{baseUrl}'. Oczekiwano adresu http:// lub https://.");
+                Text.Format(ApiClient.ServerAddressInvalid, baseUrl));
         }
 
         var normalized = parsed.AbsoluteUri.EndsWith('/')
@@ -169,7 +172,7 @@ public sealed class SyncApiClient : ISyncApiClient
         {
             throw new SyncApiException(
                 SyncApiErrorKind.InvalidResponse,
-                "Serwer zwrócił pusty identyfikator zadania (jobId).");
+                ApiClient.EmptyJobId);
         }
 
         return accepted.JobId;
@@ -216,10 +219,10 @@ public sealed class SyncApiClient : ISyncApiClient
     }
 
     /// <summary>
-    /// Jedno zapytanie o skład playlisty (GET /api/playlists/snapshot). Odczyt na PC trwa zwykle dłużej
-    /// niż limit żądania, więc serwer odpowiada 202 z Retry-After, dopóki skład nie jest gotowy — wtedy
-    /// wynik ma <see cref="PlaylistSnapshotPoll.Snapshot"/> = null i wskazuje, po jakim czasie zapytać ponownie.
-    /// 400 i 502 (np. prywatna playlista) dają <see cref="SyncApiException"/> z powodem podanym przez serwer.
+    /// One request for playlist contents (GET /api/playlists/snapshot). Reading on the PC usually takes longer
+    /// than the request timeout, so the server answers 202 with Retry-After until the contents are ready — then
+    /// the result has <see cref="PlaylistSnapshotPoll.Snapshot"/> = null and says after how long to ask again.
+    /// 400 and 502 (e.g. a private playlist) give a <see cref="SyncApiException"/> with the reason from the server.
     /// </summary>
     public async Task<PlaylistSnapshotPoll> GetPlaylistSnapshotAsync(string playlistUrl, CancellationToken cancellationToken = default)
     {
@@ -252,7 +255,7 @@ public sealed class SyncApiClient : ISyncApiClient
         {
             throw new SyncApiException(
                 SyncApiErrorKind.InvalidResponse,
-                "Serwer zwrócił niepełny skład playlisty (brak adresu lub listy utworów).",
+                ApiClient.IncompleteSnapshot,
                 response.StatusCode);
         }
 
@@ -315,7 +318,7 @@ public sealed class SyncApiClient : ISyncApiClient
 
         if (!canResume && destination.CanSeek && destination.Length > 0)
         {
-            // Strumień tylko do zapisu nie pozwala odczytać istniejącego prefiksu do weryfikacji SHA-256 całego pliku.
+            // A write-only stream does not allow reading the existing prefix to verify the SHA-256 of the whole file.
             destination.SetLength(0);
             destination.Seek(0, SeekOrigin.Begin);
         }
@@ -332,7 +335,7 @@ public sealed class SyncApiClient : ISyncApiClient
 
             if (!alreadyComplete && resumeOffset > 0 && response.StatusCode == HttpStatusCode.RequestedRangeNotSatisfiable)
             {
-                // Lokalny plik częściowy jest większy lub niepasujący do zasobu na serwerze — pobieramy od początku.
+                // The local partial file is larger than or does not match the server file — download from the start.
                 response.Dispose();
                 destination.SetLength(0);
                 destination.Seek(0, SeekOrigin.Begin);
@@ -346,7 +349,7 @@ public sealed class SyncApiClient : ISyncApiClient
 
                 if (resumeOffset > 0 && response.StatusCode == HttpStatusCode.OK)
                 {
-                    // Serwer zignorował Range i odesłał cały plik — zaczynamy od początku.
+                    // The server ignored Range and sent the whole file — start from the beginning.
                     destination.SetLength(0);
                     destination.Seek(0, SeekOrigin.Begin);
                     resumeOffset = 0;
@@ -397,6 +400,12 @@ public sealed class SyncApiClient : ISyncApiClient
             .ConfigureAwait(false);
     }
 
+    /// <summary>The app's UI language as sent in <c>Accept-Language</c>: <c>pl</c> or <c>en</c>.</summary>
+    internal static string RequestLanguage() =>
+        string.Equals(CultureInfo.CurrentUICulture.TwoLetterISOLanguageName, "pl", StringComparison.OrdinalIgnoreCase)
+            ? "pl"
+            : "en";
+
     private HttpRequestMessage CreateRequest(HttpMethod method, string relativePath, bool includeApiKey)
     {
         Uri baseUri;
@@ -408,7 +417,7 @@ public sealed class SyncApiClient : ISyncApiClient
             {
                 throw new SyncApiException(
                     SyncApiErrorKind.InvalidConfiguration,
-                    "Adres serwera PC nie został skonfigurowany.");
+                    ApiClient.ServerAddressNotSet);
             }
 
             baseUri = _baseUri;
@@ -417,6 +426,9 @@ public sealed class SyncApiClient : ISyncApiClient
 
         var requestUri = new Uri(baseUri, relativePath);
         var request = new HttpRequestMessage(method, requestUri);
+
+        // The server writes its texts for the phone (errors, job and playlist messages) in the app's language.
+        request.Headers.AcceptLanguage.Add(new StringWithQualityHeaderValue(RequestLanguage()));
 
         if (includeApiKey && !string.IsNullOrEmpty(apiKey))
         {
@@ -439,14 +451,14 @@ public sealed class SyncApiClient : ISyncApiClient
         {
             throw new SyncApiException(
                 SyncApiErrorKind.NetworkError,
-                $"Nie można połączyć się z serwerem PC ({ex.Message}).",
+                Text.Format(ApiClient.CannotConnect, ex.Message),
                 innerException: ex);
         }
         catch (TaskCanceledException ex) when (!cancellationToken.IsCancellationRequested)
         {
             throw new SyncApiException(
                 SyncApiErrorKind.NetworkError,
-                "Przekroczono czas oczekiwania na odpowiedź serwera PC.",
+                ApiClient.Timeout,
                 innerException: ex);
         }
     }
@@ -464,17 +476,17 @@ public sealed class SyncApiClient : ISyncApiClient
         {
             HttpStatusCode.Unauthorized => new SyncApiException(
                 SyncApiErrorKind.Unauthorized,
-                "Odmowa dostępu (401): nieprawidłowy lub brakujący klucz X-Api-Key.",
+                ApiClient.Unauthorized,
                 HttpStatusCode.Unauthorized),
             HttpStatusCode.NotFound => new SyncApiException(
                 SyncApiErrorKind.NotFound,
-                "Nie znaleziono zasobu na serwerze PC (404).",
+                ApiClient.NotFound,
                 HttpStatusCode.NotFound),
             _ => new SyncApiException(
                 SyncApiErrorKind.ServerError,
                 string.IsNullOrWhiteSpace(bodySnippet)
-                    ? $"Błąd serwera PC (HTTP {(int)response.StatusCode})."
-                    : $"Błąd serwera PC (HTTP {(int)response.StatusCode}): {bodySnippet}",
+                    ? Text.Format(ApiClient.ServerError, (int)response.StatusCode)
+                    : Text.Format(ApiClient.ServerErrorWithBody, (int)response.StatusCode, bodySnippet),
                 response.StatusCode)
         };
     }
@@ -487,13 +499,13 @@ public sealed class SyncApiClient : ISyncApiClient
                 .ConfigureAwait(false);
             return value ?? throw new SyncApiException(
                 SyncApiErrorKind.InvalidResponse,
-                "Serwer zwrócił pustą odpowiedź JSON.");
+                ApiClient.EmptyJson);
         }
         catch (JsonException ex)
         {
             throw new SyncApiException(
                 SyncApiErrorKind.InvalidResponse,
-                $"Nieprawidłowy format odpowiedzi JSON z serwera PC: {ex.Message}",
+                Text.Format(ApiClient.InvalidJson, ex.Message),
                 response.StatusCode,
                 innerException: ex);
         }
@@ -501,7 +513,7 @@ public sealed class SyncApiClient : ISyncApiClient
         {
             throw new SyncApiException(
                 SyncApiErrorKind.InvalidResponse,
-                $"Nieobsługiwany typ odpowiedzi z serwera PC: {ex.Message}",
+                Text.Format(ApiClient.UnsupportedResponse, ex.Message),
                 response.StatusCode,
                 innerException: ex);
         }
@@ -546,7 +558,7 @@ public sealed class SyncApiClient : ISyncApiClient
         {
             throw new SyncApiException(
                 SyncApiErrorKind.NetworkError,
-                $"Przerwano połączenie podczas pobierania pliku z serwera PC ({ex.Message}).",
+                Text.Format(ApiClient.ConnectionLost, ex.Message),
                 innerException: ex);
         }
 
@@ -570,7 +582,7 @@ public sealed class SyncApiClient : ISyncApiClient
                 {
                     throw new SyncApiException(
                         SyncApiErrorKind.NetworkError,
-                        $"Przerwano połączenie podczas pobierania pliku z serwera PC ({ex.Message}).",
+                        Text.Format(ApiClient.ConnectionLost, ex.Message),
                         innerException: ex);
                 }
 
@@ -618,7 +630,7 @@ public sealed class SyncApiClient : ISyncApiClient
         {
             throw new SyncApiException(
                 SyncApiErrorKind.ChecksumMismatch,
-                $"Niezgodna suma kontrolna SHA-256 dla pliku '{fileName}'.",
+                Text.Format(ApiClient.ChecksumMismatch, fileName),
                 expectedSha256: normalizedExpected,
                 actualSha256: actualSha256);
         }
@@ -626,7 +638,7 @@ public sealed class SyncApiClient : ISyncApiClient
 }
 
 /// <summary>
-/// Wynik jednego zapytania o skład playlisty: gotowy skład albo „odczyt w toku, zapytaj za <see cref="RetryAfter"/>”.
+/// Result of one playlist contents request: ready contents, or "read in progress, ask again after <see cref="RetryAfter"/>".
 /// </summary>
 public sealed record PlaylistSnapshotPoll(PlaylistSnapshotResponse? Snapshot, TimeSpan RetryAfter)
 {

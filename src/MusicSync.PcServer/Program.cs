@@ -3,6 +3,7 @@ using MusicSync.PcServer.Auth;
 using MusicSync.PcServer.Configuration;
 using MusicSync.PcServer.Endpoints;
 using MusicSync.PcServer.Endpoints.Health;
+using MusicSync.PcServer.Localization;
 using MusicSync.PcServer.Providers;
 using MusicSync.PcServer.Services;
 using MusicSync.Shared;
@@ -13,8 +14,8 @@ app.Run();
 public partial class Program
 {
     /// <summary>
-    /// Buduje i konfiguruje host aplikacji tą samą ścieżką co normalny start,
-    /// dzięki czemu testy startu i walidacji opcji nie muszą uruchamiać <c>WebApplicationFactory</c>.
+    /// Builds and configures the application host the same way as a normal start,
+    /// so tests of startup and option validation do not need to run <c>WebApplicationFactory</c>.
     /// </summary>
     public static WebApplication BuildApp(
         string[] args,
@@ -39,14 +40,14 @@ public partial class Program
             ? null
             : effectiveExeDir;
 
-        // Kolejność: appsettings.json -> %APPDATA%\MusicSync\appsettings.Local.json -> plik obok exe / katalog roboczy.
+        // Order: appsettings.json -> %APPDATA%\MusicSync\appsettings.Local.json -> file next to the exe / working folder.
         builder.Configuration.AddLocalMusicSyncSettings(null, effectiveUserConfigDir, extraExeSettingsDir);
         configure?.Invoke(builder);
 
         var serverOptions = builder.Configuration.GetSection(ServerOptions.SectionName).Get<ServerOptions>() ?? new ServerOptions();
         if (serverOptions.Port is > 0)
         {
-            // Telefon łączy się przez sieć LAN, więc serwer nasłuchuje na wszystkich interfejsach.
+            // The phone connects over the LAN, so the server listens on all interfaces.
             builder.WebHost.UseUrls($"http://0.0.0.0:{serverOptions.Port.Value}");
         }
 
@@ -87,7 +88,7 @@ public partial class Program
             sp.GetRequiredService<IToolProcessRunner>(),
             sp.GetRequiredService<ILogger<ToolBootstrapper>>()));
         builder.Services.AddSingleton<IToolUpdateRunner>(sp => sp.GetRequiredService<ToolBootstrapper>());
-        // Świeża instalacja: brakujące yt-dlp, FFmpeg i spotDL pobierane w tle po starcie (Tools:DownloadMissingOnStartup).
+        // Fresh install: missing yt-dlp, FFmpeg and spotDL are downloaded in the background after startup (Tools:DownloadMissingOnStartup).
         builder.Services.AddSingleton(sp => new ToolBootstrapperStartupService(
             sp.GetRequiredService<ToolBootstrapper>(),
             sp.GetRequiredService<IOptions<ToolBootstrapperOptions>>().Value,
@@ -99,13 +100,13 @@ public partial class Program
         builder.Services.AddHostedService(sp => sp.GetRequiredService<ToolAutoUpdateScheduler>());
         builder.Services.AddSingleton<IEngineAvailabilityProbe, ToolEngineAvailabilityProbe>();
         builder.Services.AddMusicSyncJobQueue();
-        // Bezpiecznik: zadania, których telefon nie usunął, znikają z dysku po JobCleanup:MaxAgeHours (domyślnie 24 h).
+        // Safety net: jobs the phone did not delete disappear from disk after JobCleanup:MaxAgeHours (24 h by default).
         builder.Services.AddJobCleanup(builder.Configuration);
 
-        // Silnik 1 (spotDL) jest domyślnym silnikiem serwera: obsługuje zadania z "engine": "spotDl".
-        // Sekcja SpotDl w appsettings(.Local).json może nadpisać program i FFmpeg; bez niej używane są
-        // spotdl/FFmpeg z katalogu tools/ (jeśli tam są), a w przeciwnym razie z PATH. Ścieżki są
-        // ustalane przy każdym zadaniu, bo narzędzia mogą zostać pobrane w tle już po starcie.
+        // Engine 1 (spotDL) is the server's default engine: it handles jobs with "engine": "spotDl".
+        // The SpotDl section in appsettings(.Local).json can override the program and FFmpeg; without it
+        // spotdl/FFmpeg come from the tools/ folder (if they are there), otherwise from PATH. The paths are
+        // resolved for every job, because the tools may be downloaded in the background after startup.
         builder.Services.AddSingleton(sp =>
         {
             var section = sp.GetRequiredService<IConfiguration>().GetSection(SpotDlProviderOptions.SectionName);
@@ -130,7 +131,7 @@ public partial class Program
                 sp.GetRequiredService<ILogger<SpotDlProvider>>(),
                 sp.GetRequiredService<SpotDlToolPathResolver>()));
 
-        // Odczyt aktualnego składu playlisty (spotdl save) dla aktualizacji żywych playlist na telefonie.
+        // Reading the current playlist contents (spotdl save) for live playlist updates on the phone.
         builder.Services.AddSingleton(sp =>
             sp.GetRequiredService<IConfiguration>().GetSection(PlaylistSnapshotOptions.SectionName).Get<PlaylistSnapshotOptions>()
             ?? new PlaylistSnapshotOptions());
@@ -169,6 +170,8 @@ public partial class Program
 
         var app = builder.Build();
 
+        // Texts for the phone follow its Accept-Language header (English by default, Polish for pl).
+        app.UseRequestLocalization(ServerCulture.CreateRequestLocalizationOptions());
         app.UseMiddleware<ApiKeyMiddleware>();
         app.MapHealthEndpoints();
         app.MapJobsEndpoints();
@@ -178,8 +181,8 @@ public partial class Program
         return app;
     }
 
-    // Te same lokalizacje w tools/, w których ToolBootstrapper wykrywa narzędzia, są używane przez
-    // SpotDlToolPathResolver przy starcie każdego zadania — nie zamrażamy ich w opcjach singletona.
+    // The same tools/ locations in which ToolBootstrapper detects the tools are used by
+    // SpotDlToolPathResolver at the start of every job — they are not frozen in singleton options.
 
     private static bool PathsEqual(string left, string right) =>
         string.Equals(

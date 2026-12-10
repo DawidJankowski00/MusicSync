@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="InvalidFileName" xml:space="preserve">
+    <value>Invalid file name.</value>
+  </data>
+  <data name="InvalidFilePath" xml:space="preserve">
+    <value>Invalid file path.</value>
+  </data>
+  <data name="JobFolderInUse" xml:space="preserve">
+    <value>Cannot delete the job folder (a file is in use). Try again.</value>
+  </data>
+  <data name="UrlMustBeHttp" xml:space="preserve">
+    <value>The 'url' field must be a valid http:// or https:// address.</value>
+  </data>
+  <data name="UnsupportedEngine" xml:space="preserve">
+    <value>Unsupported download engine.</value>
+  </data>
+  <data name="UnsupportedAudioFormat" xml:space="preserve">
+    <value>Unsupported audio format (allowed: mp3, m4a, flac, opus, ogg, wav, aac).</value>
+  </data>
+  <data name="TrackIdsEmpty" xml:space="preserve">
+    <value>The 'trackIds' list cannot be empty; leave the field out or send null to download the whole playlist.</value>
+  </data>
+  <data name="TrackIdsTooMany" xml:space="preserve">
+    <value>The 'trackIds' list can have at most {0} tracks in one job.</value>
+  </data>
+  <data name="TrackIdsInvalid" xml:space="preserve">
+    <value>Every ID in 'trackIds' must be a valid 22-character Spotify ID (letters and digits).</value>
+  </data>
+  <data name="PlaylistUrlRequired" xml:space="preserve">
+    <value>The 'url' parameter must be a Spotify playlist address, e.g. https://open.spotify.com/playlist/&lt;id&gt;.</value>
+  </data>
+  <data name="PlaylistReading" xml:space="preserve">
+    <value>Reading the playlist on the PC; ask again in a moment.</value>
+  </data>
+  <data name="EngineNotRegistered" xml:space="preserve">
+    <value>Download engine '{0}' is not registered.</value>
+  </data>
+  <data name="EngineCannotSelectTracks" xml:space="preserve">
+    <value>Download engine '{0}' cannot download selected tracks (trackIds).</value>
+  </data>
+  <data name="JobCancelledOnShutdown" xml:space="preserve">
+    <value>The job was cancelled because the server is shutting down.</value>
+  </data>
+  <data name="JobCancelled" xml:space="preserve">
+    <value>The job was cancelled.</value>
+  </data>
+  <data name="SpotDlProgramNotFound" xml:space="preserve">
+    <value>Program '{0}' was not found. If the server is downloading spotDL in the background, try again in a moment. You can also install Python 3.10+ and run: pip install spotdl.</value>
+  </data>
+  <data name="DownloadFinished" xml:space="preserve">
+    <value>Download finished.</value>
+  </data>
+  <data name="SpotDlExitCode" xml:space="preserve">
+    <value>The spotDL process ended with code {0}.</value>
+  </data>
+  <data name="SpotifyDirectStarted" xml:space="preserve">
+    <value>Spotify Direct download started.</value>
+  </data>
+  <data name="SpotifyDirectFinished" xml:space="preserve">
+    <value>Spotify Direct download finished.</value>
+  </data>
+  <data name="SpotifyDirectExitCode" xml:space="preserve">
+    <value>The Spotify Direct process ended with code {0}.</value>
+  </data>
+  <data name="SpotifyDirectNotConfigured" xml:space="preserve">
+    <value>The Spotify Direct engine is not set up. Set SpotifyDirect:ExecutablePath and SpotifyDirect:CredentialsPath in appsettings.Local.json.</value>
+  </data>
+  <data name="SpotifyDirectProgramNotFound" xml:space="preserve">
+    <value>Program '{0}' was not found. Check the SpotifyDirect settings in appsettings.Local.json.</value>
+  </data>
+  <data name="PlaylistReadTimeout" xml:space="preserve">
+    <value>Reading the playlist took longer than {0} min (Spotify is throttling requests). Try again later.</value>
+  </data>
+  <data name="PlaylistNotAvailable" xml:space="preserve">
+    <value>Spotify does not share this playlist: it is private, deleted, or a personal playlist made by Spotify (e.g. Daily Mix). Make it public or copy the tracks to your own playlist. (spotDL: {0})</value>
+  </data>
+  <data name="SpotDlExitNoMessage" xml:space="preserve">
+    <value>spotDL ended with code {0} without a message.</value>
+  </data>
+  <data name="SpotDlReadFailed" xml:space="preserve">
+    <value>spotDL could not read the playlist (code {0}): {1}</value>
+  </data>
+  <data name="SnapshotUnreadable" xml:space="preserve">
+    <value>spotDL returned an unreadable playlist file.</value>
+  </data>
+  <data name="SnapshotNoTrackList" xml:space="preserve">
+    <value>spotDL returned an unexpected playlist format (no track list).</value>
+  </data>
+  <data name="SnapshotUnexpectedEntry" xml:space="preserve">
+    <value>spotDL returned an unexpected entry in the playlist.</value>
+  </data>
+  <data name="SnapshotTrackWithoutId" xml:space="preserve">
+    <value>Track “{0}” has no valid Spotify ID (song_id).</value>
+  </data>
+  <data name="UntitledTrack" xml:space="preserve">
+    <value>(untitled)</value>
+  </data>
+  <data name="SnapshotUnexpectedError" xml:space="preserve">
+    <value>Unexpected server error while reading the playlist.</value>
+  </data>
+  <data name="SpotDlMissingPip" xml:space="preserve">
+    <value>spotDL was not found. Install Python 3.10+ and run: pip install spotdl</value>
+  </data>
+  <data name="SpotDlMissingStandalone" xml:space="preserve">
+    <value>spotDL was not found. The server downloads it at startup (needs internet, about 50 MB); you can also tap Update tools or restart the server.</value>
+  </data>
+  <data name="YtDlpNotFound" xml:space="preserve">
+    <value>yt-dlp was not found in tools/ or on PATH.</value>
+  </data>
+  <data name="FfmpegNotFound" xml:space="preserve">
+    <value>FFmpeg was not found in tools/ or on PATH.</value>
+  </data>
+  <data name="YtDlpNotAvailable" xml:space="preserve">
+    <value>yt-dlp is not available in tools/ or on PATH.</value>
+  </data>
+  <data name="PipNotFound" xml:space="preserve">
+    <value>pip was not found on PATH; install Python 3.10+ and update spotDL by hand (pip install -U spotdl).</value>
+  </data>
+  <data name="ToolUpdateExitCode" xml:space="preserve">
+    <value>The update command for {0} ended with code {1}.</value>
+  </data>
+  <data name="SpotDlDownloadRateLimited" xml:space="preserve">
+    <value>Could not download spotDL: GitHub is limiting downloads for now. Try again in an hour (Update tools or restart the server).</value>
+  </data>
+  <data name="SpotDlDownloadOffline" xml:space="preserve">
+    <value>Could not download spotDL: no internet connection or GitHub is not responding. The server will try again at the next start or tools update.</value>
+  </data>
+  <data name="SpotDlDownloadHttpError" xml:space="preserve">
+    <value>Could not download spotDL: GitHub answered with error {0}. Try again later.</value>
+  </data>
+  <data name="SpotDlDownloadCorrupt" xml:space="preserve">
+    <value>The downloaded spotDL file was damaged (checksum mismatch) and was rejected. Try again later.</value>
+  </data>
+  <data name="SpotDlDownloadUnexpected" xml:space="preserve">
+    <value>Could not download spotDL: unexpected answer from GitHub ({0}).</value>
+  </data>
+  <data name="SpotDlSaveFailed" xml:space="preserve">
+    <value>Could not save spotDL in the tools folder (the file may be in use by a music download right now): {0}</value>
+  </data>
+  <data name="ToolUpdateInterrupted" xml:space="preserve">
+    <value>The tools update was interrupted because the server is shutting down.</value>
+  </data>
+  <data name="ExitCode" xml:space="preserve">
+    <value>exit code {0}</value>
+  </data>
+  <data name="SpotDlUpToDate" xml:space="preserve">
+    <value>spotDL is up to date ({0}).</value>
+  </data>
+  <data name="SpotDlDownloaded" xml:space="preserve">
+    <value>Downloaded spotDL {0}.</value>
+  </data>
+  <data name="SpotDlUpdated" xml:space="preserve">
+    <value>Updated spotDL from {0} to {1}.</value>
+  </data>
+</root>

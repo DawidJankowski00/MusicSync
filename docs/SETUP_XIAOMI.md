@@ -1,168 +1,170 @@
-# Konfiguracja telefonu Xiaomi (HyperOS / MIUI), sieci i Android Auto
+# Setting Up a Xiaomi Phone (HyperOS / MIUI), the Network and Android Auto
 
-Przewodnik opisuje konfigurację aplikacji `MusicSync` na telefonach Xiaomi (HyperOS / MIUI) oraz w sieci lokalnej lub przez Tailscale, tak aby transfery działały stabilnie i pobrane utwory były widoczne w Android Auto.
+**English** | [Polski](SETUP_XIAOMI.pl.md)
 
-## 1. Instalacja i uprawnienia na telefonie
+This guide describes how to set up the `MusicSync` app on Xiaomi phones (HyperOS / MIUI) and on a local network or through Tailscale, so that transfers run reliably and downloaded tracks show up in Android Auto.
 
-1. Zainstaluj plik `MusicSync.apk` z wydania GitHub Releases (lub wdróż lokalnie z Visual Studio / `dotnet build`).
-2. **Brak szerokich uprawnień do pamięci:** MusicSync zapisuje utwory przez Android `MediaStore` bezpośrednio do publicznego katalogu `Music/MusicSync/{folder}`, dlatego **nie wymaga** i nie prosi o uprawnienia `MANAGE_EXTERNAL_STORAGE` ani `WRITE_EXTERNAL_STORAGE`.
-3. Na Androidzie 13+ przy pierwszym uruchomieniu zaakceptuj prośbę o **Powiadomienia** (`POST_NOTIFICATIONS`), aby widzieć powiadomienia o postępie pracy w tle.
+## 1. Installation and Permissions on the Phone
 
-### 1.1. Aktualizacja aplikacji z GitHub Releases
+1. Install the `MusicSync.apk` file from a GitHub Releases release (or deploy it locally from Visual Studio / `dotnet build`).
+2. **No broad storage permissions:** MusicSync saves tracks through Android `MediaStore` straight into the public `Music/MusicSync/{folder}` folder, so it **does not need** and does not ask for `MANAGE_EXTERNAL_STORAGE` or `WRITE_EXTERNAL_STORAGE`.
+3. On Android 13+, accept the **Notifications** request (`POST_NOTIFICATIONS`) at the first start to see notifications about background work.
 
-Nową wersję instaluje się z samej aplikacji: zakładka **Ustawienia** (na dole ekranu) → sekcja **Aktualizacja aplikacji**.
+### 1.1. Updating the App from GitHub Releases
 
-1. Sekcja pokazuje zainstalowaną wersję. **Sprawdź aktualizacje** pyta GitHub o najnowsze wydanie (`releases/latest`, bez logowania). Wydania testowe (tag z sufiksem, np. `v1.3.0-rc1`, albo oznaczone jako pre-release) są pomijane.
-2. Gdy jest nowsza wersja, pojawia się przycisk **Pobierz i zainstaluj X.Y.Z**. Aplikacja pobiera `MusicSync.apk` i `SHA256SUMS.txt`, sprawdza rozmiar i sumę SHA-256, i dopiero wtedy otwiera systemowy instalator. Plik z błędną sumą jest od razu usuwany i nic nie jest instalowane.
-3. Za pierwszym razem Android poprosi o zgodę **Instalowanie nieznanych aplikacji** dla MusicSync (na Xiaomi: **Ustawienia → Aplikacje → Uprawnienia specjalne → Instaluj nieznane aplikacje → MusicSync**). Włącz ją, wróć do MusicSync i naciśnij przycisk jeszcze raz — pobrany i sprawdzony plik nie jest pobierany ponownie. HyperOS może przed instalacją dodatkowo przeskanować plik; to zwykłe okno systemu.
-4. Instalację zawsze potwierdzasz w oknie systemu — aplikacja nie może zainstalować niczego po cichu (ma tylko uprawnienie `REQUEST_INSTALL_PACKAGES`).
-5. Włącznik **Sprawdzaj przy starcie (najwyżej raz dziennie)** (domyślnie włączony) sprawdza GitHub w tle przy otwarciu aplikacji, najwyżej raz na dobę, i pokazuje powiadomienie o nowej wersji — tylko raz dla danej wersji. Start bez sieci nie liczy się jako sprawdzenie.
-6. Komunikat „GitHub chwilowo ogranicza zapytania” oznacza limit anonimowego API GitHub (60 zapytań na godzinę z jednego adresu IP); spróbuj później.
+A new version is installed from the app itself: the **Settings** tab (at the bottom of the screen) → the **App update** section.
 
-**Co zostaje po aktualizacji.** Aktualizacja do wersji podpisanej **tym samym kluczem** zachowuje wszystkie dane aplikacji: adres serwera PC, klucz `X-Api-Key`, ustawienia, indeks biblioteki i pobrane utwory w `Music/MusicSync`.
+1. The section shows the installed version. **Check for updates** asks GitHub for the latest release (`releases/latest`, no sign-in). Test releases (a tag with a suffix, for example `v1.3.0-rc1`, or marked as pre-release) are skipped.
+2. When there is a newer version, a **Download and install X.Y.Z** button appears. The app downloads `MusicSync.apk` and `SHA256SUMS.txt`, checks the size and the SHA-256 checksum, and only then opens the system installer. A file with a wrong checksum is deleted right away and nothing is installed.
+3. The first time, Android asks for the **Install unknown apps** permission for MusicSync (on Xiaomi: **Settings → Apps → Special permissions → Install unknown apps → MusicSync**). Turn it on, go back to MusicSync and press the button again — the downloaded and checked file is not downloaded again. HyperOS may scan the file before installing; that is a normal system window.
+4. You always confirm the installation in the system window — the app cannot install anything silently (it has only the `REQUEST_INSTALL_PACKAGES` permission).
+5. The **Check at startup (at most once a day)** switch (on by default) checks GitHub in the background when the app opens, at most once a day, and shows a notification about a new version — only once per version. A start without a network does not count as a check.
+6. The message "GitHub is limiting requests for now" means the limit of the anonymous GitHub API (60 requests per hour from one IP address); try again later.
 
-**Wyjątek — przejście z wersji zbudowanej lokalnie.** Wersja wdrożona z Visual Studio / `dotnet build` jest podpisana kluczem debug, a wydanie z GitHub Releases kluczem wydania. Android nie pozwoli zainstalować jednej na drugiej („Aplikacja nie została zainstalowana” / konflikt pakietu). Wtedy jeden raz odinstaluj MusicSync, zainstaluj `MusicSync.apk` z Releases i wpisz ponownie adres serwera i klucz `X-Api-Key` w **Ustawieniach**. Pliki muzyki w `Music/MusicSync` zostają na telefonie. Kolejne aktualizacje z Releases działają już bez odinstalowania.
+**What stays after an update.** An update to a version signed with **the same key** keeps all app data: the PC server address, the `X-Api-Key` key, the settings, the library index and the downloaded tracks in `Music/MusicSync`.
 
-## 2. Ustawienia Xiaomi (HyperOS / MIUI) — praca w tle
+**Exception — moving from a locally built version.** A version deployed from Visual Studio / `dotnet build` is signed with the debug key, and a GitHub Releases release with the release key. Android will not install one over the other ("App not installed" / package conflict). In that case, uninstall MusicSync once, install `MusicSync.apk` from Releases and enter the server address and the `X-Api-Key` key again in **Settings**. The music files in `Music/MusicSync` stay on the phone. Later updates from Releases work without uninstalling.
 
-Systemy HyperOS i MIUI agresywnie zatrzymują procesy w tle i przycinają transfery przy zablokowanym ekranie. Przed dłuższym pobieraniem ustaw dla aplikacji **MusicSync**:
+## 2. Xiaomi Settings (HyperOS / MIUI) — Background Work
 
-1. **Autostart w tle:**
-   - Otwórz **Ustawienia → Aplikacje → Zarządzaj aplikacjami → MusicSync**.
-   - Włącz **Autostart** / **Autostart w tle**.
-2. **Oszczędzanie baterii — „Bez ograniczeń”:**
-   - Na tym samym ekranie wejdź w **Oszczędzanie baterii** (lub **Bateria**).
-   - Wybierz tryb **Bez ograniczeń** (zamiast domyślnego *Oszczędzanie baterii (zalecane)*).
-3. **Blokada w widoku ostatnich aplikacji (opcjonalnie, zalecane na HyperOS):**
-   - Otwórz widok ostatnich aplikacji, przytrzymaj kartę **MusicSync** i dotknij ikony **kłódki**, żeby system nie zamykał aplikacji przy czyszczeniu pamięci.
+HyperOS and MIUI stop background processes aggressively and throttle transfers when the screen is locked. Before a longer download, set the following for the **MusicSync** app:
 
-Te same ustawienia dotyczą **odtwarzania w tle** wbudowanym odtwarzaczem (zakładka **Odtwarzacz**). Usługa odtwarzania trzyma się na pierwszym planie z powiadomieniem multimedialnym, ale HyperOS bez Autostartu i baterii **Bez ograniczeń** potrafi ją zatrzymać po kilku minutach przy wygaszonym ekranie — muzyka cichnie, a powiadomienie znika. Jeśli tak się dzieje, sprawdź też:
+1. **Autostart in the background:**
+   - Open **Settings → Apps → Manage apps → MusicSync**.
+   - Turn on **Autostart**.
+2. **Battery saver — "No restrictions":**
+   - On the same screen, open **Battery saver** (or **Battery**).
+   - Choose **No restrictions** (instead of the default *Battery saver (recommended)*).
+3. **Lock in the recent apps view (optional, recommended on HyperOS):**
+   - Open the recent apps view, hold the **MusicSync** card and tap the **lock** icon, so the system does not close the app when it frees memory.
 
-4. **Powiadomienia:** **Ustawienia → Aplikacje → MusicSync → Powiadomienia** włączone (bez nich Android 13+ ukrywa sterowanie na ekranie blokady).
-5. **Dostęp do muzyki:** przy pierwszym uruchomieniu nowej instalacji odtwarzacz pyta o dostęp do plików audio. Bez zgody widzi tylko utwory pobrane w tej instalacji; utwory z poprzedniej (`Music/MusicSync/All`) pojawią się po przyciśnięciu **Zezwól na dostęp do muzyki** na banerze albo po włączeniu **Muzyka i dźwięk** w **Ustawienia → Aplikacje → MusicSync → Uprawnienia**.
+The same settings apply to **background playback** with the built-in player (the **Player** tab). The playback service stays in the foreground with a media notification, but HyperOS without Autostart and the **No restrictions** battery setting can stop it after a few minutes with the screen off — the music stops and the notification disappears. If this happens, also check:
 
-## 3. Połączenie sieciowe, Tailscale i bezpieczeństwo klucza API
+4. **Notifications:** **Settings → Apps → MusicSync → Notifications** turned on (without them Android 13+ hides the lock screen controls).
+5. **Access to music:** at the first start of a new installation the player asks for access to audio files. Without it, it sees only the tracks downloaded by this installation; tracks from a previous one (`Music/MusicSync/All`) appear after you tap the button on the banner that asks for music access, or after you turn on **Music and audio** in **Settings → Apps → MusicSync → Permissions**.
 
-### 3.1. Znajdź komputer w sieci (zalecane)
+## 3. Network Connection, Tailscale and API Key Security
 
-Gdy komputer ma zainstalowany MusicSync Server (`MusicSync-Server-Setup.exe`, [README](../README.pl.md#instalacja-w-5-minut)), a telefon jest w tej samej sieci Wi-Fi:
+### 3.1. Find Computer on the Network (Recommended)
 
-1. Na komputerze otwórz okno konfiguracji (ikona **MusicSync Server** w zasobniku → **Konfiguracja…**). Zobaczysz **Klucz dostępu** i adresy w części **Adres dla telefonu**.
-2. Na telefonie: zakładka **Ustawienia** → **Znajdź komputer w sieci**. Telefon przez ok. 3 sekundy szuka komputerów z MusicSync i pokazuje listę „NAZWA — http://adres:port”.
-3. Dotknij swojego komputera. Adres wpisze się w pole **Adres serwera**, a kursor przejdzie do pola klucza.
-4. Przepisz klucz z okna na komputerze (pole podpowiada „Klucz z okna MusicSync na komputerze”) i dotknij **Zapisz**, potem **Testuj połączenie**.
+When the computer has MusicSync Server installed (`MusicSync-Server-Setup.exe`, [README](../README.md#5-minute-install)) and the phone is on the same Wi-Fi network:
 
-![Ustawienia telefonu: Znajdź komputer w sieci](images/phone-settings-find-computer.png)
+1. On the computer, open the configuration window (the **MusicSync Server** tray icon → **Configuration…**). You will see the **Access key** and the addresses in the **Address for your phone** part.
+2. On the phone: the **Settings** tab → **Find computer on the network**. For about 3 seconds the phone looks for computers running MusicSync and shows a list "NAME — http://address:port".
+3. Tap your computer. The address is filled in the **Server address** field and the cursor moves to the key field.
+4. Copy the key from the window on the computer (the field hints "Key from the MusicSync window on the computer") and tap **Save**, then **Test connection**.
 
-Wyszukiwanie nie wysyła klucza. Komputer odpowiada tylko swoją nazwą, portem i wersją, a klucz wpisujesz Ty.
+![Phone settings: Find computer on the network](images/phone-settings-find-computer-en.png)
 
-### 3.2. Telefon nie znajduje komputera
+The search does not send the key. The computer answers only with its name, port and version, and you enter the key yourself.
 
-Gdy po dotknięciu **Znajdź komputer w sieci** pojawia się „Nie znaleziono komputera z MusicSync”, sprawdź po kolei:
+### 3.2. The Phone Cannot Find the Computer
 
-![Komunikat, gdy telefon nie znajduje komputera](images/phone-settings-not-found.png)
+When "No computer with MusicSync was found" appears after you tap **Find computer on the network**, check in order:
 
-1. **Ta sama sieć Wi-Fi.** Telefon i komputer muszą być w tej samej sieci domowej. Sieć dla gości, drugi router albo dane komórkowe na telefonie nie zadziałają. Komputer może być podłączony kablem do tego samego routera.
-2. **Komputer włączony i program działa.** W zasobniku Windows (obok zegara, czasem pod strzałką „^”) musi być ikona **MusicSync Server**. Jeśli jej nie ma, uruchom **MusicSync Server** z menu Start.
-3. **Wyszukiwanie włączone na komputerze.** W oknie konfiguracji zaznaczone jest **„Pozwól telefonowi znaleźć ten komputer w sieci lokalnej”**.
-4. **Zapora Windows.** Instalator dodaje reguły „MusicSync Server (TCP 5222)” i „MusicSync Server (UDP 5223)” dla sieci prywatnych i publicznych. Jeśli używasz antywirusa z własną zaporą, zezwól w nim programowi `MusicSyncServer.exe` na połączenia w sieci lokalnej.
-5. **Router blokuje komunikację między urządzeniami** („izolacja klientów” / „AP isolation”, częsta w sieciach dla gości i w niektórych routerach operatorów). Wtedy wyszukiwanie nie działa, a połączenie zwykle też nie: wyłącz izolację w ustawieniach routera albo użyj Tailscale.
+![Message when the phone cannot find the computer](images/phone-settings-not-found-en.png)
 
-Jeśli wyszukiwanie dalej nie działa, wpisz adres ręcznie (część 3.3). Adresy do wpisania pokazuje okno konfiguracji na komputerze w części **Adres dla telefonu** (przycisk **Kopiuj adres**).
+1. **The same Wi-Fi network.** The phone and the computer must be on the same home network. A guest network, a second router or mobile data on the phone will not work. The computer may be connected by cable to the same router.
+2. **The computer is on and the program is running.** The **MusicSync Server** icon must be in the Windows tray (next to the clock, sometimes under the "^" arrow). If it is not there, start **MusicSync Server** from the Start menu.
+3. **Search is allowed on the computer.** In the configuration window, **"Allow phone to find this PC on the local network"** is checked.
+4. **Windows Firewall.** Setup adds the rules "MusicSync Server (TCP 5222)" and "MusicSync Server (UDP 5223)" for private and public networks. If you use an antivirus with its own firewall, allow `MusicSyncServer.exe` to connect on the local network there.
+5. **The router blocks traffic between devices** ("client isolation" / "AP isolation", common on guest networks and on some provider routers). Then search does not work, and usually the connection does not either: turn off isolation in the router settings or use Tailscale.
 
-### Uwagi bezpieczeństwa (zgodne z `AndroidManifest.xml`)
-- **HTTP bez TLS (`usesCleartextTraffic="true"`):** aplikacja łączy się z serwerem PC po zwykłym HTTP (MVP bez certyfikatu TLS). W domowej sieci Wi-Fi nagłówek `X-Api-Key` przesyłany jest jawnie w obrębie sieci lokalnej.
-- **Zalecane użycie przez Tailscale:** jeśli chcesz mieć ruch szyfrowany (tunel WireGuard) albo pobierać utwory spoza domu bez przekierowywania portów na routerze, zainstaluj **Tailscale** zarówno na PC, jak i na telefonie — cały ruch HTTP idzie wtedy przez zaszyfrowaną sieć Tailscale.
-- **Brak kopii zapasowej klucza (`allowBackup="false"`):** w aplikacji klucz `X-Api-Key` jest zapisywany w Android `SecureStorage` i szyfrowany kluczem sprzętowego keystore'a danego urządzenia. Po przeniesieniu aplikacji na nowy telefon kopia i tak nie odszyfruje klucza, więc Auto Backup jest celowo wyłączony — na nowym urządzeniu wpisz adres serwera i `X-Api-Key` ponownie.
+If search still does not work, enter the address manually (section 3.3). The configuration window on the computer shows the addresses to enter in the **Address for your phone** part (the **Copy address** button).
 
-### 3.3. Adres wpisany ręcznie (sieć lokalna lub Tailscale)
+### Security Notes (Matching `AndroidManifest.xml`)
+- **HTTP without TLS (`usesCleartextTraffic="true"`):** the app connects to the PC server over plain HTTP (an MVP without a TLS certificate). On a home Wi-Fi network the `X-Api-Key` header is sent unencrypted within the local network.
+- **Using Tailscale is recommended:** if you want encrypted traffic (a WireGuard tunnel) or want to download tracks away from home without port forwarding on the router, install **Tailscale** on both the PC and the phone — all HTTP traffic then goes through the encrypted Tailscale network.
+- **No backup of the key (`allowBackup="false"`):** the app stores the `X-Api-Key` key in Android `SecureStorage`, encrypted with the device's hardware keystore key. After moving the app to a new phone a backup could not decrypt the key anyway, so Auto Backup is turned off on purpose — on a new device, enter the server address and `X-Api-Key` again.
 
-Ręcznie wpisujesz adres, gdy wyszukiwanie nie działa albo łączysz się spoza domu przez Tailscale (wyszukiwanie działa tylko w sieci lokalnej).
+### 3.3. Entering the Address Manually (Local Network or Tailscale)
 
-1. **Na komputerze PC:**
-   - **Wersja z instalatora:** okno konfiguracji (ikona w zasobniku → **Konfiguracja…**) pokazuje **Klucz dostępu**, **Port serwera** (domyślnie `5222`) i listę adresów w części **Adres dla telefonu**: adres w domowej sieci (np. `http://192.168.1.10:5222`) i, jeśli działa Tailscale, adres `http://100.x.y.z:5222`. Instalator sam dodaje reguły zapory.
-   - **Wersja przenośna (ZIP) lub ze źródeł:** ustaw w `appsettings.Local.json` np. `"Port": 5222` oraz swój `"ApiKey"`, otwórz port TCP `5222` w Zaporze systemu Windows dla profilu **Prywatny** (lub dla interfejsu Tailscale) i sprawdź adres IP komputera (`ipconfig` w LAN, np. `192.168.1.10`, albo adres `100.x.y.z` w aplikacji Tailscale na Windows).
-   - Reguły zapory z instalatora wpuszczają tylko urządzenia z sieci lokalnej (`LocalSubnet`). Jeśli telefon łączy się w domu, a przez Tailscale już nie, dodaj w Zaporze Windows regułę dla `MusicSyncServer.exe` i portu TCP `5222` z zakresem adresów Tailscale (`100.64.0.0/10`).
-2. **Przez Tailscale (zalecane):**
-   - Zainstaluj [Tailscale](https://tailscale.com/download) na Windows i w Google Play na telefonie Xiaomi.
-   - Zaloguj się na obu urządzeniach tym samym kontem.
-   - Skopiuj adres IPv4 lub nazwę MagicDNS komputera z panelu Tailscale (np. `http://100.64.0.12:5222`).
-3. **W aplikacji MusicSync na telefonie:**
-   - Otwórz zakładka **Ustawienia** (na dole ekranu).
-   - Wpisz **Adres serwera** (np. `http://192.168.1.10:5222` w LAN albo `http://100.64.0.12:5222` w Tailscale).
-   - Wpisz **Klucz X-Api-Key** dokładnie taki sam jak **Klucz dostępu** w oknie konfiguracji (w wersji przenośnej: `Server:ApiKey` na PC).
-   - Kliknij **Zapisz**, a następnie **Testuj połączenie** — komunikat powinien potwierdzić wersję serwera i dostępność silnika `spotDL` (oraz opcjonalnie `Spotify Direct`).
+You enter the address manually when search does not work or when you connect from outside your home through Tailscale (search works only on the local network).
 
-## 4. Biblioteka, playlisty `.m3u8`, odtwarzacz offline i Android Auto
+1. **On the PC:**
+   - **Installed version:** the configuration window (tray icon → **Configuration…**) shows the **Access key**, the **Server port** (`5222` by default) and the list of addresses in the **Address for your phone** part: the home network address (for example `http://192.168.1.10:5222`) and, if Tailscale is running, the `http://100.x.y.z:5222` address. Setup adds the firewall rules itself.
+   - **Portable (ZIP) version or built from source:** set for example `"Port": 5222` and your `"ApiKey"` in `appsettings.Local.json`, open TCP port `5222` in Windows Firewall for the **Private** profile (or for the Tailscale interface) and look up the computer's IP address (`ipconfig` on the LAN, for example `192.168.1.10`, or the `100.x.y.z` address in the Tailscale app on Windows).
+   - The firewall rules from Setup let in only devices from the local network (`LocalSubnet`). If the phone connects at home but not through Tailscale, add a Windows Firewall rule for `MusicSyncServer.exe` and TCP port `5222` with the Tailscale address range (`100.64.0.0/10`).
+2. **Through Tailscale (recommended):**
+   - Install [Tailscale](https://tailscale.com/download) on Windows and from Google Play on the Xiaomi phone.
+   - Sign in on both devices with the same account.
+   - Copy the computer's IPv4 address or MagicDNS name from the Tailscale admin panel (for example `http://100.64.0.12:5222`).
+3. **In the MusicSync app on the phone:**
+   - Open the **Settings** tab (at the bottom of the screen).
+   - Enter the **Server address** (for example `http://192.168.1.10:5222` on the LAN or `http://100.64.0.12:5222` through Tailscale).
+   - Enter the **Access key (X-Api-Key)** exactly the same as the **Access key** in the configuration window (portable version: `Server:ApiKey` on the PC).
+   - Tap **Save**, then **Test connection** — the message should confirm the server version and whether the `spotDL` engine (and optionally `Spotify Direct`) is available.
 
-### 4.1. Gdzie leżą pliki
+## 4. Library, `.m3u8` Playlists, Offline Player and Android Auto
+
+### 4.1. Where the Files Are
 
 ```text
 Music/MusicSync/
-├── All/              ← każdy utwór z playlist jeden raz (wspólna biblioteka)
-├── Road Trip.m3u8    ← playlista ze Spotify: lista ścieżek „All/<plik>”
+├── All/              ← every playlist track once (shared library)
+├── Road Trip.m3u8    ← a Spotify playlist: a list of "All/<file>" paths
 ├── Chill.m3u8
-└── Mój album/        ← album albo pojedynczy utwór: zwykły folder (jak dotąd)
+└── My album/         ← an album or a single track: an ordinary folder (as before)
 ```
 
-- **Playlista Spotify** (link `open.spotify.com/playlist/…`): utwory trafiają do **`Music/MusicSync/All`**, a playlista to plik **`Music/MusicSync/<Nazwa playlisty>.m3u8`**. Utwór, który jest w dwóch playlistach, leży w `All` raz; obie playlisty na niego wskazują.
-- **Album lub pojedynczy utwór**: folder **`Music/MusicSync/{NazwaFolderu}`** (domyślnie `Music/MusicSync/Playlista`, jeśli nie wpiszesz własnej nazwy).
-- **Stare foldery playlist** (sprzed aktualizacji playlist): przy pierwszym uruchomieniu nowej wersji aplikacja przenosi ich pliki do `All` i tworzy dla każdego folderu plik `.m3u8` o tej samej nazwie. Gdy potem udostępnisz tę samą playlistę ze Spotify, jej `.m3u8` zastąpi plik starego folderu, bez ponownego pobierania utworów.
+- **Spotify playlist** (an `open.spotify.com/playlist/…` link): tracks go to **`Music/MusicSync/All`**, and the playlist is the file **`Music/MusicSync/<Playlist name>.m3u8`**. A track that is on two playlists is stored in `All` once; both playlists point to it.
+- **Album or single track**: the folder **`Music/MusicSync/{FolderName}`** (`Music/MusicSync/Playlista` by default, if you do not enter your own name).
+- **Old playlist folders** (from before playlist updates): at the first start of the new version the app moves their files into `All` and creates an `.m3u8` file with the same name for each folder. When you later share the same playlist from Spotify, its `.m3u8` replaces the old folder's file, without downloading the tracks again.
 
-### 4.2. Aktualizacja playlist
+### 4.2. Updating Playlists
 
-1. Na zakładce **Dodaj playlistę** dotknij **Aktualizuj playlisty** (PC musi być włączony i osiągalny, jak w części 3).
-2. Dla każdej zapamiętanej playlisty PC odczytuje aktualny skład ze Spotify (od kilkudziesięciu sekund do kilku minut na playlistę), telefon pobiera tylko utwory, których brakuje w `All`, i przepisuje plik `.m3u8`.
-3. **Utwór usunięty z playlisty w Spotify** znika z jej `.m3u8`, ale plik **zostaje** w `Music/MusicSync/All` — aplikacja niczego nie kasuje z telefonu. Liczbę takich utworów (nienależących do żadnej playlisty) widać na zakładce **Dodaj playlistę**: „Utwory spoza playlist: N”. Jeśli ich nie chcesz, usuń je ręcznie menedżerem plików.
-4. **Zmiana nazwy playlisty w Spotify** — po aktualizacji jest plik `.m3u8` z nową nazwą, a stary znika.
-5. Jeśli plik `.m3u8` się nie zmienił (ten sam skład i kolejność), aplikacja go nie przepisuje.
+1. On the **Add playlist** tab, tap **Update playlists** (the PC must be on and reachable, as in section 3).
+2. For each saved playlist the PC reads the current contents from Spotify (from tens of seconds to a few minutes per playlist), the phone downloads only the tracks missing from `All`, and rewrites the `.m3u8` file.
+3. **A track removed from the playlist in Spotify** disappears from its `.m3u8`, but the file **stays** in `Music/MusicSync/All` — the app never deletes anything from the phone. The number of such tracks (not on any playlist) is shown on the **Add playlist** tab as "Tracks outside playlists: N". If you do not want them, delete them manually with a file manager.
+4. **Renaming a playlist in Spotify** — after the update there is an `.m3u8` file with the new name, and the old one is gone.
+5. If the `.m3u8` file did not change (the same contents and order), the app does not rewrite it.
 
-**Automatycznie raz dziennie.** Bez dotykania przycisku aplikacja aktualizuje playlisty sama raz na dobę, w tle (także gdy jest zamknięta), jeśli telefon ma jakąkolwiek sieć:
+**Automatically once a day.** Without touching the button, the app updates the playlists itself once a day in the background (also when it is closed), if the phone has any network:
 
-- Włącznik: zakładka **Ustawienia** (na dole ekranu) → sekcja **Playlisty** → „Aktualizuj playlisty automatycznie raz dziennie” (domyślnie włączony). Pod nim data i wynik ostatniej automatycznej aktualizacji.
-- Gdy PC jest wyłączony albo telefon jest poza domem (bez Tailscale), aplikacja nic nie pokazuje i próbuje ponownie później (najpierw po ok. 30 min).
-- Gdy coś się zmieniło, przychodzi powiadomienie „MusicSync — playlisty zaktualizowane”, np. `Road Trip: +3, −1`. Bez zmian — bez powiadomienia. Na Androidzie 13+ potrzebna jest zgoda na powiadomienia (część 1).
-- Na Xiaomi zadanie w tle działa pewnie tylko z **Autostartem** i baterią **Bez ograniczeń** (część 2); bez tego HyperOS potrafi je odkładać o wiele godzin.
-- Po automatycznej aktualizacji odśwież bibliotekę odtwarzacza (część 4.3), tak jak po przycisku.
+- Switch: the **Settings** tab (at the bottom of the screen) → the **Playlists** section → "Update playlists automatically once a day" (on by default). Below it, the date and result of the last automatic update.
+- When the PC is off or the phone is away from home (without Tailscale), the app shows nothing and tries again later (first after about 30 min).
+- When something changed, a notification "MusicSync — playlists updated" arrives, for example `Road Trip: +3, −1`. No changes — no notification. On Android 13+ the notification permission is needed (section 1).
+- On Xiaomi the background job works reliably only with **Autostart** and the **No restrictions** battery setting (section 2); without them HyperOS can postpone it by many hours.
+- After an automatic update, refresh the player's library (section 4.3), as after the button.
 
-### 4.3. Które odtwarzacze czytają playlisty `.m3u8`
+### 4.3. Which Players Read `.m3u8` Playlists
 
-Plik `.m3u8` jest zwykłym plikiem tekstowym (UTF-8) ze ścieżkami **względnymi** do `All/`, więc odtwarzacz musi umieć czytać playlisty z plików, a nie tylko własne playlisty. Najważniejsze jest, czy po aktualizacji odtwarzacz sam wczyta nową wersję pliku, czy trzyma swoją kopię z importu.
+An `.m3u8` file is an ordinary text file (UTF-8) with paths **relative** to `All/`, so the player must be able to read playlists from files, not only its own playlists. The most important thing is whether, after an update, the player reads the new version of the file itself or keeps its own copy from the import.
 
-| Odtwarzacz | Jak dodać playlisty MusicSync | Po aktualizacji playlisty | Android Auto |
-|------------|-------------------------------|---------------------------|--------------|
-| **Poweramp** | Ustawienia → Biblioteka → Foldery muzyki: zaznacz `Music/MusicSync` (z podfolderami). Pliki `.m3u8` z tych folderów są widoczne w **Playlisty**. | Ponowne skanowanie (automatyczne przy zmianie plików albo ręczne: Biblioteka → Skanuj ponownie) wczytuje nowy skład. | Tak — Playlisty w menu odtwarzacza w samochodzie. |
-| **VLC** | Biblioteka → dodaj folder `Music/MusicSync` (lub cały `Music`). Pliki `.m3u8` widać w zakładce **Playlisty**; można też otworzyć plik `.m3u8` z przeglądarki folderów VLC. | Odświeżenie biblioteki (pociągnij w dół albo menu → Odśwież) wczytuje nowy skład. | Tak — playlisty i foldery w menu VLC w Android Auto. |
-| **Musicolet** (sprawdzone: 6.14.1, 2026-12-05) | Zakładka **Playlisty** → **Zewnętrzne listy odtwarzania** → w systemowym wyborze plików otwórz `Music/MusicSync/<Nazwa>.m3u8` → **Odtwarzaj**. Musicolet czyta ścieżki `All/…` z pliku (bez importu). Nie wybieraj „Dodaj do listy odtwarzania Musicoleta”, jeśli lista ma się aktualizować — to kopia. | Plik jest czytany przy każdym otwarciu, więc po aktualizacji wystarczy otworzyć go ponownie (zachowanie po aktualizacji niesprawdzone na telefonie). | Prawdopodobnie przez kolejkę / listy Musicolet — niesprawdzone w samochodzie. |
+| Player | How to add MusicSync playlists | After a playlist update | Android Auto |
+|--------|--------------------------------|-------------------------|--------------|
+| **Poweramp** | Settings → Library → Music folders: check `Music/MusicSync` (with subfolders). `.m3u8` files from those folders show under **Playlists**. | A rescan (automatic when files change, or manual: Library → Rescan) reads the new contents. | Yes — Playlists in the player menu in the car. |
+| **VLC** | Library → add the `Music/MusicSync` folder (or all of `Music`). `.m3u8` files show in the **Playlists** tab; you can also open an `.m3u8` file from the VLC folder browser. | Refreshing the library (pull down, or menu → Refresh) reads the new contents. | Yes — playlists and folders in the VLC menu in Android Auto. |
+| **Musicolet** (checked: 6.14.1, 2026-12-05) | **Playlists** tab → **External playlists** → in the system file picker open `Music/MusicSync/<Name>.m3u8` → **Play**. Musicolet reads the `All/…` paths from the file (no import). Do not choose "Add to Musicolet playlist" if the list should update — that is a copy. | The file is read every time it is opened, so after an update it is enough to open it again (behaviour after an update not checked on the phone). | Probably through the Musicolet queue / lists — not checked in the car. |
 
-Zachowanie odtwarzaczy zależy od ich wersji; wynik na telefonie właściciela jest zapisany w [TESTING_DEVICE.md](TESTING_DEVICE.md) (część F i tabela wyników). Jeśli Twój odtwarzacz zachowuje się inaczej, dopisz to tam.
+Player behaviour depends on the player version; the result on the owner's phone is recorded in [TESTING_DEVICE.md](TESTING_DEVICE.md) (section F and the results table). If your player behaves differently, add it there.
 
 ### 4.4. Android Auto
 
-**MusicSync jako odtwarzacz w aucie.** Wbudowany odtwarzacz jest aplikacją multimedialną Android Auto: w aucie widać **Ostatnio odtwarzane**, **Playlisty** (każda z utworami) i **Wszystkie utwory**, działa wyszukiwanie, a wybór gra przez tę samą kolejkę co na telefonie. Odświeżanie biblioteki nie jest potrzebne — po **Aktualizuj playlisty** auto widzi nowy skład przy następnym otwarciu listy.
+**MusicSync as the player in the car.** The built-in player is an Android Auto media app: the car shows **Recently played**, **Playlists** (each with its tracks) and **All tracks**, search works, and a choice plays through the same queue as on the phone. Refreshing the library is not needed — after **Update playlists** the car sees the new contents the next time the list is opened.
 
-Android Auto pokazuje tylko aplikacje ze Sklepu Play, chyba że włączysz **Nieznane źródła** (MusicSync instaluje się z pliku APK):
+Android Auto shows only apps from the Play Store unless you turn on **Unknown sources** (MusicSync is installed from an APK file):
 
-1. Na telefonie otwórz ustawienia Android Auto (**Ustawienia → Połączone urządzenia → Preferencje połączenia → Android Auto**; na HyperOS możesz też wpisać „Android Auto” w wyszukiwarce ustawień).
-2. Przewiń na dół i dotknij **Wersja** kilka razy (około 10), aż pojawi się pytanie o włączenie ustawień programisty → **OK**.
-3. Menu (trzy kropki u góry) → **Ustawienia programisty** → zaznacz **Nieznane źródła**.
-4. Wróć do ustawień Android Auto → **Dostosuj menu aplikacji** (albo **Launcher**) i upewnij się, że **MusicSync** jest zaznaczony.
-5. Odłącz i podłącz auto ponownie; MusicSync jest w launcherze Android Auto obok innych odtwarzaczy.
+1. On the phone, open the Android Auto settings (**Settings → Connected devices → Connection preferences → Android Auto**; on HyperOS you can also type "Android Auto" in the settings search).
+2. Scroll to the bottom and tap **Version** several times (about 10) until you are asked to turn on developer settings → **OK**.
+3. Menu (three dots at the top) → **Developer settings** → check **Unknown sources**.
+4. Go back to the Android Auto settings → **Customise launcher** and make sure **MusicSync** is checked.
+5. Disconnect and reconnect the car; MusicSync is in the Android Auto launcher next to the other players.
 
-Ustawienie **Nieznane źródła** dotyczy tylko Android Auto i zostaje po aktualizacji aplikacji. Jeśli po włączeniu MusicSync nadal nie ma w aucie, wymuś zatrzymanie Android Auto (Ustawienia → Aplikacje → Android Auto → Wymuś zatrzymanie) i podłącz auto jeszcze raz.
+The **Unknown sources** setting applies only to Android Auto and stays after an app update. If MusicSync still does not show in the car after turning it on, force stop Android Auto (Settings → Apps → Android Auto → Force stop) and connect the car again.
 
-**Zewnętrzny odtwarzacz w aucie** (Poweramp, VLC, Musicolet z plikami `.m3u8`):
+**An external player in the car** (Poweramp, VLC, Musicolet with `.m3u8` files):
 
-1. Odtwarzacz musi być na liście aplikacji **Android Auto** w ustawieniach telefonu (**Ustawienia → Połączone urządzenia → Preferencje połączenia → Android Auto → Dostosuj menu aplikacji**) i musi mieć dostęp do plików audio.
-2. Android Auto pokazuje to, co odtwarzacz zgłosi jako swoją bibliotekę — playlisty `.m3u8` widać w samochodzie tylko wtedy, gdy są widoczne w odtwarzaczu na telefonie. Najpierw dodaj folder / zaimportuj playlisty **na telefonie**, potem podłącz auto.
-3. Po **Aktualizuj playlisty** odśwież bibliotekę odtwarzacza na telefonie (w Musicolet otwórz plik `.m3u8` ponownie), zanim ruszysz — w samochodzie zwykle nie ma opcji ponownego skanowania.
-4. Jeśli nowy utwór jest już w `Music/MusicSync/All`, ale nie widać go w samochodzie, uruchom ponowne skanowanie biblioteki w odtwarzaczu (większość aplikacji wykrywa zmiany z `MediaStore` sama po zakończeniu zapisu).
+1. The player must be on the **Android Auto** app list in the phone settings (**Settings → Connected devices → Connection preferences → Android Auto → Customise launcher**) and must have access to audio files.
+2. Android Auto shows what the player reports as its library — `.m3u8` playlists are visible in the car only when they are visible in the player on the phone. First add the folder / import the playlists **on the phone**, then connect the car.
+3. After **Update playlists**, refresh the player's library on the phone (in Musicolet, open the `.m3u8` file again) before you drive off — there is usually no rescan option in the car.
+4. If a new track is already in `Music/MusicSync/All` but does not show in the car, start a library rescan in the player (most apps detect `MediaStore` changes by themselves after the write finishes).
 
-## 5. Szybkie rozwiązywanie problemów
+## 5. Quick Troubleshooting
 
-- **„Nie udało się połączyć z serwerem PC”** — sprawdź, czy na PC działa MusicSync Server (ikona w zasobniku; wersja przenośna: `MusicSync.PcServer`), czy adres i port zgadzają się z oknem konfiguracji (wersja przenośna: `"Port": 5222` w `appsettings.Local.json`, serwer nasłuchuje wtedy na `0.0.0.0`), czy Zapora Windows nie blokuje portu oraz czy oba urządzenia są w tej samej sieci Wi-Fi lub zalogowane do tego samego Tailnetu. Najprościej: **Znajdź komputer w sieci** (część 3.1).
-- **„Odmowa dostępu (401)”** — klucz w ekranie **Ustawienia** nie zgadza się z **Kluczem dostępu** w oknie konfiguracji na PC (wersja przenośna: `Server:ApiKey` w `appsettings.Local.json`). Po **Generuj nowy** na komputerze trzeba wpisać nowy klucz na telefonie.
-- **Playlista w odtwarzaczu ma stary skład po „Aktualizuj playlisty”** — odśwież bibliotekę odtwarzacza; w Musicolet otwórz plik `.m3u8` ponownie przez Zewnętrzne listy odtwarzania (część 4.3).
-- **Playlista jest pusta albo utwory się nie odtwarzają** — odtwarzacz nie widzi folderu `Music/MusicSync/All` (dodaj go do biblioteki) albo nie obsługuje ścieżek względnych w `.m3u8`; sprawdź, czy pliki są w `All` (menedżer plików).
-- **Utwór nadal jest na telefonie, choć usunąłem go z playlisty w Spotify** — tak ma być: utwór znika z `.m3u8`, plik zostaje w `All` (część 4.2).
-- **„spotDL: niedostępny” przy teście połączenia** — na PC brakuje jednego z programów (`spotdl`, `yt-dlp`, `ffmpeg`). Serwer pobiera je sam przy starcie; zaraz po instalacji odczekaj kilka minut i sprawdź ponownie. Stan narzędzi widać w oknie konfiguracji w części **Stan serwera i narzędzi** (przycisk **Aktualizuj narzędzia**). Wersja z instalatora trzyma je w `%LOCALAPPDATA%\MusicSync\tools`, wersja przenośna w `tools/` obok serwera albo w `PATH`.
+- **"Could not connect to the PC server"** — check that MusicSync Server is running on the PC (tray icon; portable version: `MusicSync.PcServer`), that the address and port match the configuration window (portable version: `"Port": 5222` in `appsettings.Local.json`, the server then listens on `0.0.0.0`), that Windows Firewall does not block the port, and that both devices are on the same Wi-Fi network or signed in to the same tailnet. Easiest: **Find computer on the network** (section 3.1).
+- **"Access denied (401)"** — the key on the **Settings** screen does not match the **Access key** in the configuration window on the PC (portable version: `Server:ApiKey` in `appsettings.Local.json`). After **Generate new** on the computer, the new key must be entered on the phone.
+- **The playlist in the player has the old contents after "Update playlists"** — refresh the player's library; in Musicolet, open the `.m3u8` file again through External playlists (section 4.3).
+- **The playlist is empty or tracks do not play** — the player does not see the `Music/MusicSync/All` folder (add it to the library) or does not support relative paths in `.m3u8`; check that the files are in `All` (file manager).
+- **A track is still on the phone although I removed it from the playlist in Spotify** — that is intended: the track disappears from the `.m3u8`, the file stays in `All` (section 4.2).
+- **"spotDL: unavailable" in the connection test** — one of the programs (`spotdl`, `yt-dlp`, `ffmpeg`) is missing on the PC. The server downloads them itself at startup; right after installation, wait a few minutes and check again. The tool state is shown in the configuration window in the **Server and engines status** part (the **Update tools** button). The installed version keeps them in `%LOCALAPPDATA%\MusicSync\tools`, the portable version in `tools/` next to the server or in `PATH`.
