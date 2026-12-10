@@ -16,7 +16,7 @@ Potrzebujesz komputera z Windows 10 lub 11 i telefonu z Androidem 10 lub nowszym
 4. Zostaw zaznaczone **„Uruchamiaj MusicSync Server po zalogowaniu do Windows”** i kliknij **Zainstaluj**.
 5. Po instalacji otworzy się okno **MusicSync — konfiguracja**. W polu **Klucz dostępu** jest już wygenerowany klucz. Zostaw to okno otwarte.
 
-![Okno konfiguracji MusicSync na komputerze](docs/images/pc-configuration-window.png)
+![Okno konfiguracji MusicSync na komputerze](docs/images/pc-configuration-window-pl.png)
 
 Program działa w tle jako ikona **MusicSync Server** w zasobniku (obok zegara). Okno konfiguracji otworzysz ponownie z menu tej ikony: **Konfiguracja…**. Programy do pobierania muzyki (`yt-dlp`, `FFmpeg`, `spotDL`) serwer pobiera sam przy pierwszym uruchomieniu, co może potrwać kilka minut.
 
@@ -28,7 +28,7 @@ Program działa w tle jako ikona **MusicSync Server** w zasobniku (obok zegara).
 4. Przepisz **klucz** z okna konfiguracji na komputerze dokładnie tak, jak go widzisz (wielkie litery i cyfry, razem z myślnikami, jeśli są) albo dotknij **Skanuj kod QR** i zeskanuj kod z tego okna, i dotknij **Zapisz**. Klucz nie ma mylących znaków: nie ma w nim zera, litery O, jedynki ani litery I.
 5. Dotknij **Testuj połączenie**. Komunikat „Połączenie z serwerem PC działa.” oznacza, że wszystko gotowe.
 
-![Ustawienia aplikacji MusicSync z przyciskiem Znajdź komputer w sieci](docs/images/phone-settings-find-computer.png)
+![Ustawienia aplikacji MusicSync z przyciskiem Znajdź komputer w sieci](docs/images/phone-settings-find-computer-pl.png)
 
 Teraz w aplikacji Spotify wybierz playlistę, album lub utwór → **Udostępnij → MusicSync**. Utwory pobiorą się na komputerze i same trafią na telefon.
 

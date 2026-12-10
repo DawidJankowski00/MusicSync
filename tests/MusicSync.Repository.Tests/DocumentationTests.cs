@@ -268,6 +268,28 @@ public sealed partial class DocumentationTests
         }
     }
 
+    [Theory]
+    [MemberData(nameof(AllTranslatedDocuments))]
+    public void Every_screenshot_is_in_the_language_of_the_document(string document)
+    {
+        var text = ReadDoc(document);
+        var isPolish = document.EndsWith(".pl.md", StringComparison.Ordinal);
+        var expected = isPolish ? "-pl.png" : "-en.png";
+
+        foreach (Match image in ImageRegex().Matches(text))
+        {
+            var target = image.Groups["path"].Value;
+            if (!target.EndsWith(".png", StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            Assert.True(
+                target.EndsWith(expected, StringComparison.Ordinal),
+                $"{document}: screenshot {target} should be the {(isPolish ? "Polish" : "English")} one (*{expected}).");
+        }
+    }
+
     /// <summary>A heading anchor as GitHub builds it: lower case, no punctuation, spaces become hyphens.</summary>
     private static string GitHubAnchor(string title)
     {

@@ -16,7 +16,7 @@ You need a Windows 10 or 11 PC and an Android 10+ phone **on the same Wi-Fi netw
 4. Keep **“Start MusicSync Server when signing in to Windows”** checked and click **Install**.
 5. After installation finishes, the **MusicSync — Configuration** window opens with an **Access key** already generated. Leave this window open.
 
-![MusicSync configuration window on PC](docs/images/pc-configuration-window.png)
+![MusicSync configuration window on PC](docs/images/pc-configuration-window-en.png)
 
 The server runs in the background as a **MusicSync Server** icon in the system tray (next to the clock). You can reopen the settings window anytime from the tray menu: **Configuration…**. On first startup, the server automatically downloads the music download tools (`yt-dlp`, `FFmpeg`, `spotDL`), which can take a few minutes.
 
@@ -28,7 +28,7 @@ The server runs in the background as a **MusicSync Server** icon in the system t
 4. Enter the **Access key** from the PC configuration window (uppercase letters and digits including hyphens) or tap **Scan QR code** and scan the QR code from that window, then tap **Save**. Generated keys avoid ambiguous characters (`0`, `O`, `1`, `I`).
 5. Tap **Test connection**. A confirmation message means everything is ready.
 
-![MusicSync phone settings screen](docs/images/phone-settings-find-computer.png)
+![MusicSync phone settings screen](docs/images/phone-settings-find-computer-en.png)
 
 Now open Spotify, pick a playlist, album, or track → **Share → MusicSync**. Tracks are downloaded on your PC and transferred automatically to your phone.
 

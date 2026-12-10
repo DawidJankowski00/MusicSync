@@ -54,7 +54,7 @@ Gdy komputer ma zainstalowany MusicSync Server (`MusicSync-Server-Setup.exe`, [R
 3. Dotknij swojego komputera. Adres wpisze się w pole **Adres serwera**, a kursor przejdzie do pola klucza.
 4. Przepisz klucz z okna na komputerze (pole podpowiada „Klucz z okna MusicSync na komputerze”) i dotknij **Zapisz**, potem **Testuj połączenie**.
 
-![Ustawienia telefonu: Znajdź komputer w sieci](images/phone-settings-find-computer.png)
+![Ustawienia telefonu: Znajdź komputer w sieci](images/phone-settings-find-computer-pl.png)
 
 Wyszukiwanie nie wysyła klucza. Komputer odpowiada tylko swoją nazwą, portem i wersją, a klucz wpisujesz Ty.
 
@@ -62,7 +62,7 @@ Wyszukiwanie nie wysyła klucza. Komputer odpowiada tylko swoją nazwą, portem 
 
 Gdy po dotknięciu **Znajdź komputer w sieci** pojawia się „Nie znaleziono komputera z MusicSync”, sprawdź po kolei:
 
-![Komunikat, gdy telefon nie znajduje komputera](images/phone-settings-not-found.png)
+![Komunikat, gdy telefon nie znajduje komputera](images/phone-settings-not-found-pl.png)
 
 1. **Ta sama sieć Wi-Fi.** Telefon i komputer muszą być w tej samej sieci domowej. Sieć dla gości, drugi router albo dane komórkowe na telefonie nie zadziałają. Komputer może być podłączony kablem do tego samego routera.
 2. **Komputer włączony i program działa.** W zasobniku Windows (obok zegara, czasem pod strzałką „^”) musi być ikona **MusicSync Server**. Jeśli jej nie ma, uruchom **MusicSync Server** z menu Start.
