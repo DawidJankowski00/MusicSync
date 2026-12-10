@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using MusicSync.AndroidApp.Services;
+using MusicSync.AndroidApp.Tests.Localization;
 using MusicSync.Shared;
 
 namespace MusicSync.AndroidApp.Tests;
@@ -73,11 +74,23 @@ public sealed class SyncForegroundServiceTests : IDisposable
         ]);
 
         Assert.NotNull(state);
-        Assert.Contains("2 aktywne zadania", state.Title);
+        Assert.Contains("2 active jobs", state.Title);
         Assert.False(state.IsIndeterminate);
         Assert.Equal(4, state.Progress);
         Assert.Equal(8, state.MaxProgress);
         Assert.Contains("4/8", state.Text);
+
+        using (new UiCultureScope("pl-PL"))
+        {
+            var plState = SyncNotificationFormatter.Format(
+            [
+                Snapshot(SyncJobPhase.Processing, total: 3, saved: 1, lastMessage: "A"),
+                Snapshot(SyncJobPhase.Transferring, total: 5, saved: 2, skipped: 1, lastMessage: "B")
+            ]);
+            Assert.NotNull(plState);
+            Assert.Contains("2 aktywne zadania", plState.Title);
+            Assert.Contains("Pobrano 4/8 utworów", plState.Text);
+        }
     }
 
     [Fact]
@@ -91,8 +104,8 @@ public sealed class SyncForegroundServiceTests : IDisposable
         Assert.True(spy.StartedStates[0].IsIndeterminate);
         Assert.Equal(0, spy.StopCalls);
 
-        // Powtórny stan bez zmian (ten sam komunikat, total=0) jest deduplikowany bez zbędnego StartOrUpdate.
-        _client.EnqueueStatus(new JobStatusResponse(job.JobId, JobStatus.Running, 0, 0, "Zlecono zadanie na serwerze PC.", []));
+        // Repeated identical state (same status message, total=0) is deduplicated without an extra StartOrUpdate.
+        _client.EnqueueStatus(new JobStatusResponse(job.JobId, JobStatus.Running, 0, 0, "Submitted job to PC server.", []));
         await orchestrator.PollOnceAsync();
         Assert.Single(spy.StartedStates);
 

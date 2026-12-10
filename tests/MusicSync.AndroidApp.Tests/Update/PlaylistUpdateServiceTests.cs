@@ -346,7 +346,7 @@ public sealed class PlaylistUpdateServiceTests : IDisposable
         var result = await service.AddPlaylistAsync(url);
 
         Assert.Equal(PlaylistUpdateOutcome.Failed, result.Outcome);
-        Assert.Contains("nie odczytał", result.Error, StringComparison.Ordinal);
+        Assert.Contains("did not read", result.Error, StringComparison.Ordinal);
         Assert.Equal(6, _server.SnapshotRequests.Count); // zapytania po 0, 7, 14, 21, 28 i 35 s; po 35 s ≥ 30 s koniec
         Assert.Empty(_server.CreatedJobs);
         Assert.Empty((await _store.LoadAsync()).Playlists);
@@ -375,7 +375,7 @@ public sealed class PlaylistUpdateServiceTests : IDisposable
         var results = await service.UpdateAllAsync();
 
         Assert.Empty(results);
-        Assert.Contains("Udostępnij playlistę", service.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("Share a playlist", service.StatusMessage, StringComparison.Ordinal);
         Assert.False(service.IsRunning);
     }
 
@@ -391,7 +391,7 @@ public sealed class PlaylistUpdateServiceTests : IDisposable
         var result = await service.AddPlaylistAsync(url);
 
         Assert.Equal(PlaylistUpdateOutcome.Failed, result.Outcome);
-        Assert.Contains("indeksu", service.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("library index", service.StatusMessage, StringComparison.Ordinal);
         Assert.Empty(_server.SnapshotRequests);
         Assert.Empty(_server.CreatedJobs);
     }

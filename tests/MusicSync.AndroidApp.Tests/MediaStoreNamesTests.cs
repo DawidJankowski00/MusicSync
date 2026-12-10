@@ -12,11 +12,11 @@ public sealed class MediaStoreNamesTests
     [InlineData("  Chill  ", "Chill")]
     [InlineData("Łódź Mix", "Łódź Mix")]
     [InlineData("...Chill...", "Chill")]
-    [InlineData("..", "Playlista")]
-    [InlineData("", "Playlista")]
-    [InlineData("   ", "Playlista")]
-    [InlineData("<|>", "Playlista")]
-    [InlineData(null, "Playlista")]
+    [InlineData("..", "Playlist")]
+    [InlineData("", "Playlist")]
+    [InlineData("   ", "Playlist")]
+    [InlineData("<|>", "Playlist")]
+    [InlineData(null, "Playlist")]
     public void Folder_name_is_safe_for_media_store(string? input, string expected)
     {
         Assert.Equal(expected, MediaStoreNames.SanitizeFolderName(input));
@@ -127,7 +127,7 @@ public sealed class MediaStoreNamesTests
 
     [Theory]
     [InlineData("Chill", "Music/MusicSync/Chill/")]
-    [InlineData("", "Music/MusicSync/Playlista/")]
+    [InlineData("", "Music/MusicSync/Playlist/")]
     [InlineData("../../etc", "Music/MusicSync/etc/")]
     public void Relative_path_points_to_the_library_and_ends_with_a_slash(string playlist, string expected)
     {

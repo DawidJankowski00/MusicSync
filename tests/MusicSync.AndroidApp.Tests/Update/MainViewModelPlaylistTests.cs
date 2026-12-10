@@ -1,4 +1,5 @@
 using MusicSync.AndroidApp.Services;
+using MusicSync.AndroidApp.Tests.Localization;
 using MusicSync.AndroidApp.ViewModels;
 using static MusicSync.AndroidApp.Tests.Update.FakePlaylistServer;
 
@@ -57,8 +58,12 @@ public sealed class MainViewModelPlaylistTests : IDisposable
         var item = Assert.Single(vm.Playlists);
         Assert.Equal("Road Trip", item.Name);
         Assert.Contains("+2", item.Details, StringComparison.Ordinal);
-        Assert.Contains("utworów 2", item.Details, StringComparison.Ordinal);
-        Assert.DoesNotContain("jeszcze nie", item.Details, StringComparison.Ordinal);
+        Assert.Contains("tracks 2", item.Details, StringComparison.Ordinal);
+        Assert.DoesNotContain("not yet", item.Details, StringComparison.Ordinal);
+        using (new UiCultureScope("pl-PL"))
+        {
+            Assert.Contains("utworów 2", item.Details, StringComparison.Ordinal);
+        }
         Assert.False(item.HasProblem);
         Assert.True(_playlistFiles.Files.ContainsKey("Road Trip.m3u8"));
         Assert.False(vm.IsUpdatingPlaylists);
@@ -93,7 +98,7 @@ public sealed class MainViewModelPlaylistTests : IDisposable
 
         Assert.Equal(1, mediaStore.QueryCount);
         Assert.Equal("Road Trip", Assert.Single(vm.Playlists).Name);
-        Assert.Contains("Przeniesiono", vm.PlaylistStatus, StringComparison.Ordinal);
+        Assert.Contains("Moved from old folders", vm.PlaylistStatus, StringComparison.Ordinal);
         Assert.False(vm.IsUpdatingPlaylists);
     }
 
@@ -126,12 +131,17 @@ public sealed class MainViewModelPlaylistTests : IDisposable
         _server.FailSnapshot(b, "Playlista jest prywatna.");
         await vm.UpdatePlaylistsAsync();
 
-        Assert.Contains("+1 / usunięte −1", vm.Playlists[0].Details, StringComparison.Ordinal);
+        Assert.Contains("added +1 / removed −1", vm.Playlists[0].Details, StringComparison.Ordinal);
         Assert.False(vm.Playlists[0].HasProblem);
         Assert.True(vm.Playlists[1].HasProblem);
         Assert.Equal("Playlista jest prywatna.", vm.Playlists[1].Problem);
         Assert.Contains("1/2", vm.PlaylistStatus, StringComparison.Ordinal);
-        Assert.Contains("Utwory spoza playlist: 1", vm.UnassignedTracksText, StringComparison.Ordinal);
+        Assert.Contains("Tracks outside playlists: 1", vm.UnassignedTracksText, StringComparison.Ordinal);
+
+        using (new UiCultureScope("pl-PL"))
+        {
+            Assert.Contains("+1 / usunięte −1", vm.Playlists[0].Details, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -168,7 +178,7 @@ public sealed class MainViewModelPlaylistTests : IDisposable
         await vm.UpdatePlaylistsAsync();
 
         Assert.False(vm.CanUpdatePlaylists);
-        Assert.Contains("Ustawienia", vm.PlaylistStatus, StringComparison.Ordinal);
+        Assert.Contains("Settings", vm.PlaylistStatus, StringComparison.Ordinal);
         Assert.Empty(_server.SnapshotRequests);
     }
 

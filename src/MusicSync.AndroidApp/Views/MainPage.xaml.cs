@@ -2,7 +2,7 @@ using MusicSync.AndroidApp.ViewModels;
 
 namespace MusicSync.AndroidApp.Views;
 
-/// <summary>Ekran główny; view-model i orkiestrator są singletonami z DI, więc lista zadań przeżywa ponowne utworzenie strony.</summary>
+/// <summary>Main screen; view-model and orchestrator are DI singletons, so the job list survives page recreation.</summary>
 public partial class MainPage : ContentPage
 {
     private readonly MainViewModel _viewModel;
@@ -31,7 +31,7 @@ public partial class MainPage : ContentPage
         await _viewModel.UpdatePlaylistsAsync();
 }
 
-/// <summary>Platforma MAUI dla ekranu głównego: schowek, gaszenie ekranu, wątek UI.</summary>
+/// <summary>MAUI platform adapter for the main screen: clipboard, keep-screen-on, UI thread.</summary>
 public sealed class MauiMainPlatform : IMainPlatform
 {
     public Task<string?> ReadClipboardAsync() =>

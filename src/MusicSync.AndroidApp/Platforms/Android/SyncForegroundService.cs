@@ -5,10 +5,13 @@ using Android.Content.PM;
 using Android.OS;
 #endif
 
+using MusicSync.AndroidApp.Localization;
+using MusicSync.AndroidApp.Resources.Strings;
+
 namespace MusicSync.AndroidApp.Services;
 
 /// <summary>
-/// Dane powiadomienia wyświetlanego przez ForegroundService podczas aktywnych transferów.
+/// Notification state shown by ForegroundService during active transfers.
 /// </summary>
 public sealed record SyncNotificationState(
     string Title,
@@ -18,7 +21,7 @@ public sealed record SyncNotificationState(
     bool IsIndeterminate);
 
 /// <summary>
-/// Kontrakt sterowania usługą pierwszego planu synchronizacji (poza Androidem używa no-op w testach).
+/// Control contract for the foreground sync service (uses a no-op stub outside Android in tests).
 /// </summary>
 public interface ISyncForegroundService
 {
@@ -28,7 +31,7 @@ public interface ISyncForegroundService
 }
 
 /// <summary>
-/// Pusty adapter usługi pierwszego planu używany domyślnie w testach jednostkowych bez środowiska Android.
+/// No-op foreground service adapter used by default in unit tests without Android.
 /// </summary>
 public sealed class NullSyncForegroundService : ISyncForegroundService
 {
@@ -48,12 +51,12 @@ public sealed class NullSyncForegroundService : ISyncForegroundService
 }
 
 /// <summary>
-/// Stałe kanału powiadomień oraz czyste formatowanie postępu dla paska powiadomień Androida.
+/// Notification channel constants and pure progress formatting for Android's notification shade.
 /// </summary>
 public static class SyncNotificationFormatter
 {
     public const string ChannelId = "musicsync_transfers";
-    public const string ChannelName = "Pobieranie muzyki";
+    public static string ChannelName => Sync.ForegroundChannelName;
     public const int NotificationId = 1601;
 
     public const string ActionStartOrUpdate = "com.musicsync.app.action.START_OR_UPDATE_SYNC";
@@ -75,8 +78,8 @@ public static class SyncNotificationFormatter
         }
 
         var title = active.Count == 1
-            ? "MusicSync — pobieranie"
-            : $"MusicSync — {active.Count} aktywne zadania";
+            ? Sync.ForegroundTitleSingle
+            : Text.Format(Sync.ForegroundTitleMultiple, active.Count);
 
         var totalFiles = active.Sum(job => Math.Max(0, job.TotalFiles));
         var completedFiles = active.Sum(job =>
@@ -85,20 +88,20 @@ public static class SyncNotificationFormatter
         if (totalFiles > 0)
         {
             var clampedCompleted = Math.Clamp(completedFiles, 0, totalFiles);
-            var text = $"Pobrano {clampedCompleted}/{totalFiles} utworów";
+            var text = Text.Format(Sync.ForegroundProgressText, clampedCompleted, totalFiles);
             return new SyncNotificationState(title, text, clampedCompleted, totalFiles, IsIndeterminate: false);
         }
 
         var fallbackText = active.Count == 1 && !string.IsNullOrWhiteSpace(active[0].LastMessage)
             ? active[0].LastMessage!
-            : "Przygotowanie pobierania...";
+            : Sync.ForegroundPreparingText;
 
         return new SyncNotificationState(title, fallbackText, Progress: 0, MaxProgress: 0, IsIndeterminate: true);
     }
 }
 
 /// <summary>
-/// Rodzaj polecenia przekazywanego do <see cref="SyncForegroundService"/> w intencji.
+/// Command kind passed to <see cref="SyncForegroundService"/> in the intent.
 /// </summary>
 public enum SyncForegroundCommand
 {
@@ -107,11 +110,10 @@ public enum SyncForegroundCommand
 }
 
 /// <summary>
-/// Wybór akcji intencji usługi pierwszego planu. Zatrzymanie musi iść przez
-/// <see cref="SyncNotificationFormatter.ActionStop"/> i <c>StartForegroundService</c>: Android wymaga,
-/// żeby usługa uruchomiona przez <c>StartForegroundService</c> zdążyła wywołać <c>startForeground</c>,
-/// zanim zostanie zatrzymana — inaczej zamyka aplikację wyjątkiem
-/// <c>ForegroundServiceDidNotStartInTimeException</c>.
+/// Resolves foreground service intent actions. Stopping must go through
+/// <see cref="SyncNotificationFormatter.ActionStop"/> and <c>StartForegroundService</c>: Android requires
+/// any service started via <c>StartForegroundService</c> to call <c>startForeground</c> before stopping,
+/// otherwise the OS kills the process with <c>ForegroundServiceDidNotStartInTimeException</c>.
 /// </summary>
 public static class SyncForegroundIntents
 {
@@ -123,7 +125,7 @@ public static class SyncForegroundIntents
 
 #if ANDROID
 /// <summary>
-/// Usługa pierwszego planu typu dataSync utrzymująca pobieranie i zapis utworów przy wygaszonym ekranie.
+/// Foreground dataSync service keeping downloads and file writes alive while the screen is off.
 /// </summary>
 [Service(
     Name = "com.musicsync.app.SyncForegroundService",
@@ -137,12 +139,12 @@ public sealed class SyncForegroundService : Service
     {
         if (SyncForegroundIntents.CommandFromAction(intent?.Action) == SyncForegroundCommand.Stop)
         {
-            // Android wymaga startForeground po StartForegroundService, nawet gdy usługa zaraz się zatrzymuje.
-            // Bez tego system zabija aplikację wyjątkiem ForegroundServiceDidNotStartInTimeException.
+            // Android requires startForeground after StartForegroundService even when stopping immediately;
+            // otherwise the system kills the app with ForegroundServiceDidNotStartInTimeException.
             EnsureNotificationChannel();
             var stopNotification = BuildNotification(new SyncNotificationState(
                 "MusicSync",
-                "Kończenie synchronizacji...",
+                Sync.ForegroundStoppingText,
                 Progress: 0,
                 MaxProgress: 0,
                 IsIndeterminate: true));
@@ -156,7 +158,7 @@ public sealed class SyncForegroundService : Service
         var state = ReadStateFromIntent(intent);
         var notification = BuildNotification(state);
 
-        // API 29+ (SupportedOSPlatformVersion=29.0): jawne zgłoszenie typu dataSync zgodnie z manifestem.
+        // API 29+ (SupportedOSPlatformVersion=29.0): explicit dataSync type required by manifest.
         StartForeground(SyncNotificationFormatter.NotificationId, notification, ForegroundService.TypeDataSync);
         return StartCommandResult.NotSticky;
     }
@@ -182,8 +184,8 @@ public sealed class SyncForegroundService : Service
         var isIndeterminate = intent?.GetBooleanExtra(SyncNotificationFormatter.ExtraIsIndeterminate, true) ?? true;
 
         return new SyncNotificationState(
-            string.IsNullOrWhiteSpace(title) ? "MusicSync — pobieranie" : title,
-            string.IsNullOrWhiteSpace(text) ? "Synchronizacja w toku..." : text,
+            string.IsNullOrWhiteSpace(title) ? Sync.ForegroundTitleSingle : title,
+            string.IsNullOrWhiteSpace(text) ? Sync.ForegroundRunningFallback : text,
             Math.Max(0, progress),
             Math.Max(0, maxProgress),
             isIndeterminate);
@@ -202,7 +204,7 @@ public sealed class SyncForegroundService : Service
             SyncNotificationFormatter.ChannelName,
             NotificationImportance.Low)
         {
-            Description = "Postęp pobierania i zapisu muzyki w tle",
+            Description = Sync.ForegroundChannelDescription,
         };
         channel.SetShowBadge(false);
         manager.CreateNotificationChannel(channel);
@@ -244,7 +246,7 @@ public sealed class SyncForegroundService : Service
 }
 
 /// <summary>
-/// Prosi o uprawnienie POST_NOTIFICATIONS na Androidzie 13+ (API 33+), żeby powiadomienie ForegroundService było widoczne.
+/// Requests POST_NOTIFICATIONS permission on Android 13+ (API 33+) so the ForegroundService notification is visible.
 /// </summary>
 public static class NotificationPermissionHelper
 {
@@ -270,7 +272,7 @@ public static class NotificationPermissionHelper
 }
 
 /// <summary>
-/// Implementacja kontrolera usługi pierwszego planu używająca kontekstu Androida.
+/// Android implementation of the foreground service controller.
 /// </summary>
 public sealed class AndroidSyncForegroundService : ISyncForegroundService
 {
@@ -303,14 +305,14 @@ public sealed class AndroidSyncForegroundService : ISyncForegroundService
 
         try
         {
-            // Stop tą samą drogą co start: usługa dostaje intencję ActionStop, wywołuje startForeground
-            // i dopiero potem się zatrzymuje. StopService tuż po starcie zabijało aplikację.
+            // Stop through the same path as start: service gets ActionStop, calls startForeground,
+            // and only then stops itself. Calling StopService right after start killed the app.
             _context.StartForegroundService(intent);
         }
         catch (ForegroundServiceStartNotAllowedException)
         {
-            // Android 12+: z tła nie wolno uruchomić usługi pierwszego planu. Jeśli usługa nie działa,
-            // StopService nic nie robi; jeśli działa, zatrzymuje ją bez łamania ograniczenia.
+            // Android 12+: foreground service start is disallowed from background. If not running,
+            // StopService is a no-op; if running, it stops without hitting the OS restriction.
             _context.StopService(new Intent(_context, typeof(SyncForegroundService)));
         }
     }

@@ -33,6 +33,7 @@ public sealed partial class ResourceCompletenessTests
         Assert.Contains(nameof(Common), names);
         Assert.Contains(nameof(Settings), names);
         Assert.Contains(nameof(SettingsUpdate), names);
+        Assert.Contains(nameof(Sync), names);
         Assert.Contains(nameof(Player), names);
     }
 

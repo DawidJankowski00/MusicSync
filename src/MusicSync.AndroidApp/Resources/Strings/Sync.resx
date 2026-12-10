@@ -1,0 +1,321 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <xsd:schema id="root" xmlns="" xmlns:xsd="http://www.w3.org/2001/XMLSchema" xmlns:msdata="urn:schemas-microsoft-com:xml-msdata">
+    <xsd:element name="root" msdata:IsDataSet="true">
+      <xsd:complexType>
+        <xsd:choice maxOccurs="unbounded">
+          <xsd:element name="data">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="0" msdata:Ordinal="1" />
+                <xsd:element name="comment" type="xsd:string" minOccurs="0" msdata:Ordinal="2" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" msdata:Ordinal="1" />
+              <xsd:attribute name="type" type="xsd:string" msdata:Ordinal="3" />
+              <xsd:attribute name="mimetype" type="xsd:string" msdata:Ordinal="4" />
+            </xsd:complexType>
+          </xsd:element>
+          <xsd:element name="resheader">
+            <xsd:complexType>
+              <xsd:sequence>
+                <xsd:element name="value" type="xsd:string" minOccurs="1" msdata:Ordinal="1" />
+              </xsd:sequence>
+              <xsd:attribute name="name" type="xsd:string" use="required" />
+            </xsd:complexType>
+          </xsd:element>
+        </xsd:choice>
+      </xsd:complexType>
+    </xsd:element>
+  </xsd:schema>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="SpotifyLinkLabel" xml:space="preserve">
+    <value>Spotify link (playlist, album, track)</value>
+  </data>
+  <data name="SpotifyLinkHint" xml:space="preserve">
+    <value>Spotify link to download on PC</value>
+  </data>
+  <data name="PasteButton" xml:space="preserve">
+    <value>Paste</value>
+  </data>
+  <data name="PasteButtonHint" xml:space="preserve">
+    <value>Pastes a Spotify link from the clipboard</value>
+  </data>
+  <data name="UseSpotifyDirectLabel" xml:space="preserve">
+    <value>Spotify Direct instead of spotDL</value>
+  </data>
+  <data name="UseSpotifyDirectHint" xml:space="preserve">
+    <value>Engine selection; unavailable when the PC server does not offer it</value>
+  </data>
+  <data name="FolderLabel" xml:space="preserve">
+    <value>Folder in Music/MusicSync (optional)</value>
+  </data>
+  <data name="FolderPlaceholder" xml:space="preserve">
+    <value>e.g. Road Trip</value>
+  </data>
+  <data name="FolderHint" xml:space="preserve">
+    <value>Subfolder name on the phone</value>
+  </data>
+  <data name="DownloadButton" xml:space="preserve">
+    <value>Download to phone</value>
+  </data>
+  <data name="SyncedPlaylistsTitle" xml:space="preserve">
+    <value>Synced playlists</value>
+  </data>
+  <data name="UpdatePlaylistsButton" xml:space="preserve">
+    <value>Update playlists</value>
+  </data>
+  <data name="UpdatePlaylistsHint" xml:space="preserve">
+    <value>Downloads new tracks from all playlists and refreshes .m3u8 files</value>
+  </data>
+  <data name="EmptyPlaylists" xml:space="preserve">
+    <value>No playlists yet. Share a playlist from Spotify to add it.</value>
+  </data>
+  <data name="EmptyJobs" xml:space="preserve">
+    <value>No jobs yet. Share a link from Spotify or paste one above.</value>
+  </data>
+  <data name="PlaylistNotSyncedYet" xml:space="preserve">
+    <value>not yet</value>
+  </data>
+  <data name="PlaylistDetails" xml:space="preserve">
+    <value>Updated: {0} · added +{1} / removed −{2} · tracks {3}</value>
+  </data>
+  <data name="SettingsLoadFailed" xml:space="preserve">
+    <value>Could not load settings: {0}</value>
+  </data>
+  <data name="ConfigureServerFirst" xml:space="preserve">
+    <value>First set the PC server address and key in the Settings tab.</value>
+  </data>
+  <data name="PcServerNoEngineReady" xml:space="preserve">
+    <value>PC server is running, but no download engine is ready (check spotDL on PC).</value>
+  </data>
+  <data name="PcServerConnectFailed" xml:space="preserve">
+    <value>Could not connect to PC server: {0}</value>
+  </data>
+  <data name="ClipboardReadFailed" xml:space="preserve">
+    <value>Could not read clipboard: {0}</value>
+  </data>
+  <data name="ClipboardNoSpotifyLink" xml:space="preserve">
+    <value>There is no Spotify link (open.spotify.com) in the clipboard.</value>
+  </data>
+  <data name="EnterSpotifyLink" xml:space="preserve">
+    <value>Enter a Spotify link to a playlist, album or track (open.spotify.com).</value>
+  </data>
+  <data name="AddingPlaylist" xml:space="preserve">
+    <value>Adding playlist to synced playlists. Tracks go to Music/MusicSync/All and the playlist to an .m3u8 file.</value>
+  </data>
+  <data name="AddingPlaylistIgnoringFolder" xml:space="preserve">
+    <value>Adding playlist to synced playlists (the .m3u8 file uses the Spotify name; folder applies only to albums and tracks).</value>
+  </data>
+  <data name="JobSubmitted" xml:space="preserve">
+    <value>Job submitted. Files will arrive in Music/MusicSync when the PC server finishes.</value>
+  </data>
+  <data name="JobSubmitFailed" xml:space="preserve">
+    <value>Could not submit job: {0}</value>
+  </data>
+  <data name="PlaylistUpdateFailed" xml:space="preserve">
+    <value>Playlist update failed: {0}</value>
+  </data>
+  <data name="UnassignedTracks" xml:space="preserve">
+    <value>Tracks outside playlists: {0} (kept in Music/MusicSync/All).</value>
+  </data>
+  <data name="PhaseProcessingProgress" xml:space="preserve">
+    <value>PC downloading {0}/{1}</value>
+  </data>
+  <data name="PhaseProcessing" xml:space="preserve">
+    <value>PC downloading</value>
+  </data>
+  <data name="PhaseTransferring" xml:space="preserve">
+    <value>Transferring to phone {0}/{1}</value>
+  </data>
+  <data name="PhaseCompleted" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="PhaseFailed" xml:space="preserve">
+    <value>Finished with problems</value>
+  </data>
+  <data name="JobSubmittedToServer" xml:space="preserve">
+    <value>Submitted job to PC server.</value>
+  </data>
+  <data name="JobNotFoundOnServer" xml:space="preserve">
+    <value>PC server no longer recognizes this job (for example after a server restart). Submit it again.</value>
+  </data>
+  <data name="JobPollConnectionLost" xml:space="preserve">
+    <value>No connection to PC server, retrying… ({0})</value>
+  </data>
+  <data name="JobCleanupLeftOnPc" xml:space="preserve">
+    <value>Files remained on PC (could not remove them: {0}); the server will clean them up later.</value>
+  </data>
+  <data name="JobTrackAlreadyInLibrary" xml:space="preserve">
+    <value>Already in library: {0}</value>
+  </data>
+  <data name="JobTrackDownloading" xml:space="preserve">
+    <value>Downloading: {0}</value>
+  </data>
+  <data name="JobTrackSaved" xml:space="preserve">
+    <value>Saved: {0}</value>
+  </data>
+  <data name="JobTrackSaveFailed" xml:space="preserve">
+    <value>Could not save {0}</value>
+  </data>
+  <data name="JobDownloadAttemptsExhausted" xml:space="preserve">
+    <value>could not download after {0} attempts ({1})</value>
+  </data>
+  <data name="JobDownloadRetrying" xml:space="preserve">
+    <value>Download interrupted for {0}, retrying in {1} s (attempt {2}/{3}).</value>
+  </data>
+  <data name="JobNoFilesPrepared" xml:space="preserve">
+    <value>PC server did not prepare any file.</value>
+  </data>
+  <data name="JobNoFilesPreparedWithReason" xml:space="preserve">
+    <value>PC server did not prepare any file: {0}</value>
+  </data>
+  <data name="JobResultSummary" xml:space="preserve">
+    <value>Saved {0}, already present {1} (of {2}).</value>
+  </data>
+  <data name="JobResultSummaryWithErrors" xml:space="preserve">
+    <value>Saved {0}, already present {1}, errors {2} (of {3}).</value>
+  </data>
+  <data name="JobResultFirstError" xml:space="preserve">
+    <value>First error: {0}.</value>
+  </data>
+  <data name="JobResultSingleError" xml:space="preserve">
+    <value>Error: {0}.</value>
+  </data>
+  <data name="JobResultIncomplete" xml:space="preserve">
+    <value>PC server did not download all tracks: {0}</value>
+  </data>
+  <data name="ForegroundChannelName" xml:space="preserve">
+    <value>Music downloads</value>
+  </data>
+  <data name="ForegroundChannelDescription" xml:space="preserve">
+    <value>Progress of background music downloads and saving</value>
+  </data>
+  <data name="ForegroundTitleSingle" xml:space="preserve">
+    <value>MusicSync — downloading</value>
+  </data>
+  <data name="ForegroundTitleMultiple" xml:space="preserve">
+    <value>MusicSync — {0} active jobs</value>
+  </data>
+  <data name="ForegroundProgressText" xml:space="preserve">
+    <value>Downloaded {0}/{1} tracks</value>
+  </data>
+  <data name="ForegroundPreparingText" xml:space="preserve">
+    <value>Preparing download…</value>
+  </data>
+  <data name="ForegroundStoppingText" xml:space="preserve">
+    <value>Finishing sync…</value>
+  </data>
+  <data name="ForegroundRunningFallback" xml:space="preserve">
+    <value>Sync in progress…</value>
+  </data>
+  <data name="PlaylistChangesChannelName" xml:space="preserve">
+    <value>Playlist changes</value>
+  </data>
+  <data name="PlaylistChangesChannelDescription" xml:space="preserve">
+    <value>Added and removed tracks after automatic playlist updates</value>
+  </data>
+  <data name="PlaylistUpdateNotificationTitle" xml:space="preserve">
+    <value>MusicSync — playlist updates</value>
+  </data>
+  <data name="PlaylistsIndexLoadFailed" xml:space="preserve">
+    <value>Could not load playlist list: {0}</value>
+  </data>
+  <data name="LibraryIndexLoadFailed" xml:space="preserve">
+    <value>Could not load library index: {0}</value>
+  </data>
+  <data name="LegacyFoldersWithoutSpotifyUrl" xml:space="preserve">
+    <value>Old playlist folders ({0}) do not have a Spotify link. Share a playlist from Spotify to link and update it.</value>
+  </data>
+  <data name="NoSyncedPlaylists" xml:space="preserve">
+    <value>No synced playlists yet. Share a playlist from Spotify to add it.</value>
+  </data>
+  <data name="ReadingPlaylistSnapshot" xml:space="preserve">
+    <value>PC is reading playlist tracks…</value>
+  </data>
+  <data name="ReadingPlaylistSnapshotElapsed" xml:space="preserve">
+    <value>PC is reading playlist tracks… ({0} s)</value>
+  </data>
+  <data name="WritingPlaylistFile" xml:space="preserve">
+    <value>Saving playlist file…</value>
+  </data>
+  <data name="PartialTrackDownloadWarning" xml:space="preserve">
+    <value>Could not download {0} tracks; will retry on the next update.</value>
+  </data>
+  <data name="MigratingLegacyFolders" xml:space="preserve">
+    <value>Moving old playlist folders to Music/MusicSync/All…</value>
+  </data>
+  <data name="LegacyMigrationFailed" xml:space="preserve">
+    <value>Could not move old playlist folders: {0}</value>
+  </data>
+  <data name="LegacyMigrationSummary" xml:space="preserve">
+    <value>Moved from old folders to Music/MusicSync/All: {0} tracks, .m3u8 playlists: {1}, duplicates removed: {2}.</value>
+  </data>
+  <data name="LegacyMigrationErrorsNote" xml:space="preserve">
+    <value>Could not move {0} files (e.g. from a previous app install) — they remain in the old folders. First error: {1}</value>
+  </data>
+  <data name="SnapshotTimeout" xml:space="preserve">
+    <value>PC did not read playlist tracks within {0} min.</value>
+  </data>
+  <data name="DownloadingNewTracksCount" xml:space="preserve">
+    <value>PC is downloading {0} new tracks…</value>
+  </data>
+  <data name="TransferringTrackProgress" xml:space="preserve">
+    <value>Transferring to phone {0}/{1}: {2}</value>
+  </data>
+  <data name="DownloadingNewTracks" xml:space="preserve">
+    <value>PC is downloading new tracks…</value>
+  </data>
+  <data name="DownloadingNewTracksProgress" xml:space="preserve">
+    <value>PC is downloading new tracks {0}/{1}…</value>
+  </data>
+  <data name="JobTimeout" xml:space="preserve">
+    <value>PC did not finish downloading new tracks within {0} min.</value>
+  </data>
+  <data name="UpdateSummary" xml:space="preserve">
+    <value>Updated {0}/{1} playlists: {2} new files, {3} removed from playlists.</value>
+  </data>
+  <data name="UpdateSummaryErrorSuffix" xml:space="preserve">
+    <value>Error: {0} — {1}</value>
+  </data>
+  <data name="AutoUpdateNotificationTitle" xml:space="preserve">
+    <value>MusicSync — playlists updated</value>
+  </data>
+  <data name="AutoUpdateEnabledMessage" xml:space="preserve">
+    <value>Playlists will be updated automatically once a day.</value>
+  </data>
+  <data name="AutoUpdateDisabledMessage" xml:space="preserve">
+    <value>Automatic update disabled. The "Update playlists" button remains available.</value>
+  </data>
+  <data name="AutoUpdateSettingFailed" xml:space="preserve">
+    <value>Could not change the setting: {0}</value>
+  </data>
+  <data name="AutoUpdateLastRun" xml:space="preserve">
+    <value>Last automatic update: {0}</value>
+  </data>
+  <data name="AutoUpdateNeverRan" xml:space="preserve">
+    <value>Automatic update has not run yet.</value>
+  </data>
+  <data name="AutoUpdateSettingsLoadFailed" xml:space="preserve">
+    <value>Could not load update settings: {0}</value>
+  </data>
+  <data name="MigrationMoveError" xml:space="preserve">
+    <value>Could not move '{0}/{1}': {2}</value>
+  </data>
+  <data name="MigrationWritePlaylistError" xml:space="preserve">
+    <value>Could not save playlist '{0}': {1}</value>
+  </data>
+  <data name="MigrationDeleteDuplicateError" xml:space="preserve">
+    <value>Could not delete duplicate '{0}/{1}': {2}</value>
+  </data>
+</root>

@@ -2,6 +2,7 @@ using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Text;
 using MusicSync.AndroidApp.Services;
+using MusicSync.AndroidApp.Tests.Localization;
 using MusicSync.Shared;
 
 namespace MusicSync.AndroidApp.Tests;
@@ -99,7 +100,7 @@ public sealed class SyncOrchestratorTests : IDisposable
         Assert.Equal(3, snapshot.SavedFiles);
         Assert.Equal(0, snapshot.SkippedFiles);
         Assert.Equal(0, snapshot.FailedFiles);
-        Assert.Equal("Zapisano 3, już było 0 (z 3).", snapshot.LastMessage);
+        Assert.Equal("Saved 3, already present 0 (of 3).", snapshot.LastMessage);
         Assert.Equal(1.0, snapshot.Progress);
         Assert.False(orchestrator.HasActiveJobs);
         Assert.Empty(Directory.EnumerateFileSystemEntries(_tempDir));
@@ -122,7 +123,7 @@ public sealed class SyncOrchestratorTests : IDisposable
         Assert.Equal(SyncJobPhase.Completed, snapshot.Phase);
         Assert.Equal(1, snapshot.SavedFiles);
         Assert.Equal(1, snapshot.SkippedFiles);
-        Assert.Equal("Zapisano 1, już było 1 (z 2).", snapshot.LastMessage);
+        Assert.Equal("Saved 1, already present 1 (of 2).", snapshot.LastMessage);
     }
 
     [Fact]
@@ -159,7 +160,7 @@ public sealed class SyncOrchestratorTests : IDisposable
         Assert.Equal(2, snapshot.SavedFiles);
         Assert.Equal(1, snapshot.FailedFiles);
         Assert.Equal(
-            "Zapisano 2, już było 0, błędy 1 (z 3). Błąd: B - Broken.mp3: nie udało się pobrać po 5 próbach (SHA-256 się nie zgadza.).",
+            "Saved 2, already present 0, errors 1 (of 3). Error: B - Broken.mp3: could not download after 5 attempts (SHA-256 się nie zgadza.).",
             snapshot.LastMessage);
         Assert.False(orchestrator.HasActiveJobs);
         Assert.Empty(Directory.EnumerateFileSystemEntries(_tempDir));
@@ -177,7 +178,7 @@ public sealed class SyncOrchestratorTests : IDisposable
         Assert.Equal(2, _library.Saved.Count);
         var snapshot = Assert.Single(orchestrator.Jobs);
         Assert.Equal(SyncJobPhase.Failed, snapshot.Phase);
-        Assert.Equal("Zapisano 2, już było 0 (z 2). Serwer PC nie pobrał wszystkich utworów: 1 utwór niedostępny", snapshot.LastMessage);
+        Assert.Equal("Saved 2, already present 0 (of 2). PC server did not download all tracks: 1 utwór niedostępny", snapshot.LastMessage);
     }
 
     [Fact]
@@ -191,7 +192,7 @@ public sealed class SyncOrchestratorTests : IDisposable
 
         var snapshot = Assert.Single(orchestrator.Jobs);
         Assert.Equal(SyncJobPhase.Failed, snapshot.Phase);
-        Assert.Equal("Serwer PC nie przygotował żadnego pliku: Nie znaleziono programu 'spotdl'.", snapshot.LastMessage);
+        Assert.Equal("PC server did not prepare any file: Nie znaleziono programu 'spotdl'.", snapshot.LastMessage);
         Assert.False(orchestrator.HasActiveJobs);
     }
 
@@ -228,7 +229,16 @@ public sealed class SyncOrchestratorTests : IDisposable
         Assert.Equal(1, _client.StatusCalls);
         var snapshot = Assert.Single(orchestrator.Jobs);
         Assert.Equal(SyncJobPhase.Failed, snapshot.Phase);
-        Assert.Contains("nie zna już tego zadania", snapshot.LastMessage, StringComparison.Ordinal);
+        Assert.Contains("no longer recognizes this job", snapshot.LastMessage, StringComparison.Ordinal);
+
+        using (new UiCultureScope("pl-PL"))
+        {
+            var plOrchestrator = CreateOrchestrator();
+            await plOrchestrator.StartJobAsync(PlaylistUrl, DownloadEngine.SpotDl, "Mix");
+            _client.StatusErrors.Enqueue(new SyncApiException(SyncApiErrorKind.NotFound, "404"));
+            await plOrchestrator.PollOnceAsync();
+            Assert.Contains("nie zna już tego zadania", Assert.Single(plOrchestrator.Jobs).LastMessage, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
