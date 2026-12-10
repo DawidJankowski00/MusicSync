@@ -2,24 +2,26 @@ using System.Net;
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Extensions.Logging;
+using MusicSync.PcServer.Localization;
+using MusicSync.PcServer.Resources;
 
 namespace MusicSync.PcServer.Services;
 
 /// <summary>
-/// Samodzielny spotDL dla Windows: pobranie pliku <c>spotdl-&lt;wersja&gt;-win32.exe</c> z najnowszego wydania
-/// spotDL (suma SHA-256 z API GitHub) do <c>tools/spotdl.exe</c> i podmiana na nowszą wersję przy aktualizacji.
-/// Użytkownik nie musi instalować Pythona ani pip.
+/// Standalone spotDL for Windows: downloads <c>spotdl-&lt;version&gt;-win32.exe</c> from the latest spotDL
+/// release (SHA-256 from the GitHub API) to <c>tools/spotdl.exe</c> and replaces it with a newer version on update.
+/// The user does not need to install Python or pip.
 /// </summary>
 public sealed partial class ToolBootstrapper
 {
     private const string SpotDlExecutableName = "spotdl.exe";
 
-    /// <summary>Plik obok spotdl.exe z wersją pobranego wydania (np. 4.6.0) — porównywany przy aktualizacji.</summary>
+    /// <summary>File next to spotdl.exe with the version of the downloaded release (e.g. 4.6.0) — compared on update.</summary>
     private const string SpotDlVersionMarkerName = "spotdl.version";
 
     private const string Sha256DigestPrefix = "sha256:";
 
-    /// <summary>Pobiera spotDL, gdy go brak; każdy błąd sieci lub pliku kończy się czytelnym komunikatem, nie wyjątkiem.</summary>
+    /// <summary>Downloads spotDL when it is missing; every network or file error ends with a readable message, not an exception.</summary>
     private async Task<ToolInfo> TryDownloadStandaloneSpotDlAsync(CancellationToken cancellationToken)
     {
         try
@@ -30,7 +32,7 @@ public sealed partial class ToolBootstrapper
         catch (Exception ex) when (IsSpotDlDownloadFailure(ex, cancellationToken))
         {
             var message = DescribeSpotDlDownloadFailure(ex);
-            _logger.LogWarning(ex, "Nie udało się pobrać spotDL: {Message}", message);
+            _logger.LogWarning(ex, "Could not download spotDL: {Message}", message);
             return new ToolInfo("spotdl", IsAvailable: false, ExecutablePath: null, Version: null, ToolSource.None, message);
         }
     }
@@ -44,19 +46,19 @@ public sealed partial class ToolBootstrapper
 
             if (installed is not null && installed >= release.Version)
             {
-                return new ToolCommandResult("spotdl", Succeeded: true, ExitCode: 0, $"spotDL jest aktualny ({FormatVersion(installed)}).");
+                return new ToolCommandResult("spotdl", Succeeded: true, ExitCode: 0, ServerCulture.Format(ServerMessages.SpotDlUpToDate, FormatVersion(installed)));
             }
 
             await DownloadStandaloneSpotDlAsync(release, cancellationToken).ConfigureAwait(false);
             var output = installed is null
-                ? $"Pobrano spotDL {FormatVersion(release.Version)}."
-                : $"Zaktualizowano spotDL z {FormatVersion(installed)} do {FormatVersion(release.Version)}.";
+                ? ServerCulture.Format(ServerMessages.SpotDlDownloaded, FormatVersion(release.Version))
+                : ServerCulture.Format(ServerMessages.SpotDlUpdated, FormatVersion(installed), FormatVersion(release.Version));
             return new ToolCommandResult("spotdl", Succeeded: true, ExitCode: 0, output);
         }
         catch (Exception ex) when (IsSpotDlDownloadFailure(ex, cancellationToken))
         {
             var message = DescribeSpotDlDownloadFailure(ex);
-            _logger.LogWarning(ex, "Aktualizacja spotDL nie powiodła się: {Message}", message);
+            _logger.LogWarning(ex, "spotDL update failed: {Message}", message);
             return new ToolCommandResult("spotdl", Succeeded: false, ExitCode: -1, Output: string.Empty, ErrorMessage: message);
         }
     }
@@ -64,7 +66,7 @@ public sealed partial class ToolBootstrapper
     private async Task<SpotDlRelease> GetLatestSpotDlReleaseAsync(CancellationToken cancellationToken)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, _options.SpotDlLatestReleaseApiUrl);
-        // API GitHub odrzuca zapytania bez nagłówka User-Agent.
+        // The GitHub API refuses requests without a User-Agent header.
         request.Headers.UserAgent.ParseAdd("MusicSync-PcServer");
         request.Headers.Accept.ParseAdd("application/vnd.github+json");
 
@@ -85,7 +87,7 @@ public sealed partial class ToolBootstrapper
         var assetPattern = new Regex(_options.SpotDlAssetPattern, RegexOptions.CultureInvariant | RegexOptions.IgnoreCase);
         if (!document.RootElement.TryGetProperty("assets", out var assets) || assets.ValueKind != JsonValueKind.Array)
         {
-            throw new InvalidDataException("Odpowiedź GitHub nie zawiera listy plików wydania spotDL.");
+            throw new InvalidDataException("The GitHub answer has no list of spotDL release files.");
         }
 
         foreach (var asset in assets.EnumerateArray())
@@ -100,20 +102,20 @@ public sealed partial class ToolBootstrapper
             var downloadUrl = GetString(asset, "browser_download_url");
             if (string.IsNullOrWhiteSpace(downloadUrl))
             {
-                throw new InvalidDataException($"Plik '{name}' w wydaniu spotDL nie ma adresu pobierania.");
+                throw new InvalidDataException($"File '{name}' in the spotDL release has no download address.");
             }
 
             var digest = GetString(asset, "digest");
             if (digest is null || !digest.StartsWith(Sha256DigestPrefix, StringComparison.OrdinalIgnoreCase))
             {
-                // Bez sumy z GitHub nie da się sprawdzić pliku, więc go nie pobieramy.
-                throw new InvalidDataException($"Plik '{name}' w wydaniu spotDL nie ma sumy SHA-256.");
+                // Without a checksum from GitHub the file cannot be checked, so it is not downloaded.
+                throw new InvalidDataException($"File '{name}' in the spotDL release has no SHA-256 checksum.");
             }
 
             return new SpotDlRelease(name!, version, downloadUrl, digest[Sha256DigestPrefix.Length..]);
         }
 
-        throw new InvalidDataException("W najnowszym wydaniu spotDL nie ma pliku dla Windows (spotdl-<wersja>-win32.exe).");
+        throw new InvalidDataException("The latest spotDL release has no Windows file (spotdl-<version>-win32.exe).");
     }
 
     private async Task<ToolInfo> DownloadStandaloneSpotDlAsync(SpotDlRelease release, CancellationToken cancellationToken)
@@ -130,7 +132,7 @@ public sealed partial class ToolBootstrapper
             await ToolChecksumVerifier.VerifyFileAsync(tempPath, release.Sha256, release.AssetName, cancellationToken)
                 .ConfigureAwait(false);
 
-            // Podmiana dopiero po sprawdzeniu sumy: zły plik nigdy nie trafia na miejsce działającego spotDL.
+            // Replace only after checking the checksum: a bad file never takes the place of a working spotDL.
             File.Move(tempPath, finalPath, overwrite: true);
         }
         finally
@@ -143,7 +145,7 @@ public sealed partial class ToolBootstrapper
             FormatVersion(release.Version),
             cancellationToken).ConfigureAwait(false);
 
-        _logger.LogInformation("spotDL {Version} zapisany w {Path}.", FormatVersion(release.Version), finalPath);
+        _logger.LogInformation("spotDL {Version} saved in {Path}.", FormatVersion(release.Version), finalPath);
 
         var probed = await ProbeExecutableAsync("spotdl", finalPath, SpotDlVersionArgs, ToolSource.Downloaded, cancellationToken)
             .ConfigureAwait(false);
@@ -151,7 +153,7 @@ public sealed partial class ToolBootstrapper
         return probed ?? new ToolInfo("spotdl", IsAvailable: true, finalPath, FormatVersion(release.Version), ToolSource.Downloaded);
     }
 
-    /// <summary>Wersja z pliku znacznika (zapisanego przy pobraniu), a gdy go brak — z wyniku <c>spotdl --version</c>.</summary>
+    /// <summary>Version from the marker file (written at download), and when it is missing — from <c>spotdl --version</c>.</summary>
     private Version? GetInstalledStandaloneVersion(ToolInfo current)
     {
         var markerPath = Path.Combine(_options.ToolsDirectory, SpotDlVersionMarkerName);
@@ -164,7 +166,7 @@ public sealed partial class ToolBootstrapper
         }
         catch (IOException)
         {
-            // Nieczytelny znacznik: wersję ustali spotdl --version.
+            // Unreadable marker: spotdl --version will tell the version.
         }
 
         return ParseVersion(current.Version);
@@ -194,23 +196,21 @@ public sealed partial class ToolBootstrapper
             or ToolChecksumMismatchException ||
         (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested);
 
-    /// <summary>Komunikat dla osoby bez wiedzy technicznej: co się stało i co zrobić.</summary>
+    /// <summary>A message for a person without technical knowledge: what happened and what to do, in the phone's language.</summary>
     private static string DescribeSpotDlDownloadFailure(Exception ex) => ex switch
     {
         HttpRequestException { StatusCode: HttpStatusCode.TooManyRequests } =>
-            "Nie udało się pobrać spotDL: GitHub chwilowo ogranicza liczbę pobrań. " +
-            "Spróbuj ponownie za godzinę (Aktualizuj narzędzia albo ponowne uruchomienie serwera).",
+            ServerMessages.SpotDlDownloadRateLimited,
         HttpRequestException { StatusCode: null } or OperationCanceledException =>
-            "Nie udało się pobrać spotDL: brak połączenia z internetem albo GitHub nie odpowiada. " +
-            "Serwer spróbuje ponownie przy następnym uruchomieniu lub aktualizacji narzędzi.",
+            ServerMessages.SpotDlDownloadOffline,
         HttpRequestException http =>
-            $"Nie udało się pobrać spotDL: GitHub odpowiedział błędem {(int)http.StatusCode!.Value}. Spróbuj ponownie później.",
+            ServerCulture.Format(ServerMessages.SpotDlDownloadHttpError, (int)http.StatusCode!.Value),
         ToolChecksumMismatchException =>
-            "Pobrany plik spotDL był uszkodzony (niezgodna suma kontrolna) i został odrzucony. Spróbuj ponownie później.",
+            ServerMessages.SpotDlDownloadCorrupt,
         InvalidDataException or JsonException =>
-            $"Nie udało się pobrać spotDL: nieoczekiwana odpowiedź GitHub ({ex.Message}).",
+            ServerCulture.Format(ServerMessages.SpotDlDownloadUnexpected, ex.Message),
         _ =>
-            $"Nie udało się zapisać spotDL w folderze narzędzi (plik może być teraz używany przez pobieranie muzyki): {ex.Message}"
+            ServerCulture.Format(ServerMessages.SpotDlSaveFailed, ex.Message)
     };
 
     private static string? GetString(JsonElement element, string propertyName) =>

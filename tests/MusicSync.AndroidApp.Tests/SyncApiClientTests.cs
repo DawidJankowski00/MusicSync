@@ -4,6 +4,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using MusicSync.AndroidApp.Services;
+using MusicSync.AndroidApp.Tests.Localization;
 using MusicSync.Shared;
 
 namespace MusicSync.AndroidApp.Tests;
@@ -433,6 +434,44 @@ public sealed class SyncApiClientTests
         public override long Seek(long offset, SeekOrigin origin) => throw new NotSupportedException();
         public override void SetLength(long value) => throw new NotSupportedException();
         public override void Write(byte[] buffer, int offset, int count) => throw new NotSupportedException();
+    }
+
+    [Theory]
+    [InlineData("en-US", "en")]
+    [InlineData("pl-PL", "pl")]
+    [InlineData("pl", "pl")]
+    [InlineData("de-DE", "en")]
+    public async Task Every_request_asks_the_server_for_texts_in_the_app_language(string uiCulture, string expected)
+    {
+        var handler = new RecordingHttpMessageHandler(_ => JsonResponse(
+            HttpStatusCode.OK,
+            new HealthResponse("1.0.0", SpotDlAvailable: true, SpotifyDirectAvailable: false)));
+        var client = CreateClient(handler);
+
+        using (new UiCultureScope(uiCulture))
+        {
+            await client.GetHealthAsync();
+            await client.GetJobStatusAsync(Guid.NewGuid()).ContinueWith(_ => { }, TaskScheduler.Default);
+        }
+
+        Assert.Equal(2, handler.Requests.Count);
+        Assert.All(handler.Requests, r => Assert.Equal(expected, r.Headers["Accept-Language"]));
+    }
+
+    [Fact]
+    public async Task Client_error_texts_follow_the_app_language()
+    {
+        var client = CreateClient(new RecordingHttpMessageHandler(_ => new HttpResponseMessage(HttpStatusCode.Unauthorized)));
+
+        var english = await Assert.ThrowsAsync<SyncApiException>(() => client.GetJobStatusAsync(Guid.NewGuid()));
+        SyncApiException polish;
+        using (new UiCultureScope("pl-PL"))
+        {
+            polish = await Assert.ThrowsAsync<SyncApiException>(() => client.GetJobStatusAsync(Guid.NewGuid()));
+        }
+
+        Assert.Equal("Access denied (401): wrong or missing X-Api-Key key.", english.Message);
+        Assert.Equal("Odmowa dostępu (401): nieprawidłowy lub brakujący klucz X-Api-Key.", polish.Message);
     }
 
     private static SyncApiClient CreateClient(HttpMessageHandler handler) =>

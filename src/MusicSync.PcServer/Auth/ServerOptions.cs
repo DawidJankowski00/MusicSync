@@ -11,33 +11,33 @@ public sealed class ServerOptions
     public const string SectionName = "Server";
 
     public const string MissingApiKeyMessage =
-        "Brak klucza API. Ustaw Server:ApiKey w appsettings.Local.json na PC - serwer nie startuje bez klucza X-Api-Key.";
+        "No API key. Set Server:ApiKey in appsettings.Local.json on the PC - the server does not start without an X-Api-Key key.";
 
-    /// <summary>Klucz wymagany w nagłówku <c>X-Api-Key</c>. Pusta wartość oznacza odmowę startu serwera.</summary>
+    /// <summary>Key required in the <c>X-Api-Key</c> header. An empty value means the server refuses to start.</summary>
     public string ApiKey { get; set; } = string.Empty;
 
     /// <summary>
-    /// Port HTTP serwera; null lub 0 oznacza domyślny port Kestrel. Gdy ustawiony, serwer nasłuchuje
-    /// na wszystkich interfejsach, żeby telefon w sieci LAN mógł się połączyć.
+    /// HTTP port of the server; null or 0 means the default Kestrel port. When set, the server listens
+    /// on all interfaces, so the phone on the LAN can connect.
     /// </summary>
     public int? Port { get; set; }
 
-    /// <summary>Katalog roboczy zadań pobierania (folder tymczasowy serwera).</summary>
+    /// <summary>Working folder of download jobs (the server's temporary folder).</summary>
     public string WorkDirectory { get; set; } = Path.Combine(AppContext.BaseDirectory, "downloads");
 
-    /// <summary>Limit czasu w sekundach na sprawdzenie narzędzi przy <c>GET /api/health</c>.</summary>
+    /// <summary>Time limit in seconds for checking the tools in <c>GET /api/health</c>.</summary>
     public int EngineProbeTimeoutSeconds { get; set; } = 10;
 
     /// <summary>
-    /// Przestarzała flaga z etapu MS-02 — nieużywana produkcyjnie w <c>/api/health</c>
-    /// (zastąpiona przez wykrywanie <c>SpotifyDirect:ExecutablePath</c> i <c>SpotifyDirect:CredentialsPath</c>
-    /// w <c>appsettings.Local.json</c> przez <see cref="Providers.SpotifyDirectAvailability"/>).
-    /// Pozostawiona wyłącznie dla kompatybilności starszych testów 3-argumentowego konstruktora sondy.
+    /// Obsolete flag from MS-02 — not used in production by <c>/api/health</c>
+    /// (replaced by detecting <c>SpotifyDirect:ExecutablePath</c> and <c>SpotifyDirect:CredentialsPath</c>
+    /// in <c>appsettings.Local.json</c> through <see cref="Providers.SpotifyDirectAvailability"/>).
+    /// Kept only for older tests of the 3-argument probe constructor.
     /// </summary>
     public bool SpotifyDirectConfigured { get; set; }
 }
 
-/// <summary>Rejestracja opcji serwera razem z walidacją wykonywaną przy starcie hosta.</summary>
+/// <summary>Registers the server options together with the validation run when the host starts.</summary>
 public static class ServerOptionsRegistration
 {
     public static IServiceCollection AddMusicSyncServerOptions(
@@ -48,7 +48,7 @@ public static class ServerOptionsRegistration
             .AddOptions<ServerOptions>()
             .Bind(configuration.GetSection(ServerOptions.SectionName))
             .Validate(o => !string.IsNullOrWhiteSpace(o.ApiKey), ServerOptions.MissingApiKeyMessage)
-            .Validate(o => o.EngineProbeTimeoutSeconds > 0, "Server:EngineProbeTimeoutSeconds musi być liczbą dodatnią.")
+            .Validate(o => o.EngineProbeTimeoutSeconds > 0, "Server:EngineProbeTimeoutSeconds must be a positive number.")
             .ValidateOnStart();
 
         return services;

@@ -2,9 +2,12 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MusicSync.Shared;
 
+using MusicSync.PcServer.Localization;
+using MusicSync.PcServer.Resources;
+
 namespace MusicSync.PcServer.Services;
 
-/// <summary>Stan odczytu składu playlisty widziany przez endpoint.</summary>
+/// <summary>State of a playlist read as the endpoint sees it.</summary>
 public enum PlaylistSnapshotState
 {
     Running,
@@ -19,10 +22,10 @@ public sealed record PlaylistSnapshotResult(
     string? Error = null);
 
 /// <summary>
-/// Odczyt składu playlisty trwa od kilkudziesięciu sekund do kilku minut (spotDL i dławienie Spotify),
-/// czyli dłużej niż limit żądania HTTP w telefonie. Dlatego odczyt idzie w tle, a endpoint odpowiada od razu:
-/// „w toku”, gotowy skład z pamięci albo błąd. Odczyty idą po jednym (wspólny limit zapytań do Spotify),
-/// gotowy wynik jest pamiętany <see cref="PlaylistSnapshotOptions.CacheDuration"/>, a błąd
+/// Reading playlist contents takes from tens of seconds to a few minutes (spotDL and Spotify throttling),
+/// longer than the phone's HTTP request timeout. So the read runs in the background and the endpoint answers at once:
+/// "in progress", ready contents from memory, or an error. Reads run one at a time (a shared limit of Spotify requests),
+/// a ready result is remembered for <see cref="PlaylistSnapshotOptions.CacheDuration"/>, and an error
 /// <see cref="PlaylistSnapshotOptions.FailureCacheDuration"/>.
 /// </summary>
 public sealed class PlaylistSnapshotService : IDisposable
@@ -36,7 +39,7 @@ public sealed class PlaylistSnapshotService : IDisposable
     private readonly SemaphoreSlim _oneReadAtATime = new(1, 1);
     private readonly CancellationTokenSource _shutdown = new();
 
-    // Token pobrany raz: odczyt w tle nie sięga do _shutdown po Dispose (ObjectDisposedException).
+    // Token taken once: the background read does not touch _shutdown after Dispose (ObjectDisposedException).
     private readonly CancellationToken _shutdownToken;
 
     public PlaylistSnapshotService(
@@ -55,15 +58,15 @@ public sealed class PlaylistSnapshotService : IDisposable
             _options.FailureCacheDuration <= TimeSpan.Zero)
         {
             throw new ArgumentException(
-                "PlaylistSnapshot:ReadTimeoutMinutes, CacheMinutes i FailureCacheSeconds muszą być dodatnie (telefon odbiera wynik kolejnym zapytaniem, więc wynik i błąd muszą chwilę poczekać).",
+                "PlaylistSnapshot:ReadTimeoutMinutes, CacheMinutes and FailureCacheSeconds must be positive (the phone gets the result with a later request, so the result and the error must wait a while).",
                 nameof(options));
         }
     }
 
     /// <summary>
-    /// Zwraca stan odczytu playlisty; gdy nie ma świeżego wyniku ani trwającego odczytu, uruchamia nowy w tle.
+    /// Returns the state of a playlist read; when there is no fresh result and no read in progress, starts a new one in the background.
     /// </summary>
-    /// <param name="canonicalUrl">Adres z <see cref="PlaylistSnapshotParser.TryGetCanonicalPlaylistUrl"/>.</param>
+    /// <param name="canonicalUrl">Address from <see cref="PlaylistSnapshotParser.TryGetCanonicalPlaylistUrl"/>.</param>
     public PlaylistSnapshotResult GetOrStart(string canonicalUrl)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(canonicalUrl);
@@ -85,12 +88,20 @@ public sealed class PlaylistSnapshotService : IDisposable
                 Task = Task.CompletedTask
             };
             _entries[canonicalUrl] = running;
-            running.Task = Task.Run(() => ReadAndStoreAsync(canonicalUrl), CancellationToken.None);
+            // The error text of this read is cached for every caller, in the language of the phone that started it.
+            var culture = ServerCulture.Current;
+            running.Task = Task.Run(
+                async () =>
+                {
+                    using var language = ServerCulture.Use(culture);
+                    await ReadAndStoreAsync(canonicalUrl).ConfigureAwait(false);
+                },
+                CancellationToken.None);
             return running.Result;
         }
     }
 
-    /// <summary>Zadanie trwającego (lub ostatniego) odczytu danego adresu; służy testom i diagnostyce.</summary>
+    /// <summary>Task of the running (or last) read of the address; for tests and diagnostics.</summary>
     public Task WhenSettledAsync(string canonicalUrl)
     {
         lock (_gate)
@@ -120,7 +131,7 @@ public sealed class PlaylistSnapshotService : IDisposable
                 var snapshot = await _reader.ReadAsync(canonicalUrl, _shutdownToken).ConfigureAwait(false);
                 result = new PlaylistSnapshotResult(PlaylistSnapshotState.Ready, snapshot);
                 _logger.LogInformation(
-                    "Odczytano skład playlisty {Url}: {Count} utworów.", canonicalUrl, snapshot.Tracks.Count);
+                    "Read playlist {Url}: {Count} tracks.", canonicalUrl, snapshot.Tracks.Count);
             }
             finally
             {
@@ -137,8 +148,8 @@ public sealed class PlaylistSnapshotService : IDisposable
         }
         catch (Exception ex)
         {
-            _logger.LogError(ex, "Nieoczekiwany błąd odczytu playlisty {Url}.", canonicalUrl);
-            result = new PlaylistSnapshotResult(PlaylistSnapshotState.Failed, Error: "Nieoczekiwany błąd serwera przy odczycie playlisty.");
+            _logger.LogError(ex, "Unexpected error while reading playlist {Url}.", canonicalUrl);
+            result = new PlaylistSnapshotResult(PlaylistSnapshotState.Failed, Error: ServerMessages.SnapshotUnexpectedError);
         }
 
         lock (_gate)

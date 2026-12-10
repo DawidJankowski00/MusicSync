@@ -83,7 +83,7 @@ public sealed class ToolAutoUpdateSchedulerTests : IAsyncLifetime
         Assert.True(first.Automatic);
         Assert.True(first.Succeeded);
         Assert.Equal(Start + StartupDelay + Interval, first.NextAutomaticRunAtUtc);
-        Assert.Contains(_schedulerLog.Messages, m => m.Contains("Zlecono automatyczną", StringComparison.Ordinal));
+        Assert.Contains(_schedulerLog.Messages, m => m.Contains("Started the automatic tools update", StringComparison.Ordinal));
 
         // Kolejny przebieg dopiero po pełnym odstępie, nie wcześniej.
         await WaitForPendingTimerAsync();
@@ -109,7 +109,7 @@ public sealed class ToolAutoUpdateSchedulerTests : IAsyncLifetime
 
         Assert.Null(_updates!.GetStatus().NextAutomaticRunAtUtc);
         await WaitUntilAsync(
-            () => _schedulerLog.Messages.Any(m => m.Contains("wyłączona", StringComparison.Ordinal)),
+            () => _schedulerLog.Messages.Any(m => m.Contains("turned off", StringComparison.Ordinal)),
             "Harmonogram nie zgłosił wyłączenia.");
 
         _time.Advance(TimeSpan.FromDays(3));
@@ -133,7 +133,7 @@ public sealed class ToolAutoUpdateSchedulerTests : IAsyncLifetime
         await WaitForPendingTimerAsync();
 
         Assert.Equal(0, _runner.Calls);
-        Assert.Contains(_schedulerLog.Messages, m => m.Contains("odłożona", StringComparison.Ordinal));
+        Assert.Contains(_schedulerLog.Messages, m => m.Contains("postponed", StringComparison.Ordinal));
 
         FinishJob(jobId);
         _time.Advance(QueuePoll);
@@ -141,7 +141,7 @@ public sealed class ToolAutoUpdateSchedulerTests : IAsyncLifetime
         await _runner.WaitForCallsAsync(1);
         await WaitForCompletedRunAsync();
         Assert.True(_updates!.GetStatus().Automatic);
-        Assert.Contains(_schedulerLog.Messages, m => m.Contains("odłożoną automatyczną", StringComparison.Ordinal));
+        Assert.Contains(_schedulerLog.Messages, m => m.Contains("running the postponed automatic", StringComparison.Ordinal));
     }
 
     [Fact]
@@ -197,7 +197,7 @@ public sealed class ToolAutoUpdateSchedulerTests : IAsyncLifetime
         Assert.Contains("brak sieci", status.ErrorMessage, StringComparison.Ordinal);
         Assert.Contains(
             _updatesLog.Messages,
-            m => m.Contains("automatyczna", StringComparison.Ordinal) && m.Contains("błędem", StringComparison.Ordinal));
+            m => m.Contains("(automatic) failed", StringComparison.Ordinal));
 
         // Błąd narzędzia nie kończy harmonogramu — kolejna próba po odstępie.
         await WaitForPendingTimerAsync();
@@ -221,7 +221,7 @@ public sealed class ToolAutoUpdateSchedulerTests : IAsyncLifetime
         Assert.Contains("boom", status.ErrorMessage, StringComparison.Ordinal);
         Assert.Contains(
             _updatesLog.Messages,
-            m => m.Contains("Nieoczekiwany błąd podczas aktualizacji", StringComparison.Ordinal));
+            m => m.Contains("Unexpected error while updating the tools", StringComparison.Ordinal));
 
         await WaitForPendingTimerAsync();
         _time.Advance(Interval);

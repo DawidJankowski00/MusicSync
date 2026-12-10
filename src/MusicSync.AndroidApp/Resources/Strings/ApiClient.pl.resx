@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="ServerAddressEmpty" xml:space="preserve">
+    <value>Adres bazowy serwera PC nie może być pusty.</value>
+  </data>
+  <data name="ServerAddressInvalid" xml:space="preserve">
+    <value>Nieprawidłowy adres serwera PC: '{0}'. Oczekiwano adresu http:// lub https://.</value>
+  </data>
+  <data name="ServerAddressNotSet" xml:space="preserve">
+    <value>Adres serwera PC nie został skonfigurowany.</value>
+  </data>
+  <data name="EmptyJobId" xml:space="preserve">
+    <value>Serwer zwrócił pusty identyfikator zadania (jobId).</value>
+  </data>
+  <data name="IncompleteSnapshot" xml:space="preserve">
+    <value>Serwer zwrócił niepełny skład playlisty (brak adresu lub listy utworów).</value>
+  </data>
+  <data name="CannotConnect" xml:space="preserve">
+    <value>Nie można połączyć się z serwerem PC ({0}).</value>
+  </data>
+  <data name="Timeout" xml:space="preserve">
+    <value>Przekroczono czas oczekiwania na odpowiedź serwera PC.</value>
+  </data>
+  <data name="Unauthorized" xml:space="preserve">
+    <value>Odmowa dostępu (401): nieprawidłowy lub brakujący klucz X-Api-Key.</value>
+  </data>
+  <data name="NotFound" xml:space="preserve">
+    <value>Nie znaleziono zasobu na serwerze PC (404).</value>
+  </data>
+  <data name="ServerError" xml:space="preserve">
+    <value>Błąd serwera PC (HTTP {0}).</value>
+  </data>
+  <data name="ServerErrorWithBody" xml:space="preserve">
+    <value>Błąd serwera PC (HTTP {0}): {1}</value>
+  </data>
+  <data name="EmptyJson" xml:space="preserve">
+    <value>Serwer zwrócił pustą odpowiedź JSON.</value>
+  </data>
+  <data name="InvalidJson" xml:space="preserve">
+    <value>Nieprawidłowy format odpowiedzi JSON z serwera PC: {0}</value>
+  </data>
+  <data name="UnsupportedResponse" xml:space="preserve">
+    <value>Nieobsługiwany typ odpowiedzi z serwera PC: {0}</value>
+  </data>
+  <data name="ConnectionLost" xml:space="preserve">
+    <value>Przerwano połączenie podczas pobierania pliku z serwera PC ({0}).</value>
+  </data>
+  <data name="ChecksumMismatch" xml:space="preserve">
+    <value>Niezgodna suma kontrolna SHA-256 dla pliku '{0}'.</value>
+  </data>
+</root>

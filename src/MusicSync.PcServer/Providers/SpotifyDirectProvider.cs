@@ -10,13 +10,16 @@ using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Options;
 using MusicSync.Shared;
 
+using MusicSync.PcServer.Localization;
+using MusicSync.PcServer.Resources;
+
 namespace MusicSync.PcServer.Providers;
 
 /// <summary>
-/// Konfiguracja silnika 2 (<see cref="DownloadEngine.SpotifyDirect"/>) ładowana z sekcji <c>SpotifyDirect</c>
+/// Settings of engine 2 (<see cref="DownloadEngine.SpotifyDirect"/>) loaded from the <c>SpotifyDirect</c> section
 /// w lokalnym pliku <c>appsettings.Local.json</c>.
-/// Domyślne flagi odpowiadają Zotify (<c>https://github.com/zotify-dev/zotify</c>,
-/// aktywny fork <c>https://github.com/Googolplexed0/zotify</c>, licencja Zlib), opartemu na librespot.
+/// The default flags match Zotify (<c>https://github.com/zotify-dev/zotify</c>,
+/// active fork <c>https://github.com/Googolplexed0/zotify</c>, Zlib license), based on librespot.
 /// </summary>
 public sealed class SpotifyDirectOptions
 {
@@ -48,14 +51,14 @@ public sealed class SpotifyDirectOptions
     public bool SearchPath { get; set; } = true;
 
     /// <summary>
-    /// Opcjonalna lista katalogów zamiast zmiennej środowiskowej PATH (używana w testach do pełnej izolacji).
+    /// Optional list of folders used instead of the PATH environment variable (used in tests for full isolation).
     /// </summary>
     public IReadOnlyList<string>? PathDirectories { get; set; }
 }
 
 /// <summary>
-/// Rozwija adres Spotify (np. playlisty lub albumu) do listy pojedynczych linków utworów,
-/// aby każdy utwór mógł być pobrany osobno przez <see cref="RateLimiter"/>.
+/// Expands a Spotify address (e.g. a playlist or an album) into a list of single track links,
+/// so each track can be downloaded separately through <see cref="RateLimiter"/>.
 /// </summary>
 public interface ISpotifyTrackListResolver
 {
@@ -63,7 +66,7 @@ public interface ISpotifyTrackListResolver
 }
 
 /// <summary>
-/// Domyślna implementacja bez zapytań sieciowych (zwraca pustą listę, powodując bezpieczny fallback).
+/// Default implementation without network requests (returns an empty list, which leads to the safe fallback).
 /// </summary>
 public sealed class NullSpotifyTrackListResolver : ISpotifyTrackListResolver
 {
@@ -74,8 +77,8 @@ public sealed class NullSpotifyTrackListResolver : ISpotifyTrackListResolver
 }
 
 /// <summary>
-/// Pobiera listę utworów z publicznej strony embed Spotify (<c>open.spotify.com/embed/...</c> + <c>__NEXT_DATA__</c>).
-/// Dla pojedynczego utworu (<c>/track/...</c>) nie wykonuje żądania HTTP.
+/// Reads the track list from Spotify's public embed page (<c>open.spotify.com/embed/...</c> + <c>__NEXT_DATA__</c>).
+/// For a single track (<c>/track/...</c>) it makes no HTTP request.
 /// </summary>
 public sealed partial class SpotifyEmbedTrackListResolver : ISpotifyTrackListResolver
 {
@@ -143,7 +146,7 @@ public sealed partial class SpotifyEmbedTrackListResolver : ISpotifyTrackListRes
             if (!response.IsSuccessStatusCode)
             {
                 _logger.LogWarning(
-                    "Nie udało się pobrać listy utworów ze strony embed Spotify ({Url}) — status HTTP {StatusCode}.",
+                    "Could not read the track list from the Spotify embed page ({Url}) — HTTP status {StatusCode}.",
                     embedUrl,
                     (int)response.StatusCode);
                 return [];
@@ -153,7 +156,7 @@ public sealed partial class SpotifyEmbedTrackListResolver : ISpotifyTrackListRes
             var tracks = ExtractTrackUrlsFromHtml(html);
             if (tracks.Count == 0)
             {
-                _logger.LogWarning("Strona embed Spotify ({Url}) nie zawiera listy utworów (np. prywatna playlista).", embedUrl);
+                _logger.LogWarning("The Spotify embed page ({Url}) has no track list (e.g. a private playlist).", embedUrl);
             }
 
             return tracks;
@@ -164,7 +167,7 @@ public sealed partial class SpotifyEmbedTrackListResolver : ISpotifyTrackListRes
         }
         catch (Exception ex)
         {
-            _logger.LogWarning(ex, "Błąd podczas pobierania listy utworów ze strony embed Spotify ({Url}).", embedUrl);
+            _logger.LogWarning(ex, "Error while reading the track list from the Spotify embed page ({Url}).", embedUrl);
             return [];
         }
     }
@@ -240,7 +243,7 @@ public sealed partial class SpotifyEmbedTrackListResolver : ISpotifyTrackListRes
         }
         catch (JsonException)
         {
-            // Gdy JSON jest uszkodzony, wywołujący użyje bezpiecznego skanowania regexem.
+            // When the JSON is damaged, the caller uses the safe regex scan.
         }
     }
 
@@ -279,7 +282,7 @@ public sealed partial class SpotifyEmbedTrackListResolver : ISpotifyTrackListRes
 }
 
 /// <summary>
-/// Weryfikuje, czy skonfigurowane narzędzie CLI (np. Zotify) oraz niepusty plik sesji istnieją na dysku.
+/// Checks that the configured CLI tool (e.g. Zotify) and a non-empty session file exist on disk.
 /// </summary>
 public sealed class SpotifyDirectAvailability
 {
@@ -443,9 +446,9 @@ public sealed class SpotifyDirectAvailability
 }
 
 /// <summary>
-/// Silnik 2 (<see cref="DownloadEngine.SpotifyDirect"/>): rozwija playlisty/albumy na pojedyncze utwory
-/// i uruchamia skonfigurowane narzędzie CLI oparte na librespot (domyślnie Zotify) sekwencyjnie
-/// przez <see cref="RateLimiter"/> z losowym odstępem czasowym między utworami oraz strumieniowym raportowaniem postępu.
+/// Engine 2 (<see cref="DownloadEngine.SpotifyDirect"/>): expands playlists/albums into single tracks
+/// and runs the configured librespot-based CLI tool (Zotify by default) one track at a time
+/// through <see cref="RateLimiter"/> with a random gap between tracks and streamed progress reports.
 /// </summary>
 public sealed partial class SpotifyDirectProvider : IDownloadProvider
 {
@@ -497,17 +500,17 @@ public sealed partial class SpotifyDirectProvider : IDownloadProvider
 
         if (string.IsNullOrWhiteSpace(outputDirectory) || outputDirectory.Contains('\0'))
         {
-            throw new ArgumentException("Katalog wyjściowy jest nieprawidłowy.", nameof(outputDirectory));
+            throw new ArgumentException("The output folder is invalid.", nameof(outputDirectory));
         }
 
         if (string.IsNullOrWhiteSpace(audioFormat) || !AudioFormatRegex().IsMatch(audioFormat.Trim()))
         {
-            throw new ArgumentException($"Nieprawidłowy format audio '{audioFormat}'.", nameof(audioFormat));
+            throw new ArgumentException($"Invalid audio format '{audioFormat}'.", nameof(audioFormat));
         }
 
         if (_options.Arguments is null || _options.Arguments.Length == 0)
         {
-            throw new InvalidOperationException("Sekcja SpotifyDirect:Arguments nie może być pusta.");
+            throw new InvalidOperationException("The SpotifyDirect:Arguments section cannot be empty.");
         }
 
         var normalizedFormat = audioFormat.Trim().ToLowerInvariant();
@@ -518,7 +521,7 @@ public sealed partial class SpotifyDirectProvider : IDownloadProvider
         var result = new List<string>(_options.Arguments.Length);
         foreach (var template in _options.Arguments)
         {
-            // Rozwijamy wyłącznie znane znaczniki MusicSync, zostawiając szablony Zotify (np. {artist}, {song_name}, {ext}).
+            // Only known MusicSync markers are expanded; Zotify templates stay (e.g. {artist}, {song_name}, {ext}).
             var expanded = template
                 .Replace("{url}", trimmedUrl, StringComparison.Ordinal)
                 .Replace("{outputDirectory}", outputDirectory, StringComparison.Ordinal)
@@ -547,7 +550,7 @@ public sealed partial class SpotifyDirectProvider : IDownloadProvider
             return new DownloadResult(
                 DownloadOutcome.Failed,
                 0,
-                "Silnik Spotify Direct nie jest skonfigurowany. Ustaw SpotifyDirect:ExecutablePath oraz SpotifyDirect:CredentialsPath w appsettings.Local.json.");
+                ServerMessages.SpotifyDirectNotConfigured);
         }
 
         Directory.CreateDirectory(outputDirectory);
@@ -557,14 +560,14 @@ public sealed partial class SpotifyDirectProvider : IDownloadProvider
 
         var progressGate = new Lock();
         var succeededTracks = 0;
-        var lastMessage = "Rozpoczęto pobieranie Spotify Direct.";
+        var lastMessage = ServerMessages.SpotifyDirectStarted;
 
         if (resolvedTracks.Count == 0)
         {
-            // Gdy nie udało się rozbić listy (np. prywatna playlista), uruchamiamy CLI raz z wylosowanym --bulk-wait-time.
+            // When the list could not be split (e.g. a private playlist), the CLI runs once with a random --bulk-wait-time.
             var sampledBulkWaitSeconds = (int)Math.Round(_rateLimiter.SampleDelay().TotalSeconds);
             _logger.LogWarning(
-                "Nie udało się rozbić adresu '{Url}' na pojedyncze utwory — uruchamianie jednego procesu Zotify (--bulk-wait-time={BulkWaitSeconds}).",
+                "Could not split '{Url}' into single tracks — running one Zotify process (--bulk-wait-time={BulkWaitSeconds}).",
                 trimmedUrl,
                 sampledBulkWaitSeconds);
 
@@ -646,15 +649,15 @@ public sealed partial class SpotifyDirectProvider : IDownloadProvider
                           ?? runResult.LastOutputLine
                           ?? runResult.LastErrorLine
                           ?? (runResult.ExitCode == 0
-                              ? "Pobieranie Spotify Direct zakończone."
-                              : $"Proces Spotify Direct zakończył się kodem {runResult.ExitCode}.");
+                              ? ServerMessages.SpotifyDirectFinished
+                              : ServerCulture.Format(ServerMessages.SpotifyDirectExitCode, runResult.ExitCode));
 
             return new SingleRunResult(runResult.ExitCode == 0, message);
         }
         catch (Exception ex) when (ex is Win32Exception or FileNotFoundException)
         {
-            _logger.LogWarning(ex, "Nie udało się uruchomić narzędzia Spotify Direct ({Executable}).", executablePath);
-            return new SingleRunResult(false, $"Nie znaleziono programu '{executablePath}'. Sprawdź konfigurację SpotifyDirect w appsettings.Local.json.");
+            _logger.LogWarning(ex, "Could not start the Spotify Direct tool ({Executable}).", executablePath);
+            return new SingleRunResult(false, ServerCulture.Format(ServerMessages.SpotifyDirectProgramNotFound, executablePath));
         }
     }
 
@@ -686,7 +689,7 @@ public sealed partial class SpotifyDirectProvider : IDownloadProvider
             File.Move(sourcePath, targetPath);
         }
 
-        // Usuwamy puste podkatalogi od najgłębszych, żeby nie zostawiać śmieci po szablonach Zotify.
+        // Delete empty subfolders, deepest first, so no leftovers of Zotify templates remain.
         var subdirectories = Directory.EnumerateDirectories(outputDirectory, "*", SearchOption.AllDirectories)
             .OrderByDescending(dir => dir.Length)
             .ToList();
@@ -702,11 +705,11 @@ public sealed partial class SpotifyDirectProvider : IDownloadProvider
             }
             catch (IOException)
             {
-                // Najlepsza próba posprzątania pustych podkatalogów.
+                // Best effort to clean up empty subfolders.
             }
             catch (UnauthorizedAccessException)
             {
-                // Najlepsza próba posprzątania pustych podkatalogów.
+                // Best effort to clean up empty subfolders.
             }
         }
     }
@@ -738,19 +741,19 @@ public sealed partial class SpotifyDirectProvider : IDownloadProvider
     {
         if (string.IsNullOrWhiteSpace(url))
         {
-            throw new ArgumentException("Adres URL nie może być pusty.", nameof(url));
+            throw new ArgumentException("The URL cannot be empty.", nameof(url));
         }
 
         var trimmed = url.Trim();
         if (trimmed.Contains('\r') || trimmed.Contains('\n') || trimmed.Contains('\0'))
         {
-            throw new ArgumentException("Adres URL zawiera niedozwolone znaki sterujące.", nameof(url));
+            throw new ArgumentException("The URL contains control characters that are not allowed.", nameof(url));
         }
 
         if (!Uri.TryCreate(trimmed, UriKind.Absolute, out var parsedUri)
             || (parsedUri.Scheme != Uri.UriSchemeHttp && parsedUri.Scheme != Uri.UriSchemeHttps))
         {
-            throw new ArgumentException($"Nieobsługiwany adres URL '{url}'. Oczekiwano http:// lub https://.", nameof(url));
+            throw new ArgumentException($"Unsupported URL '{url}'. Expected http:// or https://.", nameof(url));
         }
 
         return trimmed;
@@ -783,7 +786,7 @@ public sealed partial class SpotifyDirectProvider : IDownloadProvider
 }
 
 /// <summary>
-/// Rejestracja konfiguracji, dostępności, limitera tempa, resolvera playlist oraz <see cref="SpotifyDirectProvider"/> w kontenerze DI.
+/// Registers the settings, availability, rate limiter, playlist resolver and <see cref="SpotifyDirectProvider"/> in DI.
 /// </summary>
 public static class SpotifyDirectServiceCollectionExtensions
 {
@@ -799,7 +802,7 @@ public static class SpotifyDirectServiceCollectionExtensions
             .Bind(configuration.GetSection(SpotifyDirectOptions.SectionName))
             .Validate(
                 o => o.MinDelaySeconds >= 0 && o.MaxDelaySeconds >= o.MinDelaySeconds,
-                "SpotifyDirect:MaxDelaySeconds musi być większe lub równe SpotifyDirect:MinDelaySeconds oraz nieujemne.")
+                "SpotifyDirect:MaxDelaySeconds must be greater than or equal to SpotifyDirect:MinDelaySeconds and not negative.")
             .ValidateOnStart();
 
         services.AddHttpClient();

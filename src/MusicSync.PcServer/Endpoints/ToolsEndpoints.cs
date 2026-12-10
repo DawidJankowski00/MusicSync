@@ -3,13 +3,13 @@ using MusicSync.PcServer.Services;
 namespace MusicSync.PcServer.Endpoints;
 
 /// <summary>
-/// Endpointy REST zdalnej aktualizacji narzędzi CLI (yt-dlp i spotDL) w tle na PC.
+/// REST endpoints for updating the CLI tools (yt-dlp and spotDL) on the PC in the background.
 /// </summary>
 public static class ToolsEndpoints
 {
     public static IEndpointRouteBuilder MapToolsEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        // Zlecenie trafia do BackgroundService bez przekazywania CancellationToken żądania HTTP.
+        // The request goes to a BackgroundService without passing on the HTTP request's CancellationToken.
         endpoints.MapPost("/api/tools/update", (ToolUpdateService updateService) =>
         {
             var status = updateService.StartOrGetCurrent();

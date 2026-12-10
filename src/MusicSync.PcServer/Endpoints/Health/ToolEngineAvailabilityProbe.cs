@@ -7,8 +7,8 @@ using MusicSync.PcServer.Services;
 namespace MusicSync.PcServer.Endpoints.Health;
 
 /// <summary>
-/// Domyślna dostępność silników: spotDL wymaga spotdl, yt-dlp i FFmpeg (wykrywanie przez
-/// <see cref="ToolBootstrapper"/>), Spotify Direct - skonfigurowanego narzędzia CLI i pliku sesji.
+/// Default engine availability: spotDL needs spotdl, yt-dlp and FFmpeg (detected by
+/// <see cref="ToolBootstrapper"/>), Spotify Direct needs a configured CLI tool and a session file.
 /// </summary>
 public sealed class ToolEngineAvailabilityProbe : IEngineAvailabilityProbe
 {
@@ -31,8 +31,8 @@ public sealed class ToolEngineAvailabilityProbe : IEngineAvailabilityProbe
 
     public async Task<EngineAvailability> GetAsync(CancellationToken cancellationToken = default)
     {
-        // Sprawdzanie uruchamia procesy narzędzi, więc musi mieć własny limit czasu: zawieszone
-        // narzędzie nie może zawiesić /api/health (i ekranu ustawień w telefonie).
+        // Checking starts the tools' processes, so it needs its own time limit: a hung
+        // tool must not hang /api/health (and the phone's Settings screen).
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         timeout.CancelAfter(TimeSpan.FromSeconds(_options.EngineProbeTimeoutSeconds));
 
@@ -44,7 +44,7 @@ public sealed class ToolEngineAvailabilityProbe : IEngineAvailabilityProbe
         catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
         {
             _logger.LogWarning(
-                "Sprawdzanie narzędzi przekroczyło {Seconds} s - silniki zgłoszone jako niedostępne.",
+                "Checking the tools took longer than {Seconds} s - engines reported as unavailable.",
                 _options.EngineProbeTimeoutSeconds);
             return new EngineAvailability(SpotDl: false, IsSpotifyDirectAvailable());
         }

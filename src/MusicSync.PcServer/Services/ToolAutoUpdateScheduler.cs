@@ -6,12 +6,12 @@ using Microsoft.Extensions.Options;
 namespace MusicSync.PcServer.Services;
 
 /// <summary>
-/// Automatyczna aktualizacja narzędzi CLI według harmonogramu (sekcja <c>Tools:AutoUpdate</c>).
-/// Pierwszy przebieg odbywa się po <see cref="ToolAutoUpdateOptions.StartupDelay"/> od startu serwera,
-/// kolejne co <see cref="ToolAutoUpdateOptions.Interval"/>. Gdy <see cref="JobQueueService"/> ma zadanie
-/// w kolejce albo w toku, przebieg czeka na zakończenie kolejki, żeby nie aktualizować yt-dlp/spotDL
-/// w trakcie pobierania. Aktualizację wykonuje istniejący <see cref="ToolUpdateService"/>, dzięki czemu
-/// ręczne <c>POST /api/tools/update</c> i harmonogram nie uruchamiają dwóch przebiegów naraz.
+/// Automatic CLI tools update on a schedule (section <c>Tools:AutoUpdate</c>).
+/// The first run happens <see cref="ToolAutoUpdateOptions.StartupDelay"/> after the server starts,
+/// the next ones every <see cref="ToolAutoUpdateOptions.Interval"/>. When <see cref="JobQueueService"/> has a job
+/// queued or running, the run waits for the queue to finish, so yt-dlp/spotDL are not updated
+/// during a download. The existing <see cref="ToolUpdateService"/> does the update, so a manual
+/// <c>POST /api/tools/update</c> and the schedule never start two runs at once.
 /// </summary>
 public sealed class ToolAutoUpdateScheduler : BackgroundService
 {
@@ -41,13 +41,13 @@ public sealed class ToolAutoUpdateScheduler : BackgroundService
 
         if (_queuePollInterval <= TimeSpan.Zero)
         {
-            throw new ArgumentOutOfRangeException(nameof(queuePollInterval), _queuePollInterval, "Odstęp sprawdzania kolejki musi być dodatni.");
+            throw new ArgumentOutOfRangeException(nameof(queuePollInterval), _queuePollInterval, "The queue check interval must be positive.");
         }
     }
 
     /// <summary>
-    /// Data następnej automatycznej próby (widoczna też w <c>GET /api/tools/update/status</c>);
-    /// <c>null</c>, gdy automatyczna aktualizacja jest wyłączona.
+    /// Date of the next automatic attempt (also shown in <c>GET /api/tools/update/status</c>);
+    /// <c>null</c> when the automatic update is turned off.
     /// </summary>
     public DateTimeOffset? NextRunAtUtc { get; private set; }
 
@@ -57,14 +57,14 @@ public sealed class ToolAutoUpdateScheduler : BackgroundService
         {
             NextRunAtUtc = null;
             _updates.SetNextAutomaticRun(null);
-            _logger.LogInformation("Automatyczna aktualizacja narzędzi jest wyłączona (Tools:AutoUpdate:Enabled = false).");
+            _logger.LogInformation("Automatic tools update is turned off (Tools:AutoUpdate:Enabled = false).");
             return;
         }
 
         var nextRunAtUtc = _time.GetUtcNow() + _options.StartupDelay;
         SetNextRun(nextRunAtUtc);
         _logger.LogInformation(
-            "Automatyczna aktualizacja narzędzi włączona: pierwsza próba {FirstRun:O}, kolejne co {Interval}.",
+            "Automatic tools update is on: first attempt {FirstRun:O}, then every {Interval}.",
             nextRunAtUtc,
             _options.Interval);
 
@@ -93,8 +93,8 @@ public sealed class ToolAutoUpdateScheduler : BackgroundService
             }
             catch (Exception ex)
             {
-                // Błąd pojedynczej aktualizacji nie może zatrzymać serwera ani dalszych przebiegów.
-                _logger.LogError(ex, "Automatyczna aktualizacja narzędzi nie powiodła się; następna próba według harmonogramu.");
+                // A failed update must not stop the server or the next runs.
+                _logger.LogError(ex, "Automatic tools update failed; the next attempt follows the schedule.");
             }
 
             if (stoppingToken.IsCancellationRequested)
@@ -108,8 +108,8 @@ public sealed class ToolAutoUpdateScheduler : BackgroundService
     }
 
     /// <summary>
-    /// Jeden przebieg harmonogramu: czeka na zwolnienie kolejki pobrań i zleca aktualizację.
-    /// Gdy aktualizacja już trwa (np. zlecona ręcznie), nie uruchamia drugiej.
+    /// One run of the schedule: waits until the download queue is free and starts the update.
+    /// When an update is already running (e.g. started by hand), it does not start a second one.
     /// </summary>
     public async Task RunScheduledAsync(CancellationToken cancellationToken = default)
     {
@@ -120,23 +120,23 @@ public sealed class ToolAutoUpdateScheduler : BackgroundService
 
         if (_jobQueue.HasJobInProgress)
         {
-            _logger.LogInformation("Automatyczna aktualizacja narzędzi odłożona: kolejka pobrań ma zadanie w toku.");
+            _logger.LogInformation("Automatic tools update postponed: the download queue has a job in progress.");
             while (_jobQueue.HasJobInProgress)
             {
                 SetNextRun(_time.GetUtcNow() + _queuePollInterval);
                 await Task.Delay(_queuePollInterval, _time, cancellationToken).ConfigureAwait(false);
             }
 
-            _logger.LogInformation("Kolejka pobrań jest pusta — wykonuję odłożoną automatyczną aktualizację narzędzi.");
+            _logger.LogInformation("The download queue is empty — running the postponed automatic tools update.");
         }
 
         if (_updates.TryStartAutomatic())
         {
-            _logger.LogInformation("Zlecono automatyczną aktualizację narzędzi (yt-dlp i spotDL).");
+            _logger.LogInformation("Started the automatic tools update (yt-dlp and spotDL).");
         }
         else
         {
-            _logger.LogInformation("Automatyczna aktualizacja narzędzi pominięta: aktualizacja już trwa.");
+            _logger.LogInformation("Automatic tools update skipped: an update is already running.");
         }
     }
 

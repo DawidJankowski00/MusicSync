@@ -4,20 +4,20 @@ using Microsoft.Extensions.DependencyInjection;
 namespace MusicSync.PcServer.Services;
 
 /// <summary>
-/// Ustawienia automatycznej aktualizacji narzędzi CLI (sekcja <c>Tools:AutoUpdate</c>).
-/// Domyślnie włączona, raz na dobę, pierwsza próba 5 minut po starcie serwera.
+/// Settings of the automatic CLI tools update (section <c>Tools:AutoUpdate</c>).
+/// On by default, once a day, the first attempt 5 minutes after the server starts.
 /// </summary>
 public sealed class ToolAutoUpdateOptions
 {
     public const string SectionName = "Tools:AutoUpdate";
 
-    /// <summary>Czy serwer sam aktualizuje yt-dlp i spotDL. Ręczne <c>POST /api/tools/update</c> działa zawsze.</summary>
+    /// <summary>Whether the server updates yt-dlp and spotDL by itself. A manual <c>POST /api/tools/update</c> always works.</summary>
     public bool Enabled { get; set; } = true;
 
-    /// <summary>Odstęp między automatycznymi próbami aktualizacji (domyślnie 1440 minut = 24 h).</summary>
+    /// <summary>Gap between automatic update attempts (1440 minutes = 24 h by default).</summary>
     public double IntervalMinutes { get; set; } = 24 * 60;
 
-    /// <summary>Opóźnienie pierwszej próby po starcie serwera (domyślnie 5 minut), żeby nie blokować startu.</summary>
+    /// <summary>Delay of the first attempt after the server starts (5 minutes by default), so the start is not blocked.</summary>
     public double StartupDelayMinutes { get; set; } = 5;
 
     public TimeSpan Interval => TimeSpan.FromMinutes(IntervalMinutes);
@@ -25,7 +25,7 @@ public sealed class ToolAutoUpdateOptions
     public TimeSpan StartupDelay => TimeSpan.FromMinutes(StartupDelayMinutes);
 }
 
-/// <summary>Rejestracja opcji harmonogramu razem z walidacją wykonywaną przy starcie hosta.</summary>
+/// <summary>Registers the schedule options together with the validation run when the host starts.</summary>
 public static class ToolAutoUpdateOptionsRegistration
 {
     public static IServiceCollection AddToolAutoUpdateOptions(
@@ -37,10 +37,10 @@ public static class ToolAutoUpdateOptionsRegistration
             .Bind(configuration.GetSection(ToolAutoUpdateOptions.SectionName))
             .Validate(
                 o => double.IsFinite(o.IntervalMinutes) && o.IntervalMinutes > 0,
-                "Tools:AutoUpdate:IntervalMinutes musi być liczbą dodatnią (domyślnie 1440 = 24 h).")
+                "Tools:AutoUpdate:IntervalMinutes must be a positive number (1440 = 24 h by default).")
             .Validate(
                 o => double.IsFinite(o.StartupDelayMinutes) && o.StartupDelayMinutes >= 0,
-                "Tools:AutoUpdate:StartupDelayMinutes nie może być liczbą ujemną.")
+                "Tools:AutoUpdate:StartupDelayMinutes cannot be negative.")
             .ValidateOnStart();
 
         return services;

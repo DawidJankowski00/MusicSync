@@ -5,23 +5,26 @@ using Microsoft.Extensions.Logging.Abstractions;
 using MusicSync.PcServer.Providers;
 using MusicSync.Shared;
 
+using MusicSync.PcServer.Localization;
+using MusicSync.PcServer.Resources;
+
 namespace MusicSync.PcServer.Services;
 
-/// <summary>Ustawienia odczytu składu playlist (sekcja <c>PlaylistSnapshot</c>).</summary>
+/// <summary>Settings for reading playlist contents (section <c>PlaylistSnapshot</c>).</summary>
 public sealed class PlaylistSnapshotOptions
 {
     public const string SectionName = "PlaylistSnapshot";
 
     /// <summary>
-    /// Limit czasu jednego odczytu. spotDL korzysta ze wspólnego dostępu do Spotify, który bywa dławiony:
-    /// zmierzone 40 s dla 3 utworów i ~4 min dla 50, dlatego limit jest duży.
+    /// Time limit of one read. spotDL uses shared access to Spotify, which is often throttled:
+    /// measured 40 s for 3 tracks and ~4 min for 50, so the limit is large.
     /// </summary>
     public double ReadTimeoutMinutes { get; set; } = 15;
 
-    /// <summary>Jak długo gotowy skład playlisty jest zwracany z pamięci bez ponownego odczytu.</summary>
+    /// <summary>How long ready playlist contents are returned from memory without reading again.</summary>
     public double CacheMinutes { get; set; } = 10;
 
-    /// <summary>Jak długo pamiętany jest błąd odczytu (żeby telefon nie uruchamiał spotDL w kółko).</summary>
+    /// <summary>How long a read error is remembered (so the phone does not start spotDL over and over).</summary>
     public double FailureCacheSeconds { get; set; } = 60;
 
     public TimeSpan ReadTimeout => TimeSpan.FromMinutes(ReadTimeoutMinutes);
@@ -31,18 +34,18 @@ public sealed class PlaylistSnapshotOptions
     public TimeSpan FailureCacheDuration => TimeSpan.FromSeconds(FailureCacheSeconds);
 }
 
-/// <summary>Odczyt aktualnego składu playlisty bez pobierania audio.</summary>
+/// <summary>Reads the current contents of a playlist without downloading audio.</summary>
 public interface IPlaylistReader
 {
     /// <param name="canonicalUrl">Adres z <see cref="PlaylistSnapshotParser.TryGetCanonicalPlaylistUrl"/>.</param>
-    /// <exception cref="PlaylistReadException">Gdy spotDL nie odczytał playlisty.</exception>
+    /// <exception cref="PlaylistReadException">When spotDL could not read the playlist.</exception>
     Task<PlaylistSnapshotResponse> ReadAsync(string canonicalUrl, CancellationToken cancellationToken = default);
 }
 
 /// <summary>
-/// Uruchamia <c>spotdl save {url} --save-file {plik} --lyrics</c> w folderze tymczasowym i parsuje wynik.
-/// Puste <c>--lyrics</c> wyłącza szukanie tekstów piosenek (Genius/AZLyrics/Musixmatch), które przy
-/// <c>save</c> jest domyślne i tylko wydłuża odczyt.
+/// Runs <c>spotdl save {url} --save-file {file} --lyrics</c> in a temporary folder and parses the result.
+/// An empty <c>--lyrics</c> turns off the lyrics search (Genius/AZLyrics/Musixmatch), which is on by default
+/// for <c>save</c> and only makes the read longer.
 /// </summary>
 public sealed partial class PlaylistReader : IPlaylistReader
 {
@@ -127,14 +130,13 @@ public sealed partial class PlaylistReader : IPlaylistReader
             catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
             {
                 throw new PlaylistReadException(
-                    $"Odczyt playlisty przekroczył {_options.ReadTimeout.TotalMinutes:0} min (Spotify dławi zapytania). Spróbuj później.");
+                    ServerCulture.Format(ServerMessages.PlaylistReadTimeout, Math.Round(_options.ReadTimeout.TotalMinutes)));
             }
             catch (Exception ex) when (ex is Win32Exception or FileNotFoundException)
             {
-                _logger.LogWarning(ex, "Nie udało się uruchomić spotDL ({Executable}).", toolPaths.ExecutablePath);
+                _logger.LogWarning(ex, "Could not start spotDL ({Executable}).", toolPaths.ExecutablePath);
                 throw new PlaylistReadException(
-                    $"Nie znaleziono programu '{toolPaths.ExecutablePath}'. Jeśli serwer właśnie pobiera spotDL w tle, " +
-                    "spróbuj ponownie za chwilę. Możesz też zainstalować Python 3.10+ i uruchomić: pip install spotdl.", ex);
+                    ServerCulture.Format(ServerMessages.SpotDlProgramNotFound, toolPaths.ExecutablePath), ex);
             }
 
             string[] output;
@@ -146,7 +148,7 @@ public sealed partial class PlaylistReader : IPlaylistReader
             if (result.ExitCode != 0 || !File.Exists(saveFile))
             {
                 var reason = DescribeFailure(output, result.ExitCode);
-                _logger.LogWarning("spotDL nie odczytał playlisty {Url}: {Reason}", canonicalUrl, reason);
+                _logger.LogWarning("spotDL could not read playlist {Url}: {Reason}", canonicalUrl, reason);
                 throw new PlaylistReadException(reason);
             }
 
@@ -160,8 +162,8 @@ public sealed partial class PlaylistReader : IPlaylistReader
     }
 
     /// <summary>
-    /// Czytelny powód błędu z wyjścia spotDL. Błąd Pythona ma postać „SpotifyException: treść”, a rich
-    /// zawija go na kilka linii, więc bierzemy ostatnią taką linię razem z jej kontynuacją.
+    /// A readable failure reason from spotDL's output. A Python error looks like "SpotifyException: text", and rich
+    /// wraps it over several lines, so take the last such line together with its continuation.
     /// </summary>
     public static string DescribeFailure(IReadOnlyList<string> outputLines, int exitCode)
     {
@@ -187,14 +189,12 @@ public sealed partial class PlaylistReader : IPlaylistReader
 
         if (detail is not null && detail.Contains("Playlist not available or not accessible", StringComparison.OrdinalIgnoreCase))
         {
-            return "Spotify nie udostępnia tej playlisty: jest prywatna, usunięta albo to osobista playlista " +
-                   "generowana przez Spotify (np. Daily Mix). Ustaw ją jako publiczną albo skopiuj utwory do własnej playlisty. " +
-                   $"(spotDL: {detail})";
+            return ServerCulture.Format(ServerMessages.PlaylistNotAvailable, detail);
         }
 
         return detail is null
-            ? $"spotDL zakończył się kodem {exitCode} bez komunikatu."
-            : $"spotDL nie odczytał playlisty (kod {exitCode}): {detail}";
+            ? ServerCulture.Format(ServerMessages.SpotDlExitNoMessage, exitCode)
+            : ServerCulture.Format(ServerMessages.SpotDlReadFailed, exitCode, detail);
     }
 
     private SpotDlToolPaths ResolveToolPaths() =>
@@ -211,7 +211,7 @@ public sealed partial class PlaylistReader : IPlaylistReader
         }
         catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
         {
-            _logger.LogDebug(ex, "Nie udało się usunąć folderu tymczasowego {Path}.", path);
+            _logger.LogDebug(ex, "Could not delete temporary folder {Path}.", path);
         }
     }
 

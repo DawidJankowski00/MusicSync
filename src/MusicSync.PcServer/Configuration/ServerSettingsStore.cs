@@ -5,8 +5,8 @@ using System.Text.Json.Nodes;
 namespace MusicSync.PcServer.Configuration;
 
 /// <summary>
-/// Odczyt i atomowy zapis ustawień serwera (<c>Server:ApiKey</c>, <c>Server:Port</c>, <c>Server:Discovery</c>)
-/// z zachowaniem wszystkich pozostałych sekcji i pól w <c>appsettings.Local.json</c> (np. <c>SpotifyDirect</c>, <c>SpotDl</c>).
+/// Reads and atomically writes the server settings (<c>Server:ApiKey</c>, <c>Server:Port</c>, <c>Server:Discovery</c>)
+/// keeping every other section and field of <c>appsettings.Local.json</c> (e.g. <c>SpotifyDirect</c>, <c>SpotDl</c>).
 /// </summary>
 public sealed class ServerSettingsStore
 {
@@ -27,7 +27,7 @@ public sealed class ServerSettingsStore
     {
         if (string.IsNullOrWhiteSpace(filePath))
         {
-            throw new ArgumentException("Ścieżka pliku ustawień nie może być pusta.", nameof(filePath));
+            throw new ArgumentException("The settings file path cannot be empty.", nameof(filePath));
         }
 
         FilePath = Path.GetFullPath(filePath);
@@ -58,14 +58,14 @@ public sealed class ServerSettingsStore
         }
         catch (JsonException ex)
         {
-            throw new InvalidDataException($"Plik ustawień '{FilePath}' zawiera nieprawidłowy JSON.", ex);
+            throw new InvalidDataException($"Settings file '{FilePath}' contains invalid JSON.", ex);
         }
 
         using (doc)
         {
             if (doc.RootElement.ValueKind != JsonValueKind.Object)
             {
-                throw new InvalidDataException($"Plik ustawień '{FilePath}' musi mieć obiekt JSON jako korzeń.");
+                throw new InvalidDataException($"Settings file '{FilePath}' must have a JSON object as its root.");
             }
 
             if (!TryGetPropertyIgnoreCase(doc.RootElement, "Server", out var server)
@@ -162,11 +162,11 @@ public sealed class ServerSettingsStore
         }
         catch (JsonException ex)
         {
-            throw new InvalidDataException($"Plik ustawień '{FilePath}' zawiera nieprawidłowy JSON.", ex);
+            throw new InvalidDataException($"Settings file '{FilePath}' contains invalid JSON.", ex);
         }
 
         return parsed as JsonObject
-            ?? throw new InvalidDataException($"Plik ustawień '{FilePath}' musi mieć obiekt JSON jako korzeń.");
+            ?? throw new InvalidDataException($"Settings file '{FilePath}' must have a JSON object as its root.");
     }
 
     private static JsonObject GetOrCreateChildObjectIgnoreCase(JsonObject parent, string preferredKey)
@@ -241,7 +241,7 @@ public sealed class ServerSettingsStore
     {
         if (port is < 1 or > 65535)
         {
-            throw new ArgumentOutOfRangeException(paramName, port, "Port musi mieścić się w zakresie 1–65535.");
+            throw new ArgumentOutOfRangeException(paramName, port, "The port must be in the range 1–65535.");
         }
     }
 
@@ -256,7 +256,7 @@ public sealed class ServerSettingsStore
         }
         catch
         {
-            // Ignorujemy błąd sprzątania pliku tymczasowego — najważniejszy jest pierwotny wyjątek zapisu.
+            // Ignore a failure to clean up the temporary file — the original write exception matters most.
         }
     }
 }

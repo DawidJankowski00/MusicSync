@@ -37,7 +37,7 @@ public sealed class PlaylistsEndpointTests
         var response = await client.GetAsync(SnapshotPath + Uri.EscapeDataString(url));
 
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Contains("playlisty Spotify", await ReadErrorAsync(response), StringComparison.Ordinal);
+        Assert.Contains("Spotify playlist address", await ReadErrorAsync(response), StringComparison.Ordinal);
         Assert.Empty(fake.ReadArgs());
     }
 
@@ -78,6 +78,21 @@ public sealed class PlaylistsEndpointTests
         var response = await PollUntilSettledAsync(client, url);
 
         Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
+        Assert.StartsWith("Spotify does not share this playlist", await ReadErrorAsync(response), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task Snapshot_failure_reason_is_in_the_language_of_the_phone_that_asked()
+    {
+        using var fake = new FakeSpotdl(FakeSpotdl.Mode.FailUnavailable);
+        await using var factory = CreateFactory(fake);
+        using var client = JobApi.CreateClient(factory);
+        client.DefaultRequestHeaders.Add("Accept-Language", "pl-PL");
+        var url = SnapshotPath + Uri.EscapeDataString(SpotdlSaveFixtures.PlaylistUrl);
+
+        var response = await PollUntilSettledAsync(client, url);
+
+        Assert.Equal(HttpStatusCode.BadGateway, response.StatusCode);
         Assert.StartsWith("Spotify nie udostępnia tej playlisty", await ReadErrorAsync(response), StringComparison.Ordinal);
     }
 
@@ -92,7 +107,7 @@ public sealed class PlaylistsEndpointTests
                 return response;
             }
 
-            Assert.True(DateTime.UtcNow < deadline, "Odczyt playlisty nie skończył się w 60 s");
+            Assert.True(DateTime.UtcNow < deadline, "The playlist read did not end within 60 s");
             await Task.Delay(100);
         }
     }
