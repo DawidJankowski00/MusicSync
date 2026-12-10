@@ -1,5 +1,6 @@
 using System.Collections.Concurrent;
 using MusicSync.AndroidApp.Services;
+using MusicSync.AndroidApp.Tests.Localization;
 using MusicSync.AndroidApp.ViewModels;
 using MusicSync.Shared;
 
@@ -99,7 +100,13 @@ public sealed class MainViewModelTests : IDisposable
         Assert.False(vm.IsConfigured);
         Assert.False(vm.CanSubmit);
         Assert.Empty(_client.CreatedJobs);
-        Assert.Contains("Ustawienia", vm.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("Settings", vm.StatusMessage, StringComparison.Ordinal);
+
+        using (new UiCultureScope("pl-PL"))
+        {
+            await vm.SubmitAsync();
+            Assert.Contains("Ustawienia", vm.StatusMessage, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -158,7 +165,7 @@ public sealed class MainViewModelTests : IDisposable
         await vm.SubmitAsync();
 
         Assert.Empty(_client.CreatedJobs);
-        Assert.Contains("link Spotify", vm.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("Spotify link", vm.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -193,13 +200,17 @@ public sealed class MainViewModelTests : IDisposable
         var item = Assert.Single(vm.Jobs);
         Assert.Equal("Downloaded \"A - 2\"", item.LastMessage);
         Assert.Equal(0.25, item.Progress, precision: 6);
-        Assert.Contains("PC pobiera 2/4", item.Subtitle, StringComparison.Ordinal);
+        Assert.Contains("PC downloading 2/4", item.Subtitle, StringComparison.Ordinal);
         Assert.Equal([true], _platform.KeepScreenOnCalls);
 
         _client.Statuses.Enqueue(new JobStatusResponse(jobId, JobStatus.Failed, 4, 0, "spotdl error", []));
         await _orchestrator.PollOnceAsync();
 
-        Assert.Equal("Zakończone z problemami", item.PhaseText);
+        Assert.Equal("Finished with problems", item.PhaseText);
+        using (new UiCultureScope("pl-PL"))
+        {
+            Assert.Equal("Zakończone z problemami", item.PhaseText);
+        }
         Assert.Equal([true, false], _platform.KeepScreenOnCalls);
         Assert.True(_platform.UiCalls > 0);
     }
@@ -233,7 +244,7 @@ public sealed class MainViewModelTests : IDisposable
         _platform.Clipboard = "zwykły tekst";
         await vm.PasteFromClipboardAsync();
         Assert.Equal(PlaylistUrl, vm.Url);
-        Assert.Contains("nie ma linku Spotify", vm.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("no Spotify link", vm.StatusMessage, StringComparison.Ordinal);
     }
 
     private MainViewModel CreateViewModel() => new(_settings, _client, _orchestrator, _inbox, _platform);

@@ -60,7 +60,7 @@ public sealed class LegacyMigrationIntegrationTests : IDisposable
         Assert.Equal(LegacyUrl("Road Trip"), legacy.Url);
         Assert.Equal("Road Trip.m3u8", legacy.FileName);
         Assert.True(_playlistFiles.Files.ContainsKey("Road Trip.m3u8"));
-        Assert.Contains("2 utworów", _service.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("2 tracks", _service.StatusMessage, StringComparison.Ordinal);
         Assert.False(_service.IsRunning);
         Assert.Empty(_server.SnapshotRequests);
     }
@@ -91,7 +91,7 @@ public sealed class LegacyMigrationIntegrationTests : IDisposable
 
         Assert.Empty(results);
         Assert.Empty(_server.SnapshotRequests);
-        Assert.Contains("Udostępnij playlistę ze Spotify", _service.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("Share a playlist from Spotify", _service.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -176,8 +176,8 @@ public sealed class LegacyMigrationIntegrationTests : IDisposable
         await _service.MigrateLegacyFoldersAsync();
 
         Assert.Equal(["Artist a2 - Song a2.mp3"], _mediaStore.FilesIn("Road Trip"));
-        Assert.Contains("Nie przeniesiono 1 plików", _service.StatusMessage, StringComparison.Ordinal);
-        Assert.Contains("poprzedniej instalacji", _service.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("Could not move 1 files", _service.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("previous app install", _service.StatusMessage, StringComparison.Ordinal);
         var legacy = Assert.Single(_service.Playlists);
         Assert.Single(legacy.TrackIds);
         Assert.False(_service.IsRunning);

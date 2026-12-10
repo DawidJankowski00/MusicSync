@@ -1,47 +1,49 @@
+using MusicSync.AndroidApp.Localization;
 using MusicSync.AndroidApp.Media;
+using MusicSync.AndroidApp.Resources.Strings;
 using MusicSync.Shared;
 
 namespace MusicSync.AndroidApp.Services;
 
-/// <summary>Wspólna biblioteka utworów <c>Music/MusicSync/All</c> (na Androidzie: MediaStore).</summary>
+/// <summary>Shared track library <c>Music/MusicSync/All</c> (MediaStore on Android).</summary>
 public interface IPlaylistTrackLibrary
 {
     /// <summary>
-    /// Zapisuje utwór w bibliotece i zwraca nazwę pliku, pod którą naprawdę leży (po oczyszczeniu nazwy;
-    /// także gdy identyczny plik już był i zapis pominięto) — ta nazwa trafia do indeksu i do <c>.m3u8</c>.
+    /// Saves a track into the library and returns the actual stored filename (after sanitization and
+    /// deduplication) — this name goes into the library index and <c>.m3u8</c> playlists.
     /// </summary>
     Task<string> SaveTrackAsync(Stream content, string fileName, string mimeType, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Pliki playlist <c>.m3u8</c> w <c>Music/MusicSync</c> (na Androidzie: MediaStore).</summary>
+/// <summary>Playlist <c>.m3u8</c> files in <c>Music/MusicSync</c> (MediaStore on Android).</summary>
 public interface IPlaylistFileStore
 {
     /// <summary>
-    /// Tworzy albo nadpisuje plik playlisty i zwraca nazwę, pod którą naprawdę leży (MediaStore może dodać
-    /// „ (1)”, gdy plik o tej nazwie należy do innej instalacji aplikacji); ta nazwa trafia do indeksu.
+    /// Creates or overwrites a playlist file and returns the actual stored filename (MediaStore may append
+    /// " (1)" when a file with that name belongs to a prior app installation); this name is stored in the index.
     /// </summary>
     Task<string> WriteAsync(string fileName, string content, CancellationToken cancellationToken = default);
 
-    /// <summary>Usuwa własny plik playlisty (po zmianie nazwy playlisty); brak pliku nie jest błędem.</summary>
+    /// <summary>Deletes this app's playlist file (e.g. after playlist rename); missing file is not an error.</summary>
     Task DeleteAsync(string fileName, CancellationToken cancellationToken = default);
 }
 
 public enum PlaylistUpdateOutcome
 {
-    /// <summary>Skład się nie zmienił; plik .m3u8 zostawiony bez zmian.</summary>
+    /// <summary>Track list unchanged; .m3u8 file left untouched.</summary>
     Unchanged,
 
-    /// <summary>Nowe utwory pobrane i/lub plik .m3u8 przepisany.</summary>
+    /// <summary>New tracks downloaded and/or .m3u8 file rewritten.</summary>
     Updated,
 
-    /// <summary>Plik .m3u8 przepisany, ale części nowych utworów nie udało się pobrać (spróbujemy przy następnej aktualizacji).</summary>
+    /// <summary>.m3u8 file rewritten, but some new tracks failed to download (retried next update).</summary>
     PartiallyUpdated,
 
-    /// <summary>Playlisty nie udało się zaktualizować (np. PC nie odczytał składu); pozostałe playlisty idą dalej.</summary>
+    /// <summary>Playlist update failed (e.g. PC could not read track list); remaining playlists proceed.</summary>
     Failed
 }
 
-/// <summary>Wynik aktualizacji jednej playlisty.</summary>
+/// <summary>Result of updating a single playlist.</summary>
 public sealed record PlaylistUpdateResult(
     string Url,
     string Name,
@@ -52,42 +54,42 @@ public sealed record PlaylistUpdateResult(
     int FailedDownloads = 0,
     string? Error = null);
 
-/// <summary>Ustawienia przebiegu aktualizacji playlist.</summary>
+/// <summary>Options for playlist update execution.</summary>
 public sealed class PlaylistUpdateOptions
 {
-    /// <summary>Folder plików tymczasowych (pobieranie z PC przed zapisem do MediaStore).</summary>
+    /// <summary>Temporary directory for downloading from PC before saving to MediaStore.</summary>
     public string TempDirectory { get; init; } = Path.Combine(Path.GetTempPath(), "musicsync-playlist-update");
 
-    /// <summary>Jak długo czekać na odczyt składu playlisty przez PC (spotDL potrzebuje 40 s – kilku minut).</summary>
+    /// <summary>How long to wait for PC to read the playlist snapshot (spotDL takes 40 s to a few minutes).</summary>
     public TimeSpan SnapshotTimeout { get; init; } = TimeSpan.FromMinutes(15);
 
-    /// <summary>Odstęp odpytywania zadania pobierania nowych utworów.</summary>
+    /// <summary>Polling interval for the new-tracks download job.</summary>
     public TimeSpan JobPollInterval { get; init; } = TimeSpan.FromSeconds(2.5);
 
-    /// <summary>Najdłuższy czas oczekiwania na jedno zadanie pobierania.</summary>
+    /// <summary>Maximum time to wait for a single download job.</summary>
     public TimeSpan JobTimeout { get; init; } = TimeSpan.FromHours(3);
 
-    /// <summary>Ponawianie pobierania pliku z PC (jak w <see cref="SyncOrchestrator"/>).</summary>
+    /// <summary>Retry policy when downloading tracks from PC (same as <see cref="SyncOrchestrator"/>).</summary>
     public RetryPolicy DownloadRetry { get; init; } = new();
 
     public DownloadEngine Engine { get; init; } = DownloadEngine.SpotDl;
 
     public string AudioFormat { get; init; } = "mp3";
 
-    /// <summary>Limit identyfikatorów w jednym zleceniu (serwer przyjmuje najwyżej 200).</summary>
+    /// <summary>Maximum track IDs per job (server accepts at most 200).</summary>
     public int MaxTrackIdsPerJob { get; init; } = 200;
 }
 
 /// <summary>
-/// Aktualizacja żywych playlist: dla każdej playlisty z indeksu (albo nowo udostępnionej) odczytuje skład
-/// z PC, liczy różnicę (<see cref="PlaylistDiff"/>), zleca PC tylko brakujące utwory (po Spotify ID),
-/// zapisuje je w <c>Music/MusicSync/All</c>, przepisuje plik <c>.m3u8</c> i zapisuje indeks.
-/// Utwory usunięte z playlisty zostają w All (decyzja Q4: bez kasowania i bez playlisty „Inne”).
-/// Błąd jednej playlisty nie zatrzymuje pozostałych. Bez referencji do MAUI — testowane w net10.0.
+/// Live playlist updates: for each indexed (or newly shared) playlist, fetches its track list
+/// from PC, computes the diff (<see cref="PlaylistDiff"/>), downloads only missing tracks (by Spotify ID)
+/// into <c>Music/MusicSync/All</c>, rewrites the <c>.m3u8</c> file, and saves the library index.
+/// Removed tracks remain in All (Q4: no file deletion and no "Other" playlist).
+/// A failure on one playlist does not stop the others. No MAUI dependency — tested on net10.0.
 /// </summary>
 public sealed class PlaylistUpdateService
 {
-    private const string NotificationTitle = "MusicSync — aktualizacja playlist";
+    private static string NotificationTitle => Sync.PlaylistUpdateNotificationTitle;
 
     private readonly ISyncApiClient _client;
     private readonly ILibraryIndexStore _store;
@@ -130,22 +132,22 @@ public sealed class PlaylistUpdateService
         _legacyMigration = legacyMigration;
     }
 
-    /// <summary>Stan zmienił się (lista playlist, komunikat, praca w toku); zdarzenie przychodzi z wątku tła.</summary>
+    /// <summary>State changed (playlist list, status message, running state); raised from background threads.</summary>
     public event EventHandler? Changed;
 
-    /// <summary>Zsynchronizowane playlisty z ostatnio wczytanego indeksu.</summary>
+    /// <summary>Synced playlists from the most recently loaded index.</summary>
     public IReadOnlyList<SyncedPlaylistEntry> Playlists
     {
         get { lock (_stateLock) { return _playlists; } }
     }
 
-    /// <summary>Wyniki ostatniej aktualizacji (po jednym na playlistę).</summary>
+    /// <summary>Results of the latest update run (one per playlist).</summary>
     public IReadOnlyList<PlaylistUpdateResult> LastResults
     {
         get { lock (_stateLock) { return _lastResults; } }
     }
 
-    /// <summary>Utwory w All, których nie ma na żadnej playliście (zostają w bibliotece — Q4).</summary>
+    /// <summary>Tracks in All no longer belonging to any playlist (kept in library per Q4).</summary>
     public int UnassignedTrackCount
     {
         get { lock (_stateLock) { return _unassignedTrackCount; } }
@@ -161,16 +163,16 @@ public sealed class PlaylistUpdateService
         get { lock (_stateLock) { return _statusMessage; } }
     }
 
-    /// <summary>Czy w tym uruchomieniu aplikacji trzeba jeszcze przenieść stare foldery playlist do All.</summary>
+    /// <summary>Whether legacy playlist folders still need migration into All during this app session.</summary>
     public bool NeedsMigration
     {
         get { lock (_stateLock) { return _legacyMigration is not null && !_migrationAttempted; } }
     }
 
     /// <summary>
-    /// Przy starcie aplikacji: przenosi stare foldery playlist (<c>Music/MusicSync/&lt;folder&gt;</c>) do All
-    /// i tworzy dla nich pliki <c>.m3u8</c> (<see cref="LibraryMigrationRunner"/>). Idzie przez tę samą kolejkę
-    /// co aktualizacje, bo obie prace zapisują ten sam indeks biblioteki. Raz na uruchomienie aplikacji.
+    /// On startup: migrates legacy playlist folders (<c>Music/MusicSync/&lt;folder&gt;</c>) to All
+    /// and writes <c>.m3u8</c> files for them (<see cref="LibraryMigrationRunner"/>). Serialized through
+    /// the same queue as updates because both mutate the library index. Runs once per app launch.
     /// </summary>
     public async Task MigrateLegacyFoldersAsync(CancellationToken cancellationToken = default)
     {
@@ -182,7 +184,7 @@ public sealed class PlaylistUpdateService
         await RunAsync(newPlaylistUrl: null, cancellationToken, migrationOnly: true).ConfigureAwait(false);
     }
 
-    /// <summary>Wczytuje indeks, żeby pokazać listę playlist (bez łączenia z PC).</summary>
+    /// <summary>Loads the index so the playlist list displays without connecting to PC.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
         try
@@ -192,25 +194,24 @@ public sealed class PlaylistUpdateService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            SetStatus($"Nie udało się wczytać listy playlist: {ex.Message}");
+            SetStatus(Text.Format(Sync.PlaylistsIndexLoadFailed, ex.Message));
         }
     }
 
-    /// <summary>Aktualizuje wszystkie playlisty z indeksu (przycisk „Aktualizuj playlisty”).</summary>
+    /// <summary>Updates all indexed playlists ("Update playlists" button).</summary>
     public Task<IReadOnlyList<PlaylistUpdateResult>> UpdateAllAsync(CancellationToken cancellationToken = default) =>
         RunAsync(newPlaylistUrl: null, cancellationToken);
 
     /// <summary>
-    /// Nowo udostępniona playlista: dopisuje ją do indeksu i od razu pobiera jej utwory do All
-    /// oraz tworzy plik <c>.m3u8</c> nazwany jak playlista (dawny folder playlisty).
-    /// Gdy playlista już jest w indeksie, po prostu ją aktualizuje.
+    /// Newly shared playlist: adds it to the index, downloads its tracks to All, and creates the
+    /// <c>.m3u8</c> file named after the playlist. If already indexed, simply updates it.
     /// </summary>
     public async Task<PlaylistUpdateResult> AddPlaylistAsync(string playlistUrl, CancellationToken cancellationToken = default)
     {
         var normalized = LibraryIndex.NormalizePlaylistUrl(playlistUrl);
         if (string.IsNullOrEmpty(normalized))
         {
-            throw new ArgumentException("Podaj adres playlisty Spotify.", nameof(playlistUrl));
+            throw new ArgumentException("Provide a Spotify playlist URL.", nameof(playlistUrl));
         }
 
         var results = await RunAsync(normalized, cancellationToken).ConfigureAwait(false);
@@ -233,12 +234,12 @@ public sealed class PlaylistUpdateService
         var acquired = false;
         try
         {
-            // Kolejne uruchomienie (np. udostępnienie playlisty w trakcie aktualizacji) czeka na swoją kolej.
-            // Anulowanie w kolejce też musi zdjąć licznik pracy (finally poniżej), inaczej IsRunning zostaje true.
+            // Subsequent invocations (e.g. sharing another playlist during an update) wait in line.
+            // Cancellation while queued must still decrement the active counter (in finally) so IsRunning clears.
             await _runGate.WaitAsync(cancellationToken).ConfigureAwait(false);
             acquired = true;
 
-            // Migracja przed pierwszą aktualizacją, żeby stare utwory były już w indeksie (inaczej pobralibyśmy je drugi raz).
+            // Migrate before the first update so legacy tracks are indexed (otherwise we would re-download them).
             await MigrateIfNeededAsync(cancellationToken).ConfigureAwait(false);
             if (migrationOnly)
             {
@@ -252,15 +253,15 @@ public sealed class PlaylistUpdateService
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // Uszkodzony indeks jest odkładany przez magazyn jako kopia; nie aktualizujemy na pustym,
-                // bo pobralibyśmy całą bibliotekę jeszcze raz.
-                SetStatus($"Nie udało się wczytać indeksu biblioteki: {ex.Message}");
+                // Corrupt index is backed up by the store; do not update against an empty index
+                // or we would re-download the entire library.
+                SetStatus(Text.Format(Sync.LibraryIndexLoadFailed, ex.Message));
                 return [];
             }
 
             Publish(index);
-            // Wpisy „legacy-folder:” (stare foldery po migracji) nie mają adresu Spotify — PC odpowiedziałby 400.
-            // Łączą się z playlistą Spotify dopiero, gdy użytkownik ją udostępni (UpdateOneAsync).
+            // "legacy-folder:" entries (migrated folders) have no Spotify URL — PC would return 400.
+            // They get linked when the user shares the playlist from Spotify (UpdateOneAsync).
             var legacyCount = index.Playlists.Count(p => LibraryMigrationPlan.IsLegacyPlaylistUrl(p.Url));
             var urls = newPlaylistUrl is null
                 ? index.Playlists.Select(p => p.Url).Where(url => !LibraryMigrationPlan.IsLegacyPlaylistUrl(url)).ToList()
@@ -268,8 +269,8 @@ public sealed class PlaylistUpdateService
             if (urls.Count == 0)
             {
                 SetStatus(legacyCount > 0
-                    ? $"Stare foldery playlist ({legacyCount}) nie mają adresu Spotify. Udostępnij playlistę ze Spotify, żeby ją połączyć i aktualizować."
-                    : "Brak zsynchronizowanych playlist. Udostępnij playlistę ze Spotify, żeby ją dodać.");
+                    ? Text.Format(Sync.LegacyFoldersWithoutSpotifyUrl, legacyCount)
+                    : Sync.NoSyncedPlaylists);
                 return [];
             }
 
@@ -327,11 +328,11 @@ public sealed class PlaylistUpdateService
         SyncedPlaylistEntry? replacedLegacy = null;
         try
         {
-            Report(position, count, displayName, "PC odczytuje skład playlisty…");
+            Report(position, count, displayName, Sync.ReadingPlaylistSnapshot);
             var snapshot = await WaitForSnapshotAsync(url, position, count, displayName, cancellationToken).ConfigureAwait(false);
 
-            // Utwory przeniesione ze starych folderów mają tymczasowe ID „legacy:…”; jednoznaczne dopasowanie
-            // po wykonawcy i tytule podmienia je na Spotify ID, więc różnica nie zleci ich PC drugi raz.
+            // Tracks moved from legacy folders have temporary "legacy:..." IDs; exact artist/title
+            // matching upgrades them to Spotify IDs so diff does not re-download them.
             LegacyTrackMatcher.ReconcileWithSnapshot(index, snapshot);
             var diff = PlaylistDiff.Compute(index, snapshot);
             displayName = diff.PlaylistName.Length > 0 ? diff.PlaylistName : displayName;
@@ -342,8 +343,8 @@ public sealed class PlaylistUpdateService
                     .ConfigureAwait(false);
             }
 
-            // Stary folder tej playlisty (wpis „legacy-folder:” z migracji) zastępujemy wpisem Spotify i jego .m3u8.
-            // Zdjęty z indeksu przed wyborem nazwy, żeby nowy plik mógł przejąć nazwę starego zamiast dostać sufiks.
+            // Replace legacy folder entry ("legacy-folder:") with the Spotify playlist entry and its .m3u8.
+            // Remove from index before choosing the filename so the new file can reuse the old name without a suffix.
             replacedLegacy = FindLegacyPlaylistToReplace(index, diff);
             if (replacedLegacy is not null)
             {
@@ -353,8 +354,8 @@ public sealed class PlaylistUpdateService
             var previousFileName = previous is null
                 ? null
                 : previous.FileName ?? M3uWriter.BuildPlaylistFileName(previous.Name);
-            // Bez zmiany nazwy w Spotify zostaje nazwa, pod którą plik naprawdę leży (MediaStore mógł nadać
-            // „Chill (1).m3u8”, gdy „Chill.m3u8” należał do innej instalacji) — przeliczenie dałoby co raz nowy plik.
+            // Keep the stored actual filename unless the Spotify playlist was renamed (MediaStore may have
+            // assigned "Chill (1).m3u8" if "Chill.m3u8" came from an earlier app installation).
             var fileName = previous?.FileName is { Length: > 0 } storedName &&
                            string.Equals(previous.Name, diff.PlaylistName, StringComparison.Ordinal)
                 ? storedName
@@ -364,18 +365,18 @@ public sealed class PlaylistUpdateService
                       MediaStoreNames.SanitizeFolderName(replacedLegacy.Name),
                       MediaStoreNames.SanitizeFolderName(diff.PlaylistName),
                       StringComparison.OrdinalIgnoreCase)
-                    // Ten sam folder i ta sama nazwa: nadpisujemy stary plik (także „X (1).m3u8” nadany przez MediaStore).
+                    // Same folder and same name: overwrite the legacy playlist file (even with MediaStore suffix).
                     ? legacyStoredName
                     : M3uWriter.ResolvePlaylistFileName(index, diff.PlaylistUrl, diff.PlaylistName);
             var renamed = previousFileName is not null &&
                           !string.Equals(previousFileName, fileName, StringComparison.OrdinalIgnoreCase);
 
-            // Przepisujemy .m3u8 przy każdej zmianie składu (nowe, usunięte, kolejność, nazwa) i po pobraniu
-            // brakujących plików; bez zmian zostawiamy plik, żeby odtwarzacze nie przeskanowywały go niepotrzebnie.
+            // Rewrite .m3u8 whenever membership/order/name changed or missing files were downloaded; otherwise
+            // keep it untouched so players do not re-scan unnecessarily.
             var rewrite = diff.PlaylistFileChanged || downloaded > 0 || renamed || replacedLegacy is not null;
             if (rewrite)
             {
-                Report(position, count, displayName, "Zapisuję plik playlisty…");
+                Report(position, count, displayName, Sync.WritingPlaylistFile);
                 var content = M3uWriter.FormatForPlaylist(index, diff.OrderedTrackIds);
                 var written = await _playlistFiles.WriteAsync(fileName, content, cancellationToken).ConfigureAwait(false);
                 if (!string.IsNullOrWhiteSpace(written))
@@ -420,18 +421,18 @@ public sealed class PlaylistUpdateService
                 diff.RemovedTrackIds.Count,
                 downloaded,
                 failedDownloads,
-                failedDownloads > 0 ? $"Nie pobrano {failedDownloads} utworów; spróbuję przy następnej aktualizacji." : null);
+                failedDownloads > 0 ? Text.Format(Sync.PartialTrackDownloadWarning, failedDownloads) : null);
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             if (replacedLegacy is not null && index.FindPlaylistByUrl(replacedLegacy.Url) is null)
             {
-                // Nowy .m3u8 nie powstał — stary folder zostaje na liście do następnej próby.
+                // New .m3u8 was not written — restore legacy folder entry for the next attempt.
                 index.UpsertPlaylist(replacedLegacy);
             }
 
-            // Utwory pobrane przed błędem są już w zapisanym indeksie (zapis po każdej paczce w DownloadNewTracksAsync),
-            // więc następna próba nie pobierze ich drugi raz.
+            // Tracks downloaded before the error are already saved in the index (flushed per chunk in DownloadNewTracksAsync),
+            // so the next run will not re-download them.
             return new PlaylistUpdateResult(
                 LibraryIndex.NormalizePlaylistUrl(url),
                 displayName,
@@ -443,8 +444,8 @@ public sealed class PlaylistUpdateService
     }
 
     /// <summary>
-    /// Wpis „legacy-folder:” odpowiadający tej playliście: folder nazwany jak playlista albo folder, którego
-    /// wszystkie utwory (po dopasowaniu ID) są w aktualnym składzie. Inne stare foldery zostają nietknięte.
+    /// Finds the "legacy-folder:" entry matching this playlist: a folder named like the playlist,
+    /// or one whose reconciled tracks are all present in the current snapshot. Other legacy folders stay untouched.
     /// </summary>
     internal static SyncedPlaylistEntry? FindLegacyPlaylistToReplace(LibraryIndex index, PlaylistDiffResult diff)
     {
@@ -482,7 +483,7 @@ public sealed class PlaylistUpdateService
             }
         }
 
-        SetStatus("Przenoszę stare foldery playlist do Music/MusicSync/All…");
+        SetStatus(Sync.MigratingLegacyFolders);
         try
         {
             var report = await LibraryMigrationRunner.RunAsync(_legacyMigration, _store, _time, cancellationToken)
@@ -491,8 +492,8 @@ public sealed class PlaylistUpdateService
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            // Migracja nie może zablokować aktualizacji; spróbujemy znowu przy następnym starcie aplikacji.
-            SetStatus($"Nie udało się przenieść starych folderów playlist: {ex.Message}");
+            // Migration failure must not block playlist updates; will retry on next app launch.
+            SetStatus(Text.Format(Sync.LegacyMigrationFailed, ex.Message));
         }
 
         lock (_stateLock)
@@ -517,14 +518,16 @@ public sealed class PlaylistUpdateService
             return string.Empty;
         }
 
-        var text = $"Przeniesiono ze starych folderów do Music/MusicSync/All: {report.MovedCount} utworów, " +
-                   $"playlist .m3u8: {report.PlaylistsWritten}, usuniętych duplikatów: {report.DeduplicatedCount}.";
+        var text = Text.Format(
+            Sync.LegacyMigrationSummary,
+            report.MovedCount,
+            report.PlaylistsWritten,
+            report.DeduplicatedCount);
         if (report.Errors.Count > 0)
         {
-            // Najczęstsza przyczyna: plik zapisała poprzednia instalacja aplikacji, a Android pozwala zmieniać tylko
-            // własne pliki (bez prośby o zgodę createWriteRequest). Taki plik zostaje w starym folderze — nic nie ginie.
-            text += $" Nie przeniesiono {report.Errors.Count} plików (np. z poprzedniej instalacji aplikacji) — " +
-                    $"zostają w starych folderach. Pierwszy błąd: {report.Errors[0]}";
+            // Common cause: the file belongs to a previous installation and Android restricts writes without createWriteRequest.
+            // Those files remain in their original folder so nothing is lost.
+            text += " " + Text.Format(Sync.LegacyMigrationErrorsNote, report.Errors.Count, report.Errors[0]);
         }
 
         return text;
@@ -548,11 +551,10 @@ public sealed class PlaylistUpdateService
 
             if (waited >= _options.SnapshotTimeout)
             {
-                throw new TimeoutException(
-                    $"PC nie odczytał składu playlisty w ciągu {_options.SnapshotTimeout.TotalMinutes:0} min.");
+                throw new TimeoutException(Text.Format(Sync.SnapshotTimeout, _options.SnapshotTimeout.TotalMinutes.ToString("0", System.Globalization.CultureInfo.CurrentCulture)));
             }
 
-            Report(position, count, displayName, $"PC odczytuje skład playlisty… ({waited.TotalSeconds:0} s)");
+            Report(position, count, displayName, Text.Format(Sync.ReadingPlaylistSnapshotElapsed, waited.TotalSeconds.ToString("0", System.Globalization.CultureInfo.CurrentCulture)));
             var delay = poll.RetryAfter > TimeSpan.Zero ? poll.RetryAfter : PlaylistSnapshotPoll.DefaultRetryAfter;
             await _delay(delay, cancellationToken).ConfigureAwait(false);
             waited += delay;
@@ -572,7 +574,7 @@ public sealed class PlaylistUpdateService
         foreach (var chunk in diff.TracksToDownload.Chunk(chunkSize))
         {
             var wanted = chunk.ToDictionary(track => track.TrackId.Trim(), StringComparer.Ordinal);
-            Report(position, count, diff.PlaylistName, $"PC pobiera {wanted.Count} nowych utworów…");
+            Report(position, count, diff.PlaylistName, Text.Format(Sync.DownloadingNewTracksCount, wanted.Count));
             var jobId = await _client.CreateJobAsync(
                 new CreateJobRequest(diff.PlaylistUrl, _options.Engine, _options.AudioFormat, null, wanted.Keys.ToList()),
                 cancellationToken).ConfigureAwait(false);
@@ -581,7 +583,7 @@ public sealed class PlaylistUpdateService
             var saved = new HashSet<string>(StringComparer.Ordinal);
             foreach (var file in status.Files)
             {
-                // Pliki bez Spotify ID nie dadzą się przypisać do utworu playlisty (starszy serwer) — pomijamy je.
+                // Files without Spotify ID cannot be matched to playlist tracks (older server) — skip.
                 if (file.TrackId is not { } trackId ||
                     !wanted.TryGetValue(trackId.Trim(), out var track) ||
                     saved.Contains(track.TrackId.Trim()))
@@ -591,7 +593,7 @@ public sealed class PlaylistUpdateService
 
                 try
                 {
-                    Report(position, count, diff.PlaylistName, $"Przesyłam na telefon {saved.Count + 1}/{wanted.Count}: {track.Title}");
+                    Report(position, count, diff.PlaylistName, Text.Format(Sync.TransferringTrackProgress, saved.Count + 1, wanted.Count, track.Title));
                     var storedName = await TransferAsync(jobId, file, cancellationToken).ConfigureAwait(false);
                     index.UpsertTrack(new LibraryTrackEntry(
                         track.TrackId.Trim(),
@@ -624,7 +626,7 @@ public sealed class PlaylistUpdateService
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                // Sprzątanie na PC jest pomocnicze; brakujące utwory i tak zlecimy ponownie przy następnej aktualizacji.
+                // Cleanup on PC is best-effort; any still-missing tracks will be requested again next update.
                 System.Diagnostics.Debug.WriteLine($"Playlist update: DELETE job {jobId}: {ex.Message}");
             }
         }
@@ -650,11 +652,13 @@ public sealed class PlaylistUpdateService
 
             if (waited >= _options.JobTimeout)
             {
-                throw new TimeoutException($"PC nie skończył pobierania nowych utworów w ciągu {_options.JobTimeout.TotalMinutes:0} min.");
+                throw new TimeoutException(Text.Format(Sync.JobTimeout, _options.JobTimeout.TotalMinutes.ToString("0", System.Globalization.CultureInfo.CurrentCulture)));
             }
 
-            var progress = status.TotalFiles > 0 ? $" {status.ReadyFiles}/{status.TotalFiles}" : string.Empty;
-            Report(position, count, playlistName, $"PC pobiera nowe utwory{progress}…");
+            var message = status.TotalFiles > 0
+                ? Text.Format(Sync.DownloadingNewTracksProgress, status.ReadyFiles, status.TotalFiles)
+                : Sync.DownloadingNewTracks;
+            Report(position, count, playlistName, message);
             await _delay(_options.JobPollInterval, cancellationToken).ConfigureAwait(false);
             waited += _options.JobPollInterval;
         }
@@ -678,9 +682,9 @@ public sealed class PlaylistUpdateService
                 }
                 catch (Exception ex) when (RetryPolicy.IsTransient(ex) && attempt < maxAttempts && !cancellationToken.IsCancellationRequested)
                 {
-                    // Zerwane połączenie: część pliku zostaje w temp, a kolejna próba wznawia od jej długości (Range
-                    // w DownloadFileAsync). Niezgodna suma SHA-256 znaczy, że te bajty są złe — wtedy zaczynamy od zera.
-                    // Po ostatniej nieudanej próbie plik tymczasowy kasuje finally poniżej.
+                    // Dropped connection: keep partial temp file so next attempt resumes from its length (Range header in
+                    // DownloadFileAsync). SHA-256 mismatch means existing bytes are bad, so restart from zero.
+                    // After the final failed attempt the finally block below deletes the temp file.
                     if (ex is SyncApiException { Kind: SyncApiErrorKind.ChecksumMismatch })
                     {
                         temp.SetLength(0);
@@ -714,15 +718,15 @@ public sealed class PlaylistUpdateService
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Stary plik po zmianie nazwy to kosmetyka; nowy już jest zapisany.
+            // Deleting the old file after rename is cosmetic; the new playlist file is already saved.
             System.Diagnostics.Debug.WriteLine($"Playlist update: delete {fileName}: {ex.Message}");
         }
     }
 
-    /// <summary>Czy link prowadzi do playlisty Spotify (album i utwór idą zwykłym zadaniem do folderu).</summary>
+    /// <summary>Whether the URL points to a Spotify playlist (albums and tracks use a regular folder job).</summary>
     public static bool IsPlaylistUrl(string? url)
     {
-        // Tylko https, tak jak serwer PC (PlaylistSnapshotParser) — inny link poszedłby do odczytu składu i dostał 400.
+        // Require https like the PC server (PlaylistSnapshotParser); otherwise snapshot fetch would fail with 400.
         if (!Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri) ||
             uri.Scheme != Uri.UriSchemeHttps ||
             !string.Equals(uri.Host, "open.spotify.com", StringComparison.OrdinalIgnoreCase))
@@ -754,11 +758,11 @@ public sealed class PlaylistUpdateService
         var failed = results.Count(r => r.Outcome == PlaylistUpdateOutcome.Failed);
         var downloaded = results.Sum(r => r.DownloadedCount);
         var removed = results.Where(r => r.Outcome != PlaylistUpdateOutcome.Failed).Sum(r => r.RemovedCount);
-        var text = $"Zaktualizowano {results.Count - failed}/{results.Count} playlist: nowych plików {downloaded}, usuniętych z playlist {removed}.";
+        var text = Text.Format(Sync.UpdateSummary, results.Count - failed, results.Count, downloaded, removed);
         if (failed > 0)
         {
             var first = results.First(r => r.Outcome == PlaylistUpdateOutcome.Failed);
-            text += $" Błąd: {first.Name} — {first.Error}";
+            text += " " + Text.Format(Sync.UpdateSummaryErrorSuffix, first.Name, first.Error);
         }
 
         return text;
@@ -807,7 +811,7 @@ public sealed class PlaylistUpdateService
         }
         catch (Exception ex)
         {
-            // Powiadomienie jest pomocnicze; jego błąd nie może przerwać aktualizacji.
+            // Notifications are best-effort and must not abort playlist updates.
             System.Diagnostics.Debug.WriteLine($"Playlist update foreground: {ex.Message}");
         }
     }
@@ -816,9 +820,8 @@ public sealed class PlaylistUpdateService
 }
 
 /// <summary>
-/// Jedna usługa pierwszego planu dzielona przez dwóch właścicieli (zadania z <see cref="SyncOrchestrator"/>
-/// i aktualizację playlist): powiadomienie znika dopiero, gdy obaj skończą, a gdy jeden kończy,
-/// wraca stan drugiego.
+/// Single foreground service shared by two owners (<see cref="SyncOrchestrator"/> download jobs and
+/// playlist updates): notification stays visible until both finish, restoring the other's state when one stops.
 /// </summary>
 public sealed class SharedSyncForegroundService
 {
@@ -833,10 +836,10 @@ public sealed class SharedSyncForegroundService
         Playlists = new Owner(this, 1);
     }
 
-    /// <summary>Widok dla <see cref="SyncOrchestrator"/>.</summary>
+    /// <summary>Handle for <see cref="SyncOrchestrator"/>.</summary>
     public ISyncForegroundService Jobs { get; }
 
-    /// <summary>Widok dla <see cref="PlaylistUpdateService"/>.</summary>
+    /// <summary>Handle for <see cref="PlaylistUpdateService"/>.</summary>
     public ISyncForegroundService Playlists { get; }
 
     private void Set(int owner, SyncNotificationState? state)

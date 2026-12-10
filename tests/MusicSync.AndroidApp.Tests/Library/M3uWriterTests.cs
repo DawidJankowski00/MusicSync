@@ -44,7 +44,7 @@ public sealed class M3uWriterTests
     public void BuildPlaylistFileName_and_EncodeUtf8_produce_safe_filenames_and_bomless_utf8()
     {
         Assert.Equal("Moja_ _ Playlista.m3u8", M3uWriter.BuildPlaylistFileName("Moja: / Playlista?"));
-        Assert.Equal("Playlista.m3u8", M3uWriter.BuildPlaylistFileName("   "));
+        Assert.Equal("Playlist.m3u8", M3uWriter.BuildPlaylistFileName("   "));
 
         var bytes = M3uWriter.EncodeUtf8("#EXTM3U\n#EXTINF:10,Żółć\nAll/Żółć.mp3\n");
 

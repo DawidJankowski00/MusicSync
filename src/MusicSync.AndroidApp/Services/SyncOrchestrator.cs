@@ -1,37 +1,39 @@
+using MusicSync.AndroidApp.Localization;
+using MusicSync.AndroidApp.Resources.Strings;
 using MusicSync.Shared;
 
 namespace MusicSync.AndroidApp.Services;
 
 /// <summary>
-/// Miejsce, do którego trafiają pobrane utwory (na Androidzie: MediaStore, <c>Music/MusicSync/{folder}</c>).
-/// Abstrakcja pozwala testować orkiestrator bez Androida.
+/// Destination where downloaded tracks are stored (MediaStore <c>Music/MusicSync/{folder}</c> on Android).
+/// Abstracted so the orchestrator can be unit tested without Android.
 /// </summary>
 public interface ITrackLibrary
 {
-    /// <summary>Czy w bibliotece jest już utwór o tej nazwie i rozmiarze (wtedy nie pobieramy go drugi raz).</summary>
+    /// <summary>Whether a track with the same filename and size already exists in the library (skip re-download).</summary>
     Task<bool> ContainsAsync(string? folderName, string fileName, long sizeBytes, CancellationToken cancellationToken = default);
 
-    /// <summary>Zapisuje pobrany plik; zwraca <c>false</c>, gdy biblioteka uznała go za duplikat.</summary>
+    /// <summary>Saves the downloaded file; returns <c>false</c> when treated as a duplicate by the library.</summary>
     Task<bool> SaveAsync(Stream content, string? folderName, string fileName, string mimeType, CancellationToken cancellationToken = default);
 }
 
-/// <summary>Etap zadania widziany przez telefon.</summary>
+/// <summary>Phone-side download job phase.</summary>
 public enum SyncJobPhase
 {
-    /// <summary>Serwer PC pobiera utwory; telefon odpytuje status.</summary>
+    /// <summary>PC server is downloading tracks; phone polls status.</summary>
     Processing,
 
-    /// <summary>Serwer skończył; telefon pobiera gotowe pliki do biblioteki.</summary>
+    /// <summary>PC server finished; phone is fetching ready files into the library.</summary>
     Transferring,
 
-    /// <summary>Wszystkie pliki z serwera są w bibliotece (pobrane albo już były).</summary>
+    /// <summary>All server files are in the library (newly saved or already present).</summary>
     Completed,
 
-    /// <summary>Koniec z problemami: zadanie na serwerze nie powiodło się albo część plików się nie zapisała.</summary>
+    /// <summary>Finished with errors: server job failed or one or more files failed to save.</summary>
     Failed
 }
 
-/// <summary>Niezmienny obraz zadania do wyświetlenia na liście.</summary>
+/// <summary>Immutable job snapshot for UI display.</summary>
 public sealed record SyncJobSnapshot(
     Guid JobId,
     string Url,
@@ -48,7 +50,7 @@ public sealed record SyncJobSnapshot(
 {
     public bool IsActive => Phase is SyncJobPhase.Processing or SyncJobPhase.Transferring;
 
-    /// <summary>Postęp 0–1: najpierw praca serwera, potem przeniesienie plików na telefon (po połowie).</summary>
+    /// <summary>Progress 0-1: server work first, then transfer to phone (half each).</summary>
     public double Progress
     {
         get
@@ -69,24 +71,24 @@ public sealed record SyncJobSnapshot(
     }
 }
 
-/// <summary>Ustawienia orkiestratora.</summary>
+/// <summary>Orchestrator configuration.</summary>
 public sealed class SyncOrchestratorOptions
 {
-    /// <summary>Odstęp między odpytaniami statusu (zakres planu: 2–3 s).</summary>
+    /// <summary>Status polling interval (2-3 s).</summary>
     public TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(2.5);
 
-    /// <summary>Folder na pliki tymczasowe pobierania (cache aplikacji; nie biblioteka użytkownika).</summary>
+    /// <summary>Temporary download directory (app cache, not user music library).</summary>
     public required string TempDirectory { get; init; }
 
-    /// <summary>Ponawianie pobierania jednego pliku po zerwanym połączeniu (wznowienie od offsetu przez Range).</summary>
+    /// <summary>Retry policy for single-file downloads on transient failure (resumes via Range).</summary>
     public RetryPolicy DownloadRetry { get; init; } = new();
 }
 
 /// <summary>
-/// Zleca zadania na serwerze PC, odpytuje ich status co kilka sekund i, gdy serwer skończy, pobiera
-/// gotowe pliki (z weryfikacją SHA-256) do biblioteki przez <see cref="ITrackLibrary"/>. Utwory, które
-/// już są w bibliotece (ta sama nazwa i rozmiar), są pomijane bez pobierania.
-/// Jedna pętla odpytywania na raz; kończy się sama, gdy nie ma aktywnych zadań.
+/// Creates jobs on the PC server, polls their status every few seconds, and once the server completes,
+/// downloads ready files (verified with SHA-256) into <see cref="ITrackLibrary"/>. Tracks already present
+/// in the library (same filename and size) are skipped. Runs one polling loop at a time and stops
+/// automatically when no active jobs remain.
 /// </summary>
 public sealed class SyncOrchestrator
 {
@@ -117,10 +119,10 @@ public sealed class SyncOrchestrator
         _foregroundService = foregroundService ?? NullSyncForegroundService.Instance;
     }
 
-    /// <summary>Zmiana listy lub stanu któregoś zadania (wywoływane z wątku tła).</summary>
+    /// <summary>Raised when the job list or state changes (invoked from background threads).</summary>
     public event EventHandler? Changed;
 
-    /// <summary>Czy trwa praca, przy której ekran ma nie gasnąć (odpytywanie lub transfer).</summary>
+    /// <summary>Whether any job is active (screen should stay on during polling or transfer).</summary>
     public bool HasActiveJobs
     {
         get
@@ -143,7 +145,7 @@ public sealed class SyncOrchestrator
         }
     }
 
-    /// <summary>Zleca zadanie na serwerze PC i dodaje je na początek listy.</summary>
+    /// <summary>Submits a job on the PC server and prepends it to the list.</summary>
     public async Task<SyncJobSnapshot> StartJobAsync(
         string url,
         DownloadEngine engine,
@@ -169,15 +171,15 @@ public sealed class SyncOrchestrator
     }
 
     /// <summary>
-    /// Uruchamia pętlę odpytywania, jeśli nie działa. Pętla kończy się, gdy nie ma aktywnych zadań;
-    /// kolejne <see cref="StartJobAsync"/> + <see cref="EnsurePolling"/> uruchamia ją ponownie.
+    /// Starts the polling loop if not already running. The loop exits once no active jobs remain;
+    /// calling <see cref="StartJobAsync"/> + <see cref="EnsurePolling"/> restarts it.
     /// </summary>
     public Task EnsurePolling(CancellationToken cancellationToken = default)
     {
         lock (_gate)
         {
-            // Pętla zeruje _loop pod tym samym zamkiem, pod którym stwierdza brak aktywnych zadań,
-            // więc zadanie dodane tuż przed jej końcem nie zostanie bez odpytywania.
+            // Clear _loop under the same lock used to check for active jobs so a job added right
+            // before loop exit never gets left without polling.
             if (_loop is null)
             {
                 var generation = ++_loopGeneration;
@@ -188,7 +190,7 @@ public sealed class SyncOrchestrator
         }
     }
 
-    /// <summary>Jedno odpytanie wszystkich aktywnych zadań i transfer plików tych, które serwer skończył.</summary>
+    /// <summary>Polls all active jobs once and transfers files for jobs finished on the server.</summary>
     public async Task PollOnceAsync(CancellationToken cancellationToken = default)
     {
         List<JobState> active;
@@ -226,8 +228,8 @@ public sealed class SyncOrchestrator
         {
             lock (_gate)
             {
-                // Przy anulowaniu lub nieoczekiwanym błędzie też zwalniamy miejsce, żeby EnsurePolling mógł
-                // ruszyć od nowa - ale tylko wtedy, gdy _loop to wciąż ta pętla (nie nowsza).
+                // On cancellation or unexpected error, release the slot so EnsurePolling can start
+                // again cleanly — only if _loop is still this generation (not a newer loop).
                 if (_loopGeneration == generation)
                 {
                     _loop = null;
@@ -265,18 +267,18 @@ public sealed class SyncOrchestrator
         }
         catch (SyncApiException ex) when (ex.Kind == SyncApiErrorKind.NotFound)
         {
-            // Serwer nie zna zadania (np. restart serwera - zadania są w pamięci). Dalsze odpytywanie nic nie da.
+            // Server no longer knows this job (e.g. after server restart — jobs live in memory). Stop polling.
             Update(job, j =>
             {
                 j.Phase = SyncJobPhase.Failed;
-                j.LastMessage = "Serwer PC nie zna już tego zadania (np. po restarcie serwera). Zleć je ponownie.";
+                j.LastMessage = Sync.JobNotFoundOnServer;
             });
             return;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            // Chwilowy brak sieci lub błąd serwera: zostawiamy zadanie aktywne i spróbujemy przy kolejnym odpytaniu.
-            Update(job, j => j.LastMessage = $"Brak połączenia z serwerem PC, ponawiam... ({ex.Message})");
+            // Transient network loss or server error: keep job active and try again on the next poll.
+            Update(job, j => j.LastMessage = Text.Format(Sync.JobPollConnectionLost, ex.Message));
             return;
         }
 
@@ -293,7 +295,7 @@ public sealed class SyncOrchestrator
             return;
         }
 
-        // Serwer skończył (także częściowo lub z błędem): pliki z listy są kompletne i można je pobrać.
+        // Server finished (including partial or failed): the listed files are ready to transfer.
         Update(job, j =>
         {
             j.Phase = SyncJobPhase.Transferring;
@@ -306,8 +308,8 @@ public sealed class SyncOrchestrator
             await TransferFileAsync(job, file, cancellationToken).ConfigureAwait(false);
         }
 
-        // Każdy plik z listy serwera jest w bibliotece (zapisany albo już był): zadanie na PC nie jest
-        // już potrzebne. Przy błędzie choć jednego pliku zostaje na PC (usunie je sprzątanie serwera).
+        // Every server file is now in the library (newly saved or already present): server job can be removed.
+        // If any file failed, keep it on PC until periodic cleanup.
         bool allFilesInLibrary;
         lock (_gate)
         {
@@ -322,11 +324,12 @@ public sealed class SyncOrchestrator
         {
             var problems = j.FailedFiles > 0 || status.Status != JobStatus.Completed || status.Files.Count == 0;
             j.Phase = problems ? SyncJobPhase.Failed : SyncJobPhase.Completed;
-            j.LastMessage = DescribeResult(j, status) + cleanupNote;
+            var resultText = DescribeResult(j, status);
+            j.LastMessage = cleanupNote.Length > 0 ? $"{resultText} {cleanupNote}" : resultText;
         });
     }
 
-    /// <summary>Usuwa zadanie i jego pliki z PC; zwraca dopisek do podsumowania, gdy się nie udało.</summary>
+    /// <summary>Deletes the job and its files from PC; returns a note appended to the summary on failure.</summary>
     private async Task<string> DeleteServerJobAsync(Guid jobId, CancellationToken cancellationToken)
     {
         try
@@ -336,12 +339,12 @@ public sealed class SyncOrchestrator
         }
         catch (SyncApiException ex) when (ex.Kind == SyncApiErrorKind.NotFound)
         {
-            // Już usunięte (np. przez sprzątanie serwera) — cel osiągnięty.
+            // Already deleted (e.g. by server cleanup) — goal achieved.
             return string.Empty;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
-            return $" Pliki zostały na PC (nie udało się ich usunąć: {ex.Message}); serwer usunie je sam po czasie.";
+            return Text.Format(Sync.JobCleanupLeftOnPc, ex.Message);
         }
     }
 
@@ -360,12 +363,12 @@ public sealed class SyncOrchestrator
                 {
                     j.MarkHandled(file.FileName);
                     j.SkippedFiles++;
-                    j.LastMessage = $"Już w bibliotece: {file.FileName}";
+                    j.LastMessage = Text.Format(Sync.JobTrackAlreadyInLibrary, file.FileName);
                 });
                 return;
             }
 
-            Update(job, j => j.LastMessage = $"Pobieram: {file.FileName}");
+            Update(job, j => j.LastMessage = Text.Format(Sync.JobTrackDownloading, file.FileName));
 
             Directory.CreateDirectory(_options.TempDirectory);
             var tempPath = Path.Combine(_options.TempDirectory, $"{job.JobId:N}-{Guid.NewGuid():N}.part");
@@ -386,12 +389,12 @@ public sealed class SyncOrchestrator
                     if (saved)
                     {
                         j.SavedFiles++;
-                        j.LastMessage = $"Zapisano: {file.FileName}";
+                        j.LastMessage = Text.Format(Sync.JobTrackSaved, file.FileName);
                     }
                     else
                     {
                         j.SkippedFiles++;
-                        j.LastMessage = $"Już w bibliotece: {file.FileName}";
+                        j.LastMessage = Text.Format(Sync.JobTrackAlreadyInLibrary, file.FileName);
                     }
                 });
             }
@@ -406,23 +409,23 @@ public sealed class SyncOrchestrator
         }
         catch (Exception ex)
         {
-            // Jeden uszkodzony plik nie zatrzymuje reszty playlisty (ponowienia są już za nami).
+            // A single broken file does not halt the rest of the playlist (retries already ran).
             var error = $"{file.FileName}: {ex.Message}";
             Update(job, j =>
             {
                 j.MarkHandled(file.FileName);
                 j.FailedFiles++;
                 j.FirstFileError ??= error;
-                j.LastMessage = $"Nie udało się zapisać {error}";
+                j.LastMessage = Text.Format(Sync.JobTrackSaveFailed, error);
             });
         }
     }
 
     /// <summary>
-    /// Pobiera plik do <paramref name="temp"/>, ponawiając przejściowe błędy z wykładniczym odstępem.
-    /// Po zerwanym połączeniu plik tymczasowy zostaje, więc kolejna próba wznawia pobieranie od jego
-    /// długości (nagłówek Range w <see cref="ISyncApiClient.DownloadFileAsync"/>). Przy niezgodnej sumie
-    /// SHA-256 plik jest czyszczony i pobierany od zera.
+    /// Downloads a file into <paramref name="temp"/>, retrying transient errors with exponential backoff.
+    /// After a dropped connection the temp file is kept so the next attempt resumes from its length
+    /// (Range header in <see cref="ISyncApiClient.DownloadFileAsync"/>). On SHA-256 mismatch the file
+    /// is truncated and re-downloaded from scratch.
     /// </summary>
     private async Task DownloadWithRetryAsync(JobState job, TrackFileDto file, FileStream temp, CancellationToken cancellationToken)
     {
@@ -440,7 +443,9 @@ public sealed class SyncOrchestrator
             {
                 if (attempt >= maxAttempts)
                 {
-                    throw new FileTransferException($"nie udało się pobrać po {maxAttempts} próbach ({ex.Message})", ex);
+                    throw new FileTransferException(
+                        Text.Format(Sync.JobDownloadAttemptsExhausted, maxAttempts, ex.Message),
+                        ex);
                 }
 
                 if (ex is SyncApiException { Kind: SyncApiErrorKind.ChecksumMismatch })
@@ -449,8 +454,13 @@ public sealed class SyncOrchestrator
                 }
 
                 var delay = retry.GetDelay(attempt);
-                Update(job, j => j.LastMessage =
-                    $"Przerwane pobieranie {file.FileName}, ponawiam za {delay.TotalSeconds:0.#} s (próba {attempt + 1}/{maxAttempts}).");
+                var delaySeconds = delay.TotalSeconds.ToString("0.#", System.Globalization.CultureInfo.CurrentCulture);
+                Update(job, j => j.LastMessage = Text.Format(
+                    Sync.JobDownloadRetrying,
+                    file.FileName,
+                    delaySeconds,
+                    attempt + 1,
+                    maxAttempts));
                 await _delay(delay, cancellationToken).ConfigureAwait(false);
             }
         }
@@ -463,27 +473,25 @@ public sealed class SyncOrchestrator
         if (status.Files.Count == 0)
         {
             return string.IsNullOrWhiteSpace(status.LastMessage)
-                ? "Serwer PC nie przygotował żadnego pliku."
-                : $"Serwer PC nie przygotował żadnego pliku: {status.LastMessage}";
+                ? Sync.JobNoFilesPrepared
+                : Text.Format(Sync.JobNoFilesPreparedWithReason, status.LastMessage);
         }
 
-        var summary = $"Zapisano {job.SavedFiles}, już było {job.SkippedFiles}";
-        if (job.FailedFiles > 0)
-        {
-            summary += $", błędy {job.FailedFiles}";
-        }
+        var summary = job.FailedFiles > 0
+            ? Text.Format(Sync.JobResultSummaryWithErrors, job.SavedFiles, job.SkippedFiles, job.FailedFiles, status.Files.Count)
+            : Text.Format(Sync.JobResultSummary, job.SavedFiles, job.SkippedFiles, status.Files.Count);
 
-        summary += $" (z {status.Files.Count}).";
         if (job.FirstFileError is { } firstError)
         {
-            summary += job.FailedFiles > 1
-                ? $" Pierwszy błąd: {firstError}."
-                : $" Błąd: {firstError}.";
+            var errorNote = job.FailedFiles > 1
+                ? Text.Format(Sync.JobResultFirstError, firstError)
+                : Text.Format(Sync.JobResultSingleError, firstError);
+            summary = $"{summary} {errorNote}";
         }
 
         return status.Status == JobStatus.Completed
             ? summary
-            : $"{summary} Serwer PC nie pobrał wszystkich utworów: {status.LastMessage}";
+            : $"{summary} {Text.Format(Sync.JobResultIncomplete, status.LastMessage)}";
     }
 
     private static string GetMimeType(string fileName) =>
@@ -507,7 +515,7 @@ public sealed class SyncOrchestrator
         }
         catch (IOException)
         {
-            // Plik tymczasowy w cache aplikacji; system i tak go kiedyś usunie.
+            // Temporary file in app cache; the OS will eventually clean it up anyway.
         }
         catch (UnauthorizedAccessException)
         {
@@ -572,7 +580,7 @@ public sealed class SyncOrchestrator
             }
             catch (Exception ex)
             {
-                // Awaria powiadomienia lub ForegroundService (np. ograniczenia OEM) nie przerywa pobierania.
+                // ForegroundService/notification failure (e.g. OEM restrictions) must not abort downloads.
                 System.Diagnostics.Debug.WriteLine($"SyncForegroundService error: {ex.Message}");
             }
         }
@@ -595,9 +603,9 @@ public sealed class SyncOrchestrator
         public int SavedFiles { get; set; }
         public int SkippedFiles { get; set; }
         public int FailedFiles { get; set; }
-        public string LastMessage { get; set; } = "Zlecono zadanie na serwerze PC.";
+        public string LastMessage { get; set; } = Sync.JobSubmittedToServer;
 
-        /// <summary>Pierwszy błąd zapisu pliku — pokazywany w podsumowaniu zadania.</summary>
+        /// <summary>First file-save error — shown in the job summary.</summary>
         public string? FirstFileError { get; set; }
 
         public bool IsActive => Phase is SyncJobPhase.Processing or SyncJobPhase.Transferring;

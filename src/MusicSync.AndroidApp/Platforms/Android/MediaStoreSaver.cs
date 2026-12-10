@@ -7,35 +7,35 @@ using Android.Provider;
 namespace MusicSync.AndroidApp.Media;
 
 /// <summary>
-/// Reguły nazw folderów i plików w bibliotece MediaStore (bez zależności od Androida, więc testowalne jednostkowo).
-/// MediaStore nie pozwala na znaki niedozwolone w systemach plików, a nazwy trafiają do odtwarzaczy i Android Auto.
+/// Folder and file naming rules for the MediaStore library (Android-free so unit-testable).
+/// MediaStore forbids filesystem-invalid characters and names appear in players and Android Auto.
 /// </summary>
 public static class MediaStoreNames
 {
-    /// <summary>Katalog biblioteki na telefonie; RELATIVE_PATH musi kończyć się ukośnikiem.</summary>
+    /// <summary>Library folder on the phone; RELATIVE_PATH must end with a slash.</summary>
     public const string LibraryFolder = "Music/MusicSync";
 
     public const int MaxFolderNameLength = 80;
 
     public const int MaxFileNameLength = 120;
 
-    public const string FallbackFolderName = "Playlista";
+    public const string FallbackFolderName = "Playlist";
 
     public const string FallbackFileBaseName = "track";
 
     private static readonly char[] InvalidNameChars = ['<', '>', ':', '"', '/', '\\', '|', '?', '*'];
 
     /// <summary>
-    /// Czyści nazwę playlisty do użycia jako folder w <c>Music/MusicSync</c>: niedozwolone znaki zamienia na
-    /// podkreślenie, scala powtórzenia, obcina spacje/kropki/podkreślenia z brzegów i ogranicza długość.
-    /// Pusta nazwa dostaje bezpieczną wartość zastępczą.
+    /// Sanitizes a playlist folder name under <c>Music/MusicSync</c>: replaces invalid characters with
+    /// underscores, collapses repeats, trims edge spaces/dots/underscores, and caps length.
+    /// Empty names receive the safe fallback value.
     /// </summary>
     public static string SanitizeFolderName(string? name) =>
         SanitizeSegment(name, FallbackFolderName, MaxFolderNameLength);
 
     /// <summary>
-    /// Czyści nazwę pliku, zachowując rozszerzenie (np. <c>.mp3</c>). Nazwa bez części głównej dostaje
-    /// <c>track</c>, a rozszerzenie z niedozwolonymi znakami jest pomijane.
+    /// Sanitizes a filename while preserving its extension (e.g. <c>.mp3</c>). Names without a stem
+    /// fall back to <c>track</c>, and extensions containing invalid characters are dropped.
     /// </summary>
     public static string SanitizeFileName(string? name)
     {
@@ -61,7 +61,7 @@ public static class MediaStoreNames
     }
 
     /// <summary>
-    /// Buduje wartość <c>RELATIVE_PATH</c> dla MediaStore: <c>Music/MusicSync/&lt;playlista&gt;/</c>.
+    /// Builds the <c>RELATIVE_PATH</c> value for MediaStore: <c>Music/MusicSync/&lt;playlist&gt;/</c>.
     /// </summary>
     public static string BuildRelativePath(string? playlistFolder) =>
         $"{LibraryFolder}/{SanitizeFolderName(playlistFolder)}/";
@@ -116,15 +116,15 @@ public static class MediaStoreNames
             return result;
         }
 
-        // Po obcięciu nazwa nie może kończyć się spacją, kropką ani podkreśleniem: MediaStore to
-        // przyjmie, ale odtwarzacze pokazują to dziwnie, a karty FAT/exFAT nie lubią końcowej kropki.
+        // Trimmed name must not end with space, dot, or underscore: MediaStore accepts it,
+        // but players render it awkwardly and FAT/exFAT cards dislike trailing dots.
         var truncated = TrimWithoutSplittingSurrogatePair(result, maxLength).TrimEnd(' ', '.', '_');
         return truncated.Length == 0 ? fallback : truncated;
     }
 
     private static string TrimWithoutSplittingSurrogatePair(string value, int maxLength)
     {
-        // Nie przetnij pary zastępczej (emoji) w połowie - MediaStore i odtwarzacze tego nie lubią.
+        // Avoid splitting a UTF-16 surrogate pair (emoji) in the middle.
         var length = maxLength;
         if (char.IsHighSurrogate(value[length - 1]))
         {
@@ -136,13 +136,13 @@ public static class MediaStoreNames
 }
 
 #if ANDROID
-/// <summary>Wynik zapisu utworu do MediaStore.</summary>
-/// <param name="Saved">Czy rekord i plik zostały utworzone.</param>
-/// <param name="Skipped">Czy zapis pominięto, bo utwór o tej samej nazwie i rozmiarze już był w bibliotece.</param>
-/// <param name="Uri">Adres content:// nowego rekordu (null przy pominięciu).</param>
-/// <param name="RelativePath">Docelowy RELATIVE_PATH (np. <c>Music/MusicSync/Chill/</c>).</param>
-/// <param name="FileName">Rzeczywista nazwa pliku w MediaStore — może mieć sufiks „ (1)”, gdy w folderze jest wpis spoza bieżącej instalacji aplikacji.</param>
-/// <param name="Size">Rozmiar w bajtach, jeśli znany (null, gdy strumień nie obsługiwał Length).</param>
+/// <summary>Result of saving a track to MediaStore.</summary>
+/// <param name="Saved">Whether a new record and file were created.</param>
+/// <param name="Skipped">Whether writing was skipped because an identical file (name and size) already existed.</param>
+/// <param name="Uri">content:// URI of the new record (null when skipped).</param>
+/// <param name="RelativePath">Target RELATIVE_PATH (e.g. <c>Music/MusicSync/Chill/</c>).</param>
+/// <param name="FileName">Actual filename in MediaStore — may contain a " (1)" suffix if an entry from another installation existed.</param>
+/// <param name="Size">Size in bytes if known (null when stream was not seekable).</param>
 public sealed record MediaStoreSaveResult(
     bool Saved,
     bool Skipped,
@@ -152,19 +152,14 @@ public sealed record MediaStoreSaveResult(
     long? Size);
 
 /// <summary>
-/// Zapisuje pliki audio do biblioteki <c>Music/MusicSync/{playlista}</c> przez MediaStore (Android 10+),
-/// bez uprawnienia <c>MANAGE_EXTERNAL_STORAGE</c>. Rekord jest tworzony jako <c>IS_PENDING=1</c>, żeby
-/// odtwarzacze nie zobaczyły pliku w trakcie zapisu, a po skończeniu zapis jest zatwierdzany i plik
-/// natychmiast pojawia się w bazie multimediów, odtwarzaczach offline i Android Auto.
+/// Saves audio files to <c>Music/MusicSync/{playlist}</c> via MediaStore (Android 10+) without requiring
+/// <c>MANAGE_EXTERNAL_STORAGE</c>. Rows are created as <c>IS_PENDING=1</c> so players do not see partial
+/// files, then published atomically once writing completes.
 /// </summary>
 /// <remarks>
-/// Deduplikacja widzi wyłącznie wpisy utworzone przez bieżącą instalację aplikacji. Bez uprawnienia
-/// do odczytu biblioteki (<c>READ_MEDIA_AUDIO</c> na Androidzie 13+ / <c>READ_EXTERNAL_STORAGE</c> do
-/// API 32) MediaStore nie pokazuje wpisów innych instalacji — np. po odinstalowaniu i ponownym
-/// zainstalowaniu APK z GitHub Releases. W takim wypadku MediaStore może dopisać do nazwy „ (1)”;
-/// <see cref="MediaStoreSaveResult.FileName"/> zwraca wtedy nazwę rzeczywistą, a nie życzeniową.
-/// Świadoma decyzja: nie prosimy o uprawnienia do czytania całej biblioteki, bo aplikacja ma ich nie
-/// potrzebować (plan: brak dostępu do całej pamięci).
+/// Deduplication only inspects rows owned by the current app installation without <c>READ_MEDIA_AUDIO</c>
+/// or <c>READ_EXTERNAL_STORAGE</c>. If an entry from an earlier installation already exists on disk,
+/// MediaStore may assign a " (1)" suffix and <see cref="MediaStoreSaveResult.FileName"/> returns the real name.
 /// </remarks>
 public sealed class MediaStoreSaver
 {
@@ -176,8 +171,8 @@ public sealed class MediaStoreSaver
     }
 
     /// <summary>
-    /// Zapisuje utwór raz do wspólnej biblioteki <c>Music/MusicSync/All</c> (decyzja Q4), z tą samą
-    /// deduplikacją co <see cref="SaveAsync"/>. Playlisty odwołują się do tych plików z <c>.m3u8</c>.
+    /// Saves a track once into the shared <c>Music/MusicSync/All</c> library (decision Q4), using the same
+    /// deduplication as <see cref="SaveAsync"/>. Playlists reference these files via <c>.m3u8</c>.
     /// </summary>
     public Task<MediaStoreSaveResult> SaveToLibraryAsync(
         Stream content,
@@ -187,9 +182,9 @@ public sealed class MediaStoreSaver
         SaveAsync(content, Services.LibraryIndex.DefaultLibrarySubfolder, fileName, mimeType, cancellationToken);
 
     /// <summary>
-    /// Zapisuje strumień do MediaStore. Gdy w folderze jest już plik o tej samej nazwie i rozmiarze,
-    /// zapis jest pomijany (deduplikacja). Plik o tej samej nazwie, ale innym rozmiarze, jest zastępowany
-    /// dopiero po udanym zapisie nowej wersji — przerwany transfer nie usuwa działającej kopii.
+    /// Saves a stream to MediaStore. Skips when a matching filename and size already exists; replaces an
+    /// existing file of a different size only after the new write succeeds so interrupted transfers preserve
+    /// the working copy.
     /// </summary>
     public async Task<MediaStoreSaveResult> SaveAsync(
         Stream content,
@@ -204,7 +199,7 @@ public sealed class MediaStoreSaver
         var relativePath = MediaStoreNames.BuildRelativePath(playlistFolder);
         var expectedSize = TryGetLength(content);
         var collection = MediaStore.Audio.Media.ExternalContentUri
-            ?? throw new InvalidOperationException("MediaStore nie udostępnia kolekcji audio.");
+            ?? throw new InvalidOperationException("MediaStore audio collection is unavailable.");
 
         var existing = FindExisting(collection, relativePath, safeFileName);
         if (expectedSize is { } size && existing.Exists(row => row.Size == size))
@@ -212,8 +207,8 @@ public sealed class MediaStoreSaver
             return new MediaStoreSaveResult(false, true, null, relativePath, safeFileName, size);
         }
 
-        // Nowa wersja powstaje pod nazwą tymczasową i jako IS_PENDING=1: odtwarzacze jej nie widzą,
-        // a stary wpis zostaje w bibliotece aż do udanego zapisu (brak okna bez działającej kopii).
+        // Write the new version under a temp name with IS_PENDING=1 so players do not see it while
+        // the previous working version stays intact until copy completes.
         var values = new ContentValues();
         values.Put(MediaStore.Audio.Media.InterfaceConsts.DisplayName, CreatePendingFileName());
         values.Put(MediaStore.Audio.Media.InterfaceConsts.MimeType, mimeType);
@@ -222,18 +217,18 @@ public sealed class MediaStoreSaver
         values.Put(MediaStore.Audio.Media.InterfaceConsts.IsPending, 1);
 
         var uri = _resolver.Insert(collection, values)
-            ?? throw new IOException($"MediaStore nie utworzył rekordu dla {relativePath}{safeFileName}.");
+            ?? throw new IOException($"MediaStore failed to insert record for {relativePath}{safeFileName}.");
 
         try
         {
             using (var output = _resolver.OpenOutputStream(uri)
-                ?? throw new IOException($"Nie można otworzyć strumienia MediaStore dla {relativePath}{safeFileName}."))
+                ?? throw new IOException($"Could not open MediaStore stream for {relativePath}{safeFileName}."))
             {
                 await content.CopyToAsync(output, cancellationToken).ConfigureAwait(false);
                 output.Flush();
             }
 
-            // Stara wersja znika dopiero teraz - po skopiowaniu całego strumienia.
+            // Delete old rows only after copying the complete stream.
             foreach (var row in existing)
             {
                 TryDeleteRow(collection, row.Id);
@@ -244,12 +239,12 @@ public sealed class MediaStoreSaver
             completed.Put(MediaStore.Audio.Media.InterfaceConsts.IsPending, 0);
             if (_resolver.Update(uri, completed, null, null) == 0)
             {
-                throw new IOException($"MediaStore nie zatwierdził pliku {relativePath}{safeFileName}.");
+                throw new IOException($"MediaStore failed to publish file {relativePath}{safeFileName}.");
             }
         }
         catch
         {
-            // Nieudany zapis: usuwamy tylko nowy wpis; ewentualna stara wersja zostaje w bibliotece.
+            // Failed write: delete only the pending row; keep any prior working version intact.
             TryDeleteUri(uri);
             throw;
         }
@@ -259,9 +254,8 @@ public sealed class MediaStoreSaver
     }
 
     /// <summary>
-    /// MediaStore nadaje nowemu plikowi własną nazwę, gdy w folderze jest już plik o tej samej nazwie
-    /// (np. „ (1)”, gdy stary wpis pochodzi z poprzedniej instalacji aplikacji). Zwracamy tę rzeczywistą
-    /// nazwę i rozmiar, żeby log i dalsze kroki nie opierały się na nazwie życzeniowej.
+    /// MediaStore may assign an alternate filename such as " (1)" when a prior installation owns the same path.
+    /// Read back the real name and size so callers record what MediaStore actually wrote.
     /// </summary>
     private (string FileName, long? Size) ReadBack(Android.Net.Uri uri, string fallbackName, long? expectedSize)
     {
@@ -283,7 +277,7 @@ public sealed class MediaStoreSaver
         }
         catch (Exception)
         {
-            // Odczyt nazwy jest tylko informacją zwrotną - zapis już się udał.
+            // Reading back the name is informational — the save itself succeeded.
         }
 
         return (fallbackName, expectedSize);
@@ -327,7 +321,7 @@ public sealed class MediaStoreSaver
         }
         catch (Exception)
         {
-            // Brak uprawnień do cudzego wpisu (np. plik z poprzedniej instalacji) nie może blokować nowego zapisu.
+            // Lack of permission on another installation's row must not block saving the new copy.
         }
     }
 
@@ -339,7 +333,7 @@ public sealed class MediaStoreSaver
         }
         catch (Exception)
         {
-            // Sprzątanie jest najlepszą próbą - nie przykrywaj nim właściwego błędu zapisu.
+            // Cleanup is best-effort — do not mask the primary write failure.
         }
     }
 

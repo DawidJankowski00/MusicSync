@@ -70,7 +70,7 @@ public sealed class PlaylistAutoUpdateTests : IDisposable
         Assert.Equal("Road Trip: +3, −1", text);
         Assert.Equal(("http://192.168.1.10:5000", "phone-key"), _server.Configured);
         Assert.Equal(Now, _schedule.State.LastAutoUpdateUtc);
-        Assert.Contains("Zaktualizowano 2/2", _schedule.State.LastAutoUpdateSummary, StringComparison.Ordinal);
+        Assert.Contains("Updated 2/2", _schedule.State.LastAutoUpdateSummary, StringComparison.Ordinal);
         Assert.Contains("r5", string.Join('|', (await _store.LoadAsync()).FindPlaylistByUrl(road)!.TrackIds), StringComparison.Ordinal);
     }
 
