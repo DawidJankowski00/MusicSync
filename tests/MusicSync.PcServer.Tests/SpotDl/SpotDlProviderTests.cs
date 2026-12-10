@@ -201,7 +201,7 @@ public sealed class SpotDlProviderTests : IDisposable
             "mp3");
 
         Assert.Equal(DownloadOutcome.Failed, result.Outcome);
-        Assert.Contains("spróbuj ponownie za chwilę", result.LastMessage, StringComparison.Ordinal);
+        Assert.Contains("try again in a moment", result.LastMessage, StringComparison.Ordinal);
         Assert.Contains("pip install spotdl", result.LastMessage, StringComparison.Ordinal);
     }
 

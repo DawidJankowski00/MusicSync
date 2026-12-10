@@ -4,11 +4,11 @@ using System.Text.Json.Serialization;
 namespace MusicSync.Shared;
 
 /// <summary>
-/// Zapisuje enumy jako tekst w notacji camelCase (np. <c>spotifyDirect</c>) i odrzuca wartości liczbowe,
-/// dzięki czemu kontrakt JSON jest czytelny i jednoznaczny także dla odbiorcy, który nie użyje
-/// <see cref="MusicSyncJson.Options"/>. Nazwy czyta bez rozróżniania wielkości liter.
+/// Writes enums as camelCase text (e.g. <c>spotifyDirect</c>) and rejects numeric values,
+/// so the JSON contract is readable and unambiguous also for a receiver that does not use
+/// <see cref="MusicSyncJson.Options"/>. Names are read case-insensitively.
 /// </summary>
-/// <typeparam name="TEnum">Typ enuma z kontraktu.</typeparam>
+/// <typeparam name="TEnum">Enum type of the contract.</typeparam>
 public sealed class CamelCaseEnumConverter<TEnum> : JsonConverter<TEnum>
     where TEnum : struct, Enum
 {
@@ -25,7 +25,7 @@ public sealed class CamelCaseEnumConverter<TEnum> : JsonConverter<TEnum>
         var name = reader.GetString();
         if (name is null || !ByName.TryGetValue(name, out var value))
         {
-            throw new JsonException($"Nieznana wartość {typeof(TEnum).Name}: \"{name}\".");
+            throw new JsonException($"Unknown {typeof(TEnum).Name} value: \"{name}\".");
         }
 
         return value;
@@ -35,7 +35,7 @@ public sealed class CamelCaseEnumConverter<TEnum> : JsonConverter<TEnum>
     {
         if (!Enum.IsDefined(value))
         {
-            throw new JsonException($"Wartość {value} nie jest zdefiniowana w {typeof(TEnum).Name}.");
+            throw new JsonException($"Value {value} is not defined in {typeof(TEnum).Name}.");
         }
 
         writer.WriteStringValue(ToCamelCase(value.ToString()));

@@ -2,26 +2,29 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using MusicSync.Shared;
 
+using MusicSync.PcServer.Localization;
+using MusicSync.PcServer.Resources;
+
 namespace MusicSync.PcServer.Services;
 
-/// <summary>Nie udało się odczytać składu playlisty; <see cref="Exception.Message"/> nadaje się dla użytkownika.</summary>
+/// <summary>The playlist contents could not be read; <see cref="Exception.Message"/> is meant for the user, in the phone's language.</summary>
 public sealed class PlaylistReadException(string message, Exception? innerException = null)
     : Exception(message, innerException);
 
 /// <summary>
-/// Zamienia plik <c>.spotdl</c> (wynik <c>spotdl save</c>: tablica JSON utworów) na
-/// <see cref="PlaylistSnapshotResponse"/>. spotDL zapisuje utwory w kolejności zakończenia wątków, a nie
-/// w kolejności playlisty, więc wynik jest sortowany po <c>list_position</c>.
+/// Turns a <c>.spotdl</c> file (the result of <c>spotdl save</c>: a JSON array of tracks) into
+/// <see cref="PlaylistSnapshotResponse"/>. spotDL saves tracks in the order its threads finish, not
+/// in playlist order, so the result is sorted by <c>list_position</c>.
 /// </summary>
 public static partial class PlaylistSnapshotParser
 {
-    /// <summary>Nazwa, gdy spotDL nie podał nazwy playlisty (np. pusta playlista).</summary>
+    /// <summary>Name used when spotDL gave no playlist name (e.g. an empty playlist). Stored data, not translated.</summary>
     public const string FallbackName = "Playlista";
 
-    /// <summary>Wykonawca, gdy spotDL nie podał żadnego (wiersz #EXTINF w .m3u8 nie może być pusty).</summary>
+    /// <summary>Artist used when spotDL gave none (an #EXTINF line in .m3u8 cannot be empty). Stored data, not translated.</summary>
     public const string UnknownArtist = "Nieznany wykonawca";
 
-    /// <summary>Zwraca adres kanoniczny <c>https://open.spotify.com/playlist/{id}</c> albo <c>null</c>, gdy to nie adres playlisty.</summary>
+    /// <summary>Returns the canonical address <c>https://open.spotify.com/playlist/{id}</c>, or <c>null</c> when it is not a playlist address.</summary>
     public static string? TryGetCanonicalPlaylistUrl(string? url)
     {
         if (string.IsNullOrWhiteSpace(url) ||
@@ -32,12 +35,12 @@ public static partial class PlaylistSnapshotParser
             return null;
         }
 
-        // Ścieżka /playlist/{id} albo z prefiksem języka, np. /intl-pl/playlist/{id}.
+        // A /playlist/{id} path, or one with a language prefix, e.g. /intl-pl/playlist/{id}.
         var match = PlaylistPathRegex().Match(uri.AbsolutePath);
         return match.Success ? $"https://open.spotify.com/playlist/{match.Groups["id"].Value}" : null;
     }
 
-    /// <summary>Czy tekst jest identyfikatorem Spotify (22 znaki base62).</summary>
+    /// <summary>Whether the text is a Spotify ID (22 base62 characters).</summary>
     public static bool IsSpotifyId(string? value) => value is not null && SpotifyIdRegex().IsMatch(value);
 
     public static PlaylistSnapshotResponse Parse(string json, string canonicalUrl)
@@ -52,14 +55,14 @@ public static partial class PlaylistSnapshotParser
         }
         catch (JsonException ex)
         {
-            throw new PlaylistReadException("spotDL zwrócił nieczytelny plik ze składem playlisty.", ex);
+            throw new PlaylistReadException(ServerMessages.SnapshotUnreadable, ex);
         }
 
         using (document)
         {
             if (document.RootElement.ValueKind != JsonValueKind.Array)
             {
-                throw new PlaylistReadException("spotDL zwrócił nieoczekiwany format składu playlisty (brak listy utworów).");
+                throw new PlaylistReadException(ServerMessages.SnapshotNoTrackList);
             }
 
             string? name = null;
@@ -69,7 +72,7 @@ public static partial class PlaylistSnapshotParser
             {
                 if (song.ValueKind != JsonValueKind.Object)
                 {
-                    throw new PlaylistReadException("spotDL zwrócił nieoczekiwany wpis w składzie playlisty.");
+                    throw new PlaylistReadException(ServerMessages.SnapshotUnexpectedEntry);
                 }
 
                 name ??= NonEmptyString(song, "list_name");
@@ -92,8 +95,8 @@ public static partial class PlaylistSnapshotParser
         var trackId = NonEmptyString(song, "song_id");
         if (!IsSpotifyId(trackId))
         {
-            var label = NonEmptyString(song, "name") ?? "(bez tytułu)";
-            throw new PlaylistReadException($"Utwór „{label}” nie ma poprawnego identyfikatora Spotify (song_id).");
+            var label = NonEmptyString(song, "name") ?? ServerMessages.UntitledTrack;
+            throw new PlaylistReadException(ServerCulture.Format(ServerMessages.SnapshotTrackWithoutId, label));
         }
 
         var title = NonEmptyString(song, "name") ?? trackId!;

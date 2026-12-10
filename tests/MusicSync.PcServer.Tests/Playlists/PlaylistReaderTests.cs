@@ -31,14 +31,14 @@ public sealed class PlaylistReaderTests
     }
 
     [Fact]
-    public async Task ReadAsync_turns_unavailable_playlist_into_readable_polish_message()
+    public async Task ReadAsync_turns_unavailable_playlist_into_readable_message()
     {
         using var fake = new FakeSpotdl(FakeSpotdl.Mode.FailUnavailable);
         var reader = CreateReader(fake);
 
         var ex = await Assert.ThrowsAsync<PlaylistReadException>(() => reader.ReadAsync(SpotdlSaveFixtures.PlaylistUrl));
 
-        Assert.StartsWith("Spotify nie udostępnia tej playlisty", ex.Message, StringComparison.Ordinal);
+        Assert.StartsWith("Spotify does not share this playlist", ex.Message, StringComparison.Ordinal);
         Assert.Contains("make sure it is public.", ex.Message, StringComparison.Ordinal);
     }
 
@@ -62,7 +62,7 @@ public sealed class PlaylistReaderTests
 
         var ex = await Assert.ThrowsAsync<PlaylistReadException>(() => reader.ReadAsync(SpotdlSaveFixtures.PlaylistUrl));
 
-        Assert.Contains("przekroczył", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("took longer than", ex.Message, StringComparison.Ordinal);
         Assert.True(DateTime.UtcNow - started < TimeSpan.FromSeconds(30), "spotdl nie został zatrzymany po limicie czasu");
     }
 
@@ -77,7 +77,7 @@ public sealed class PlaylistReaderTests
         var ex = await Assert.ThrowsAsync<PlaylistReadException>(() => reader.ReadAsync(SpotdlSaveFixtures.PlaylistUrl));
 
         Assert.Contains("pip install spotdl", ex.Message, StringComparison.Ordinal);
-        Assert.Contains("spróbuj ponownie za chwilę", ex.Message, StringComparison.Ordinal);
+        Assert.Contains("try again in a moment", ex.Message, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -108,9 +108,9 @@ public sealed class PlaylistReaderTests
     public void DescribeFailure_uses_last_line_or_exit_code_when_there_is_no_exception()
     {
         Assert.Equal(
-            "spotDL nie odczytał playlisty (kod 2): ostatnia linia",
+            "spotDL could not read the playlist (code 2): ostatnia linia",
             PlaylistReader.DescribeFailure(["pierwsza", "ostatnia linia", "   "], 2));
-        Assert.Equal("spotDL zakończył się kodem 3 bez komunikatu.", PlaylistReader.DescribeFailure([], 3));
+        Assert.Equal("spotDL ended with code 3 without a message.", PlaylistReader.DescribeFailure([], 3));
     }
 
     [Fact]

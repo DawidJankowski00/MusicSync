@@ -1,13 +1,15 @@
 using System.ComponentModel;
 using System.IO.Compression;
 using Microsoft.Extensions.Logging;
+using MusicSync.PcServer.Localization;
+using MusicSync.PcServer.Resources;
 using Microsoft.Extensions.Logging.Abstractions;
 
 namespace MusicSync.PcServer.Services;
 
 /// <summary>
-/// Wykrywa narzędzia CLI (yt-dlp, FFmpeg, spotDL), pobiera brakujące binaria z weryfikacją SHA-256
-/// i uruchamia ich aktualizacje.
+/// Detects the CLI tools (yt-dlp, FFmpeg, spotDL), downloads missing binaries with SHA-256 verification
+/// and runs their updates.
 /// </summary>
 public sealed partial class ToolBootstrapper : IToolUpdateRunner
 {
@@ -24,7 +26,7 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
         Path.Combine("ffmpeg", "bin", "ffmpeg")
     ];
     private static readonly string[] FfmpegPathNames = ["ffmpeg.exe", "ffmpeg"];
-    // FFmpeg zwraca kod wyjścia 1 dla "--version"; wymagana jest pojedyncza kreska "-version".
+    // FFmpeg returns exit code 1 for "--version"; a single dash "-version" is required.
     private static readonly string[] FfmpegVersionArgs = ["-version"];
 
     private static readonly string[] SpotDlLocalCandidates = ["spotdl.exe", "spotdl"];
@@ -40,13 +42,6 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
         "ffmpeg",
         "ffprobe"
     };
-
-    private const string MissingSpotDlMessage =
-        "Nie znaleziono programu spotDL. Zainstaluj Python 3.10+ i uruchom: pip install spotdl";
-
-    private const string MissingSpotDlStandaloneMessage =
-        "Nie znaleziono programu spotDL. Serwer pobiera go sam przy starcie (potrzebny internet, ok. 50 MB); " +
-        "możesz też kliknąć Aktualizuj narzędzia albo uruchomić serwer ponownie.";
 
     private readonly HttpClient _httpClient;
     private readonly ToolBootstrapperOptions _options;
@@ -74,7 +69,7 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
             YtDlpLocalCandidates,
             YtDlpPathNames,
             YtDlpVersionArgs,
-            missingMessage: "yt-dlp nie został znaleziony w tools/ ani w PATH.",
+            missingMessage: ServerMessages.YtDlpNotFound,
             cancellationToken).ConfigureAwait(false);
 
         var ffmpeg = await DetectToolAsync(
@@ -82,7 +77,7 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
             FfmpegLocalCandidates,
             FfmpegPathNames,
             FfmpegVersionArgs,
-            missingMessage: "FFmpeg nie został znaleziony w tools/ ani w PATH.",
+            missingMessage: ServerMessages.FfmpegNotFound,
             cancellationToken).ConfigureAwait(false);
 
         var spotDl = await DetectToolAsync(
@@ -90,7 +85,7 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
             SpotDlLocalCandidates,
             SpotDlPathNames,
             SpotDlVersionArgs,
-            missingMessage: _options.SpotDlStandaloneDownload ? MissingSpotDlStandaloneMessage : MissingSpotDlMessage,
+            missingMessage: _options.SpotDlStandaloneDownload ? ServerMessages.SpotDlMissingStandalone : ServerMessages.SpotDlMissingPip,
             cancellationToken).ConfigureAwait(false);
 
         return new ToolBootstrapReport(ytDlp, ffmpeg, spotDl);
@@ -140,11 +135,11 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
             "yt-dlp",
             ytDlpExecutable,
             ["-U"],
-            missingHint: "yt-dlp nie jest dostępny w tools/ ani w PATH.",
+            missingHint: ServerMessages.YtDlpNotAvailable,
             cancellationToken).ConfigureAwait(false);
 
-        // Samodzielny spotDL (z tools/ albo jeszcze brak) podmieniamy na nowszy plik z wydań spotDL;
-        // spotDL znaleziony w PATH to instalacja przez pip, więc dalej aktualizuje go pip.
+        // A standalone spotDL (from tools/, or still missing) is replaced with a newer file from the spotDL releases;
+        // a spotDL found on PATH is a pip install, so pip keeps updating it.
         if (_options.SpotDlStandaloneDownload && detected.SpotDl.Source != ToolSource.SystemPath)
         {
             var standaloneResult = await UpdateStandaloneSpotDlAsync(detected.SpotDl, cancellationToken).ConfigureAwait(false);
@@ -156,7 +151,7 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
             "spotdl",
             pipExecutable,
             ["install", "-U", "spotdl"],
-            missingHint: "Nie znaleziono pip w PATH; zainstaluj Python 3.10+ i zaktualizuj spotDL ręcznie (pip install -U spotdl).",
+            missingHint: ServerMessages.PipNotFound,
             cancellationToken).ConfigureAwait(false);
 
         return new ToolUpdateReport(ytDlpResult, spotDlResult);
@@ -216,8 +211,8 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
         var fullPath = Path.GetFullPath(executablePath);
         var stamp = GetFileStamp(fullPath);
 
-        // Samodzielne exe (spotDL, yt-dlp) startują po kilka sekund, a /api/health sprawdza narzędzia przy każdym
-        // zapytaniu. Wersję niezmienionego pliku pamiętamy; nowy lub podmieniony plik jest sprawdzany od nowa.
+        // Standalone exes (spotDL, yt-dlp) take a few seconds to start, and /api/health checks the tools on every
+        // request. The version of an unchanged file is remembered; a new or replaced file is checked again.
         if (stamp is not null &&
             _probeCache.TryGetValue(fullPath, out var cached) &&
             cached.Stamp == stamp.Value)
@@ -254,7 +249,7 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
 
     private async Task<ToolInfo> DownloadYtDlpAsync(CancellationToken cancellationToken)
     {
-        _logger.LogInformation("Pobieranie yt-dlp z {Url}...", _options.YtDlpDownloadUrl);
+        _logger.LogInformation("Downloading yt-dlp from {Url}...", _options.YtDlpDownloadUrl);
 
         var checksums = await DownloadStringAsync(_options.YtDlpChecksumsUrl, cancellationToken).ConfigureAwait(false);
         var expectedSha = ToolChecksumVerifier.ParseExpectedSha256(checksums, _options.YtDlpAssetName);
@@ -283,15 +278,15 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
 
     private async Task<ToolInfo> DownloadFfmpegAsync(CancellationToken cancellationToken)
     {
-        _logger.LogInformation("Pobieranie FFmpeg z {Url}...", _options.FfmpegDownloadUrl);
+        _logger.LogInformation("Downloading FFmpeg from {Url}...", _options.FfmpegDownloadUrl);
 
         var checksums = await DownloadStringAsync(_options.FfmpegChecksumsUrl, cancellationToken).ConfigureAwait(false);
         var expectedSha = ToolChecksumVerifier.ParseExpectedSha256(checksums, _options.FfmpegAssetName);
 
         var tempZipPath = Path.Combine(_options.ToolsDirectory, $"ffmpeg.{Guid.NewGuid():N}.tmp.zip");
-        // Rozpakowujemy do folderu tymczasowego w tools/ (ten sam dysk), a do tools/ffmpeg/bin trafiają
-        // dopiero gotowe pliki przez File.Move. Zadania sprawdzają tools/ffmpeg/bin/ffmpeg.exe przy każdym
-        // starcie (SpotDlToolPathResolver), więc nie mogą zobaczyć pliku w trakcie zapisu.
+        // Extract to a temporary folder in tools/ (the same disk); only finished files go to tools/ffmpeg/bin,
+        // through File.Move. Jobs check tools/ffmpeg/bin/ffmpeg.exe at every
+        // start (SpotDlToolPathResolver), so they must not see a file while it is being written.
         var stagingDir = Path.GetFullPath(Path.Combine(_options.ToolsDirectory, $"ffmpeg.{Guid.NewGuid():N}.tmp"));
         var stagingDirPrefix = stagingDir + Path.DirectorySeparatorChar;
         var binDir = Path.GetFullPath(Path.Combine(_options.ToolsDirectory, "ffmpeg", "bin"));
@@ -336,7 +331,7 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
                 throw new InvalidDataException($"Archive '{_options.FfmpegAssetName}' did not contain an ffmpeg executable.");
             }
 
-            // ffmpeg na końcu: jego pojawienie się w bin/ oznacza, że komplet jest na miejscu.
+            // ffmpeg last: once it appears in bin/, the whole set is in place.
             Directory.CreateDirectory(binDir);
             foreach (var (name, stagedPath) in staged.OrderBy(pair => string.Equals(pair.Key, ffmpegName, StringComparison.OrdinalIgnoreCase)))
             {
@@ -377,14 +372,14 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
             }
 
             var errorMessage = string.IsNullOrWhiteSpace(result.StandardError)
-                ? $"Polecenie aktualizacji {toolName} zakończyło się kodem {result.ExitCode}."
+                ? ServerCulture.Format(ServerMessages.ToolUpdateExitCode, toolName, result.ExitCode)
                 : result.StandardError.Trim();
 
             return new ToolCommandResult(toolName, Succeeded: false, result.ExitCode, combinedOutput, errorMessage);
         }
         catch (Exception ex) when (ex is Win32Exception or FileNotFoundException)
         {
-            _logger.LogWarning(ex, "Nie udało się uruchomić aktualizacji narzędzia {Tool}.", toolName);
+            _logger.LogWarning(ex, "Could not start the update of tool {Tool}.", toolName);
             return new ToolCommandResult(toolName, Succeeded: false, ExitCode: -1, Output: string.Empty, ErrorMessage: missingHint);
         }
     }
@@ -506,7 +501,7 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
         }
         catch
         {
-            // Sprzątanie folderu tymczasowego nie powinno przesłaniać pierwotnego błędu.
+            // Cleaning up the temporary folder should not hide the original error.
         }
     }
 
@@ -521,7 +516,7 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
         }
         catch
         {
-            // Sprzątanie pliku tymczasowego nie powinno przesłaniać pierwotnego błędu.
+            // Cleaning up the temporary file should not hide the original error.
         }
     }
 }

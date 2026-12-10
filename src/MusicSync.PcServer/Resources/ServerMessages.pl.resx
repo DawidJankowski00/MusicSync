@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="InvalidFileName" xml:space="preserve">
+    <value>Nieprawidłowa nazwa pliku.</value>
+  </data>
+  <data name="InvalidFilePath" xml:space="preserve">
+    <value>Nieprawidłowa ścieżka pliku.</value>
+  </data>
+  <data name="JobFolderInUse" xml:space="preserve">
+    <value>Nie można usunąć katalogu zadania (plik jest w użyciu). Spróbuj ponownie.</value>
+  </data>
+  <data name="UrlMustBeHttp" xml:space="preserve">
+    <value>Pole 'url' musi być poprawnym adresem http:// lub https://.</value>
+  </data>
+  <data name="UnsupportedEngine" xml:space="preserve">
+    <value>Nieobsługiwany silnik pobierania.</value>
+  </data>
+  <data name="UnsupportedAudioFormat" xml:space="preserve">
+    <value>Nieobsługiwany format audio (dozwolone: mp3, m4a, flac, opus, ogg, wav, aac).</value>
+  </data>
+  <data name="TrackIdsEmpty" xml:space="preserve">
+    <value>Lista 'trackIds' nie może być pusta; pomiń pole lub przekaż null, aby pobrać całą playlistę.</value>
+  </data>
+  <data name="TrackIdsTooMany" xml:space="preserve">
+    <value>Lista 'trackIds' może zawierać maksymalnie {0} utworów w jednym zadaniu.</value>
+  </data>
+  <data name="TrackIdsInvalid" xml:space="preserve">
+    <value>Każdy identyfikator w 'trackIds' musi być poprawnym 22-znakowym Spotify ID (litery i cyfry).</value>
+  </data>
+  <data name="PlaylistUrlRequired" xml:space="preserve">
+    <value>Parametr 'url' musi być adresem playlisty Spotify, np. https://open.spotify.com/playlist/&lt;id&gt;.</value>
+  </data>
+  <data name="PlaylistReading" xml:space="preserve">
+    <value>Odczytuję skład playlisty na PC, zapytaj ponownie za chwilę.</value>
+  </data>
+  <data name="EngineNotRegistered" xml:space="preserve">
+    <value>Silnik pobierania '{0}' nie jest zarejestrowany.</value>
+  </data>
+  <data name="EngineCannotSelectTracks" xml:space="preserve">
+    <value>Silnik pobierania '{0}' nie obsługuje pobierania wybranych utworów (trackIds).</value>
+  </data>
+  <data name="JobCancelledOnShutdown" xml:space="preserve">
+    <value>Zadanie zostało anulowane podczas zamykania serwera.</value>
+  </data>
+  <data name="JobCancelled" xml:space="preserve">
+    <value>Zadanie zostało anulowane.</value>
+  </data>
+  <data name="SpotDlProgramNotFound" xml:space="preserve">
+    <value>Nie znaleziono programu '{0}'. Jeśli serwer właśnie pobiera spotDL w tle, spróbuj ponownie za chwilę. Możesz też zainstalować Python 3.10+ i uruchomić: pip install spotdl.</value>
+  </data>
+  <data name="DownloadFinished" xml:space="preserve">
+    <value>Pobieranie zakończone.</value>
+  </data>
+  <data name="SpotDlExitCode" xml:space="preserve">
+    <value>Proces spotDL zakończył się kodem {0}.</value>
+  </data>
+  <data name="SpotifyDirectStarted" xml:space="preserve">
+    <value>Rozpoczęto pobieranie Spotify Direct.</value>
+  </data>
+  <data name="SpotifyDirectFinished" xml:space="preserve">
+    <value>Pobieranie Spotify Direct zakończone.</value>
+  </data>
+  <data name="SpotifyDirectExitCode" xml:space="preserve">
+    <value>Proces Spotify Direct zakończył się kodem {0}.</value>
+  </data>
+  <data name="SpotifyDirectNotConfigured" xml:space="preserve">
+    <value>Silnik Spotify Direct nie jest skonfigurowany. Ustaw SpotifyDirect:ExecutablePath oraz SpotifyDirect:CredentialsPath w appsettings.Local.json.</value>
+  </data>
+  <data name="SpotifyDirectProgramNotFound" xml:space="preserve">
+    <value>Nie znaleziono programu '{0}'. Sprawdź konfigurację SpotifyDirect w appsettings.Local.json.</value>
+  </data>
+  <data name="PlaylistReadTimeout" xml:space="preserve">
+    <value>Odczyt playlisty przekroczył {0} min (Spotify dławi zapytania). Spróbuj później.</value>
+  </data>
+  <data name="PlaylistNotAvailable" xml:space="preserve">
+    <value>Spotify nie udostępnia tej playlisty: jest prywatna, usunięta albo to osobista playlista generowana przez Spotify (np. Daily Mix). Ustaw ją jako publiczną albo skopiuj utwory do własnej playlisty. (spotDL: {0})</value>
+  </data>
+  <data name="SpotDlExitNoMessage" xml:space="preserve">
+    <value>spotDL zakończył się kodem {0} bez komunikatu.</value>
+  </data>
+  <data name="SpotDlReadFailed" xml:space="preserve">
+    <value>spotDL nie odczytał playlisty (kod {0}): {1}</value>
+  </data>
+  <data name="SnapshotUnreadable" xml:space="preserve">
+    <value>spotDL zwrócił nieczytelny plik ze składem playlisty.</value>
+  </data>
+  <data name="SnapshotNoTrackList" xml:space="preserve">
+    <value>spotDL zwrócił nieoczekiwany format składu playlisty (brak listy utworów).</value>
+  </data>
+  <data name="SnapshotUnexpectedEntry" xml:space="preserve">
+    <value>spotDL zwrócił nieoczekiwany wpis w składzie playlisty.</value>
+  </data>
+  <data name="SnapshotTrackWithoutId" xml:space="preserve">
+    <value>Utwór „{0}” nie ma poprawnego identyfikatora Spotify (song_id).</value>
+  </data>
+  <data name="UntitledTrack" xml:space="preserve">
+    <value>(bez tytułu)</value>
+  </data>
+  <data name="SnapshotUnexpectedError" xml:space="preserve">
+    <value>Nieoczekiwany błąd serwera przy odczycie playlisty.</value>
+  </data>
+  <data name="SpotDlMissingPip" xml:space="preserve">
+    <value>Nie znaleziono programu spotDL. Zainstaluj Python 3.10+ i uruchom: pip install spotdl</value>
+  </data>
+  <data name="SpotDlMissingStandalone" xml:space="preserve">
+    <value>Nie znaleziono programu spotDL. Serwer pobiera go sam przy starcie (potrzebny internet, ok. 50 MB); możesz też kliknąć Aktualizuj narzędzia albo uruchomić serwer ponownie.</value>
+  </data>
+  <data name="YtDlpNotFound" xml:space="preserve">
+    <value>yt-dlp nie został znaleziony w tools/ ani w PATH.</value>
+  </data>
+  <data name="FfmpegNotFound" xml:space="preserve">
+    <value>FFmpeg nie został znaleziony w tools/ ani w PATH.</value>
+  </data>
+  <data name="YtDlpNotAvailable" xml:space="preserve">
+    <value>yt-dlp nie jest dostępny w tools/ ani w PATH.</value>
+  </data>
+  <data name="PipNotFound" xml:space="preserve">
+    <value>Nie znaleziono pip w PATH; zainstaluj Python 3.10+ i zaktualizuj spotDL ręcznie (pip install -U spotdl).</value>
+  </data>
+  <data name="ToolUpdateExitCode" xml:space="preserve">
+    <value>Polecenie aktualizacji {0} zakończyło się kodem {1}.</value>
+  </data>
+  <data name="SpotDlDownloadRateLimited" xml:space="preserve">
+    <value>Nie udało się pobrać spotDL: GitHub chwilowo ogranicza liczbę pobrań. Spróbuj ponownie za godzinę (Aktualizuj narzędzia albo ponowne uruchomienie serwera).</value>
+  </data>
+  <data name="SpotDlDownloadOffline" xml:space="preserve">
+    <value>Nie udało się pobrać spotDL: brak połączenia z internetem albo GitHub nie odpowiada. Serwer spróbuje ponownie przy następnym uruchomieniu lub aktualizacji narzędzi.</value>
+  </data>
+  <data name="SpotDlDownloadHttpError" xml:space="preserve">
+    <value>Nie udało się pobrać spotDL: GitHub odpowiedział błędem {0}. Spróbuj ponownie później.</value>
+  </data>
+  <data name="SpotDlDownloadCorrupt" xml:space="preserve">
+    <value>Pobrany plik spotDL był uszkodzony (niezgodna suma kontrolna) i został odrzucony. Spróbuj ponownie później.</value>
+  </data>
+  <data name="SpotDlDownloadUnexpected" xml:space="preserve">
+    <value>Nie udało się pobrać spotDL: nieoczekiwana odpowiedź GitHub ({0}).</value>
+  </data>
+  <data name="SpotDlSaveFailed" xml:space="preserve">
+    <value>Nie udało się zapisać spotDL w folderze narzędzi (plik może być teraz używany przez pobieranie muzyki): {0}</value>
+  </data>
+  <data name="ToolUpdateInterrupted" xml:space="preserve">
+    <value>Aktualizacja narzędzi została przerwana podczas zamykania serwera.</value>
+  </data>
+  <data name="ExitCode" xml:space="preserve">
+    <value>kod wyjścia {0}</value>
+  </data>
+  <data name="SpotDlUpToDate" xml:space="preserve">
+    <value>spotDL jest aktualny ({0}).</value>
+  </data>
+  <data name="SpotDlDownloaded" xml:space="preserve">
+    <value>Pobrano spotDL {0}.</value>
+  </data>
+  <data name="SpotDlUpdated" xml:space="preserve">
+    <value>Zaktualizowano spotDL z {0} do {1}.</value>
+  </data>
+</root>

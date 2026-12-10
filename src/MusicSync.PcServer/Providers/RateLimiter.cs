@@ -1,7 +1,7 @@
 namespace MusicSync.PcServer.Providers;
 
 /// <summary>
-/// Abstrakcja zegara i opóźnień używana przez <see cref="RateLimiter"/>, umożliwiająca deterministyczne testy.
+/// Clock and delay abstraction used by <see cref="RateLimiter"/>, for deterministic tests.
 /// </summary>
 public interface IRateLimitClock
 {
@@ -22,7 +22,7 @@ public sealed class SystemRateLimitClock : IRateLimitClock
 }
 
 /// <summary>
-/// Generator wartości losowych z zakresu [0, 1) dla losowego odstępu między utworami.
+/// Source of random values in [0, 1) for the random gap between tracks.
 /// </summary>
 public interface IRateLimitRandom
 {
@@ -30,7 +30,7 @@ public interface IRateLimitRandom
 }
 
 /// <summary>
-/// Domyślna implementacja <see cref="IRateLimitRandom"/> oparta na <see cref="Random.Shared"/>.
+/// Default <see cref="IRateLimitRandom"/> based on <see cref="Random.Shared"/>.
 /// </summary>
 public sealed class SystemRateLimitRandom : IRateLimitRandom
 {
@@ -38,8 +38,8 @@ public sealed class SystemRateLimitRandom : IRateLimitRandom
 }
 
 /// <summary>
-/// Zakres losowego opóźnienia między kolejnymi wywołaniami pobierania w silniku Spotify Direct.
-/// Domyślnie 3–8 s, żeby ograniczyć ryzyko blokady konta przez limity tempa.
+/// Range of the random delay between download calls in the Spotify Direct engine.
+/// 3–8 s by default, to lower the risk of the account being blocked by rate limits.
 /// </summary>
 public sealed class RateLimitOptions
 {
@@ -51,18 +51,18 @@ public sealed class RateLimitOptions
     {
         if (MinDelay < TimeSpan.Zero)
         {
-            throw new ArgumentOutOfRangeException(nameof(MinDelay), MinDelay, "Minimalne opóźnienie nie może być ujemne.");
+            throw new ArgumentOutOfRangeException(nameof(MinDelay), MinDelay, "The minimum delay cannot be negative.");
         }
 
         if (MaxDelay < MinDelay)
         {
-            throw new ArgumentOutOfRangeException(nameof(MaxDelay), MaxDelay, "Maksymalne opóźnienie nie może być mniejsze niż minimalne.");
+            throw new ArgumentOutOfRangeException(nameof(MaxDelay), MaxDelay, "The maximum delay cannot be smaller than the minimum.");
         }
     }
 }
 
 /// <summary>
-/// Wymusza sekwencyjne wykonywanie operacji (1 utwór naraz) oraz losowy odstęp czasowy między kolejnymi wywołaniami.
+/// Runs operations one at a time (1 track at a time) with a random gap between calls.
 /// </summary>
 public sealed class RateLimiter : IDisposable
 {
@@ -124,7 +124,7 @@ public sealed class RateLimiter : IDisposable
             }
             finally
             {
-                // Znacznik czasu zapisujemy dopiero po faktycznym uruchomieniu akcji (nie po anulowaniu podczas opóźnienia).
+                // The timestamp is saved only after the action really ran (not after a cancel during the delay).
                 _lastCompletedAt = _clock.UtcNow;
             }
         }

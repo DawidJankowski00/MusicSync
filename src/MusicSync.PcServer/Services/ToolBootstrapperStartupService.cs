@@ -1,14 +1,15 @@
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
+using MusicSync.PcServer.Localization;
 
 namespace MusicSync.PcServer.Services;
 
 /// <summary>
-/// Po starcie serwera pobiera w tle brakujące narzędzia (yt-dlp, FFmpeg, spotDL), żeby świeża instalacja
-/// działała bez ręcznego instalowania czegokolwiek. Nie opóźnia startu: <c>/api/health</c> odpowiada od razu,
-/// a spotDL pojawia się jako dostępny, gdy pobieranie się skończy. Błąd (np. brak internetu) trafia do logu,
-/// a serwer działa dalej.
+/// After the server starts, downloads the missing tools (yt-dlp, FFmpeg, spotDL) in the background, so a fresh install
+/// works without installing anything by hand. It does not delay the start: <c>/api/health</c> answers at once,
+/// and spotDL shows as available when the download ends. An error (e.g. no internet) goes to the log,
+/// and the server keeps working.
 /// </summary>
 public sealed class ToolBootstrapperStartupService : BackgroundService
 {
@@ -26,7 +27,7 @@ public sealed class ToolBootstrapperStartupService : BackgroundService
         _logger = logger ?? NullLogger<ToolBootstrapperStartupService>.Instance;
     }
 
-    /// <summary>Kończy się, gdy przygotowanie narzędzi się skończy (albo od razu, gdy jest wyłączone).</summary>
+    /// <summary>Completes when the tools are prepared (or at once when it is turned off).</summary>
     public Task Completion => ExecuteTask ?? Task.CompletedTask;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
@@ -36,8 +37,11 @@ public sealed class ToolBootstrapperStartupService : BackgroundService
             return;
         }
 
-        // Oddajemy wątek, żeby start hosta nie czekał na sprawdzanie i pobieranie narzędzi.
+        // Give the thread back, so the host start does not wait for checking and downloading the tools.
         await Task.Yield();
+
+        // No phone asked for this run: tool messages kept in the report are English.
+        using var language = ServerCulture.Use(ServerCulture.English);
 
         try
         {
@@ -45,7 +49,7 @@ public sealed class ToolBootstrapperStartupService : BackgroundService
             if (report.IsSpotDlReady)
             {
                 _logger.LogInformation(
-                    "Narzędzia gotowe: yt-dlp {YtDlp}, FFmpeg {Ffmpeg}, spotDL {SpotDl}.",
+                    "Tools ready: yt-dlp {YtDlp}, FFmpeg {Ffmpeg}, spotDL {SpotDl}.",
                     report.YtDlp.Version,
                     report.Ffmpeg.Version,
                     report.SpotDl.Version);
@@ -53,7 +57,7 @@ public sealed class ToolBootstrapperStartupService : BackgroundService
             else
             {
                 _logger.LogWarning(
-                    "Nie wszystkie narzędzia są gotowe (yt-dlp: {YtDlp}, FFmpeg: {Ffmpeg}, spotDL: {SpotDl}).",
+                    "Not all tools are ready (yt-dlp: {YtDlp}, FFmpeg: {Ffmpeg}, spotDL: {SpotDl}).",
                     report.YtDlp.IsAvailable ? "OK" : report.YtDlp.Message,
                     report.Ffmpeg.IsAvailable ? "OK" : report.Ffmpeg.Message,
                     report.SpotDl.IsAvailable ? "OK" : report.SpotDl.Message);
@@ -61,14 +65,14 @@ public sealed class ToolBootstrapperStartupService : BackgroundService
         }
         catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
         {
-            // Serwer się zamyka.
+            // The server is shutting down.
         }
         catch (Exception ex)
         {
             _logger.LogWarning(
                 ex,
-                "Nie udało się przygotować narzędzi przy starcie (sprawdź internet). Serwer działa dalej; " +
-                "spróbuje ponownie przy następnym uruchomieniu lub aktualizacji narzędzi.");
+                "Could not prepare the tools at startup (check the internet connection). The server keeps working; " +
+                "it will try again at the next start or tools update.");
         }
     }
 }

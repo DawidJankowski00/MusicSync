@@ -1,21 +1,22 @@
+using MusicSync.PcServer.Resources;
 using MusicSync.PcServer.Services;
 
 namespace MusicSync.PcServer.Endpoints;
 
 /// <summary>
-/// Endpoint odczytu aktualnego składu playlisty Spotify (do aktualizacji żywych playlist na telefonie).
+/// Endpoint that reads the current contents of a Spotify playlist (for live playlist updates on the phone).
 /// </summary>
 public static class PlaylistsEndpoints
 {
-    /// <summary>Po ilu sekundach telefon powinien zapytać ponownie, gdy odczyt trwa.</summary>
+    /// <summary>After how many seconds the phone should ask again while the read is running.</summary>
     public const int RetryAfterSeconds = 5;
 
     public static IEndpointRouteBuilder MapPlaylistsEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        // Odczyt trwa zwykle dłużej niż limit żądania w telefonie, więc:
-        //   202 Accepted + Retry-After — odczyt w toku (pierwsze wywołanie go uruchamia), zapytaj ponownie,
-        //   200 OK + PlaylistSnapshotResponse — gotowy skład (pamiętany przez kilka minut),
-        //   502 Bad Gateway — spotDL/Spotify nie oddał składu (np. playlista prywatna), z czytelnym powodem.
+        // A read usually takes longer than the phone's request timeout, so:
+        //   202 Accepted + Retry-After — read in progress (the first call starts it), ask again,
+        //   200 OK + PlaylistSnapshotResponse — contents ready (remembered for a few minutes),
+        //   502 Bad Gateway — spotDL/Spotify did not return the contents (e.g. a private playlist), with a readable reason.
         endpoints.MapGet("/api/playlists/snapshot", (string? url, PlaylistSnapshotService snapshots, HttpContext context) =>
         {
             var canonicalUrl = PlaylistSnapshotParser.TryGetCanonicalPlaylistUrl(url);
@@ -23,7 +24,7 @@ public static class PlaylistsEndpoints
             {
                 return Results.BadRequest(new
                 {
-                    error = "Parametr 'url' musi być adresem playlisty Spotify, np. https://open.spotify.com/playlist/{id}."
+                    error = ServerMessages.PlaylistUrlRequired
                 });
             }
 
@@ -38,7 +39,7 @@ public static class PlaylistsEndpoints
                     context.Response.Headers.RetryAfter = RetryAfterSeconds.ToString(System.Globalization.CultureInfo.InvariantCulture);
                     return Results.Accepted(
                         "/api/playlists/snapshot?url=" + Uri.EscapeDataString(canonicalUrl),
-                        new { state = "running", message = "Odczytuję skład playlisty na PC, zapytaj ponownie za chwilę." });
+                        new { state = "running", message = ServerMessages.PlaylistReading });
             }
         });
 

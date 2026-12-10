@@ -7,17 +7,17 @@ using MusicSync.Shared;
 
 namespace MusicSync.PcServer.Services;
 
-/// <summary>Ustawienia bezpiecznika sprzątającego stare zadania (sekcja <c>JobCleanup</c>).</summary>
+/// <summary>Settings of the safety net that cleans up old jobs (section <c>JobCleanup</c>).</summary>
 public sealed class JobCleanupOptions
 {
     public const string SectionName = "JobCleanup";
 
     /// <summary>
-    /// Po tylu godzinach od zakończenia zadanie i jego pliki są usuwane z PC, nawet jeśli telefon ich nie odebrał.
+    /// After this many hours from its end, a job and its files are deleted from the PC, even if the phone did not take them.
     /// </summary>
     public double MaxAgeHours { get; set; } = 24;
 
-    /// <summary>Co ile minut serwer sprawdza, czy są stare zadania.</summary>
+    /// <summary>How often, in minutes, the server checks for old jobs.</summary>
     public double IntervalMinutes { get; set; } = 60;
 
     public TimeSpan MaxAge => TimeSpan.FromHours(MaxAgeHours);
@@ -26,16 +26,16 @@ public sealed class JobCleanupOptions
 }
 
 /// <summary>
-/// Bezpiecznik na dysk PC: zwykle telefon sam usuwa zadanie (<c>DELETE /api/jobs/{id}</c>) po zapisaniu
-/// wszystkich plików, ale gdy tego nie zrobi (błąd pliku, telefon offline), pliki zostałyby na zawsze.
+/// Safety net for the PC disk: usually the phone deletes the job itself (<c>DELETE /api/jobs/{id}</c>) after saving
+/// all files, but when it does not (a file error, the phone offline), the files would stay forever.
 /// Usuwa:
 /// <list type="bullet">
-/// <item>zakończone zadania (completed / partiallyCompleted / failed) starsze niż <see cref="JobCleanupOptions.MaxAge"/>,
-/// licząc od chwili, gdy sprzątanie pierwszy raz zobaczyło je zakończone (stan zadań jest tylko w pamięci);</item>
-/// <item>osierocone foldery zadań (nazwa = identyfikator zadania), których serwer nie zna — np. po restarcie —
-/// i których ostatnia zmiana jest starsza niż ten sam limit.</item>
+/// <item>finished jobs (completed / partiallyCompleted / failed) older than <see cref="JobCleanupOptions.MaxAge"/>,
+/// counted from the moment the cleanup first saw them finished (job state is only in memory);</item>
+/// <item>orphaned job folders (name = job ID) that the server does not know — e.g. after a restart —
+/// and whose last change is older than the same limit.</item>
 /// </list>
-/// Zadań w kolejce i w toku nie rusza; innych folderów w katalogu roboczym też nie.
+/// Queued and running jobs are not touched; other folders in the working folder are not either.
 /// </summary>
 public sealed class JobCleanupService : BackgroundService
 {
@@ -65,11 +65,11 @@ public sealed class JobCleanupService : BackgroundService
 
         if (_options.MaxAge <= TimeSpan.Zero || _options.Interval <= TimeSpan.Zero)
         {
-            throw new ArgumentException("JobCleanup:MaxAgeHours i JobCleanup:IntervalMinutes muszą być dodatnie.", nameof(options));
+            throw new ArgumentException("JobCleanup:MaxAgeHours and JobCleanup:IntervalMinutes must be positive.", nameof(options));
         }
     }
 
-    /// <summary>Jedno przejście sprzątania; zwraca liczbę usuniętych zadań i folderów.</summary>
+    /// <summary>One cleanup pass; returns the number of deleted jobs and folders.</summary>
     public int RunOnce()
     {
         lock (_gate)
@@ -89,12 +89,12 @@ public sealed class JobCleanupService : BackgroundService
                 var removed = RunOnce();
                 if (removed > 0)
                 {
-                    _logger.LogInformation("Sprzątanie usunęło {Count} starych zadań/folderów z dysku.", removed);
+                    _logger.LogInformation("Cleanup deleted {Count} old jobs/folders from disk.", removed);
                 }
             }
             catch (Exception ex) when (ex is not OperationCanceledException)
             {
-                _logger.LogWarning(ex, "Sprzątanie starych zadań nie powiodło się; spróbuję przy kolejnym przebiegu.");
+                _logger.LogWarning(ex, "Cleaning up old jobs failed; will try again at the next pass.");
             }
         }
         while (await timer.WaitForNextTickAsync(stoppingToken).ConfigureAwait(false));
@@ -131,16 +131,16 @@ public sealed class JobCleanupService : BackgroundService
                 {
                     removed++;
                     _finishedSince.Remove(job.JobId);
-                    _logger.LogInformation("Usunięto stare zadanie {JobId} (zakończone ponad {Hours} h temu).", job.JobId, _options.MaxAgeHours);
+                    _logger.LogInformation("Deleted old job {JobId} (finished more than {Hours} h ago).", job.JobId, _options.MaxAgeHours);
                 }
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                _logger.LogWarning(ex, "Nie udało się usunąć starego zadania {JobId}; spróbuję później.", job.JobId);
+                _logger.LogWarning(ex, "Could not delete old job {JobId}; will try later.", job.JobId);
             }
         }
 
-        // Zadania usunięte w międzyczasie (np. przez telefon) nie są już śledzone.
+        // Jobs deleted in the meantime (e.g. by the phone) are no longer tracked.
         foreach (var gone in _finishedSince.Keys.Where(id => !known.Contains(id)).ToList())
         {
             _finishedSince.Remove(gone);
@@ -160,7 +160,7 @@ public sealed class JobCleanupService : BackgroundService
         var removed = 0;
         foreach (var directory in Directory.EnumerateDirectories(root))
         {
-            // Tylko foldery zadań (nazwa to identyfikator w formacie „N”), których serwer nie zna.
+            // Only job folders (name is an ID in the "N" format) that the server does not know.
             if (!Guid.TryParseExact(Path.GetFileName(directory), "N", out var jobId) ||
                 _store.GetWorkingDirectory(jobId) is not null)
             {
@@ -177,11 +177,11 @@ public sealed class JobCleanupService : BackgroundService
             {
                 Directory.Delete(directory, recursive: true);
                 removed++;
-                _logger.LogInformation("Usunięto osierocony folder zadania {Directory}.", directory);
+                _logger.LogInformation("Deleted orphaned job folder {Directory}.", directory);
             }
             catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
             {
-                _logger.LogWarning(ex, "Nie udało się usunąć osieroconego folderu {Directory}; spróbuję później.", directory);
+                _logger.LogWarning(ex, "Could not delete orphaned folder {Directory}; will try later.", directory);
             }
         }
 
@@ -191,7 +191,7 @@ public sealed class JobCleanupService : BackgroundService
 
 public static class JobCleanupServiceCollectionExtensions
 {
-    /// <summary>Rejestruje sprzątanie starych zadań z ustawieniami z sekcji <c>JobCleanup</c>.</summary>
+    /// <summary>Registers the cleanup of old jobs with settings from the <c>JobCleanup</c> section.</summary>
     public static IServiceCollection AddJobCleanup(this IServiceCollection services, IConfiguration configuration)
     {
         ArgumentNullException.ThrowIfNull(services);

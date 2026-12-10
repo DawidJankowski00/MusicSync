@@ -13,26 +13,26 @@ using MusicSync.Shared;
 
 namespace MusicSync.PcServer.Services;
 
-/// <summary>Ustawienia odpowiadania na wyszukiwanie w sieci (sekcja <c>Server:Discovery</c>).</summary>
+/// <summary>Settings for answering network discovery (section <c>Server:Discovery</c>).</summary>
 public sealed class DiscoveryOptions
 {
     public const string SectionName = "Server:Discovery";
 
-    /// <summary>Gdy <c>false</c>, serwer w ogóle nie otwiera gniazda UDP.</summary>
+    /// <summary>When <c>false</c>, the server does not open the UDP socket at all.</summary>
     public bool Enabled { get; set; } = true;
 
-    /// <summary>Port UDP nasłuchu; <c>0</c> oznacza losowy wolny port (używane w testach).</summary>
+    /// <summary>UDP port to listen on; <c>0</c> means a random free port (used in tests).</summary>
     public int Port { get; set; } = ServerPaths.DefaultDiscoveryPort;
 
-    /// <summary>Najwyżej tyle odpowiedzi na sekundę; reszta zapytań jest ignorowana (ochrona przed zalewem).</summary>
+    /// <summary>At most this many answers per second; other queries are ignored (flood protection).</summary>
     public int MaxRepliesPerSecond { get; set; } = 10;
 }
 
 /// <summary>
-/// Odpowiada telefonowi w sieci lokalnej na zapytanie <c>MUSICSYNC-DISCOVER</c> (UDP): nazwą PC, portem HTTP
-/// i wersją serwera, unicastem do nadawcy. Nie wymaga klucza API, ale też niczego sekretnego nie ujawnia.
-/// Obce, puste i zbyt duże pakiety są ignorowane bez odpowiedzi. Błąd gniazda (np. zajęty port) jest tylko
-/// logowany — serwer HTTP działa dalej bez wyszukiwania w sieci.
+/// Answers the phone's <c>MUSICSYNC-DISCOVER</c> query (UDP) on the local network with the PC name, the HTTP port
+/// and the server version, by unicast to the sender. It needs no API key, but it reveals nothing secret either.
+/// Foreign, empty and too large packets are ignored without an answer. A socket error (e.g. a port in use) is only
+/// logged — the HTTP server keeps working without network discovery.
 /// </summary>
 public sealed class DiscoveryResponder : BackgroundService
 {
@@ -63,14 +63,14 @@ public sealed class DiscoveryResponder : BackgroundService
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
     }
 
-    /// <summary>Kończy się portem UDP, gdy gniazdo nasłuchuje, albo <c>0</c>, gdy nasłuch nie ruszył (wyłączony lub błąd).</summary>
+    /// <summary>Completes with the UDP port when the socket listens, or <c>0</c> when listening did not start (disabled or failed).</summary>
     public Task<int> Listening => _listening.Task;
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
         if (!_options.Enabled)
         {
-            _logger.LogInformation("Odpowiadanie na wyszukiwanie w sieci (UDP) jest wyłączone.");
+            _logger.LogInformation("Answering network discovery (UDP) is turned off.");
             _listening.TrySetResult(0);
             return;
         }
@@ -78,14 +78,14 @@ public sealed class DiscoveryResponder : BackgroundService
         UdpClient socket;
         try
         {
-            // Wyłączność portu: bez tego Windows pozwala drugiemu procesowi dołączyć do tego samego portu UDP.
+            // Exclusive port use: without it Windows lets another process join the same UDP port.
             socket = new UdpClient(AddressFamily.InterNetwork) { ExclusiveAddressUse = true };
             socket.Client.Bind(new IPEndPoint(IPAddress.Any, _options.Port));
             DisableConnectionResetErrors(socket);
         }
         catch (Exception ex) when (ex is SocketException or ArgumentOutOfRangeException)
         {
-            _logger.LogWarning(ex, "Nie można otworzyć portu UDP {Port} — telefon nie znajdzie serwera automatycznie.", _options.Port);
+            _logger.LogWarning(ex, "Cannot open UDP port {Port} — the phone will not find the server automatically.", _options.Port);
             _listening.TrySetResult(0);
             return;
         }
@@ -93,7 +93,7 @@ public sealed class DiscoveryResponder : BackgroundService
         using (socket)
         {
             var port = ((IPEndPoint)socket.Client.LocalEndPoint!).Port;
-            _logger.LogInformation("Serwer odpowiada na wyszukiwanie w sieci na UDP {Port}.", port);
+            _logger.LogInformation("The server answers network discovery on UDP {Port}.", port);
             _listening.TrySetResult(port);
 
             while (!stoppingToken.IsCancellationRequested)
@@ -113,8 +113,8 @@ public sealed class DiscoveryResponder : BackgroundService
                 }
                 catch (SocketException ex)
                 {
-                    // Np. ICMP „port unreachable” po odpowiedzi do telefonu, który już zamknął gniazdo.
-                    _logger.LogDebug(ex, "Błąd odbioru UDP — pomijam.");
+                    // E.g. ICMP "port unreachable" after an answer to a phone that has already closed its socket.
+                    _logger.LogDebug(ex, "UDP receive error — skipped.");
                     continue;
                 }
 
@@ -138,7 +138,7 @@ public sealed class DiscoveryResponder : BackgroundService
         }
         catch (Exception ex) when (ex is SocketException or ObjectDisposedException)
         {
-            _logger.LogDebug(ex, "Nie udało się wysłać odpowiedzi do {Remote}.", received.RemoteEndPoint);
+            _logger.LogDebug(ex, "Could not send the answer to {Remote}.", received.RemoteEndPoint);
         }
     }
 
@@ -168,7 +168,7 @@ public sealed class DiscoveryResponder : BackgroundService
             return;
         }
 
-        // SIO_UDP_CONNRESET: bez tego Windows przerywa ReceiveAsync po każdym ICMP „port unreachable”.
+        // SIO_UDP_CONNRESET: without it Windows breaks ReceiveAsync after every ICMP "port unreachable".
         const int sioUdpConnReset = -1744830452;
         try
         {
@@ -176,7 +176,7 @@ public sealed class DiscoveryResponder : BackgroundService
         }
         catch (SocketException)
         {
-            // Nieobsługiwane — pętla odbioru i tak ignoruje takie błędy.
+            // Not supported — the receive loop ignores such errors anyway.
         }
     }
 }
@@ -188,8 +188,8 @@ public static class DiscoveryServiceCollectionExtensions
     {
         ArgumentNullException.ThrowIfNull(services);
 
-        // Opcje z końcowej konfiguracji (po appsettings.Local.json i ustawieniach dodanych przez host testów),
-        // a nie z builder.Configuration w chwili rejestracji.
+        // Options from the final configuration (after appsettings.Local.json and settings added by a test host),
+        // not from builder.Configuration at registration time.
         services.AddSingleton(sp =>
             sp.GetRequiredService<IConfiguration>().GetSection(DiscoveryOptions.SectionName).Get<DiscoveryOptions>()
             ?? new DiscoveryOptions());
@@ -203,7 +203,7 @@ public static class DiscoveryServiceCollectionExtensions
         return services;
     }
 
-    /// <summary>Port HTTP, na którym serwer faktycznie nasłuchuje; w razie braku — z konfiguracji.</summary>
+    /// <summary>The HTTP port the server really listens on; when unknown, the one from the configuration.</summary>
     private static int ResolveHttpPort(IServiceProvider services)
     {
         var addresses = services.GetService<IServer>()?.Features.Get<IServerAddressesFeature>()?.Addresses;

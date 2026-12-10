@@ -69,7 +69,7 @@ public sealed class StandaloneSpotDlTests : IAsyncLifetime
         var report = await CreateBootstrapper(server, new SpotDlProcessRunner()).EnsureToolsAsync();
 
         Assert.False(report.SpotDl.IsAvailable);
-        Assert.Contains("uszkodzony", report.SpotDl.Message);
+        Assert.Contains("damaged", report.SpotDl.Message);
         Assert.Equal(1, server.GetRequestCount(server.SpotDlWindowsAssetPath));
         Assert.False(File.Exists(SpotDlExe));
         Assert.False(File.Exists(VersionMarker));
@@ -102,7 +102,7 @@ public sealed class StandaloneSpotDlTests : IAsyncLifetime
         var report = await new ToolBootstrapper(new HttpClient(), options, new SpotDlProcessRunner()).EnsureToolsAsync();
 
         Assert.False(report.SpotDl.IsAvailable);
-        Assert.Contains("brak połączenia z internetem", report.SpotDl.Message);
+        Assert.Contains("no internet connection", report.SpotDl.Message);
         Assert.True(report.YtDlp.IsAvailable);
         Assert.True(report.Ffmpeg.IsAvailable);
         Assert.False(File.Exists(SpotDlExe));
@@ -119,7 +119,7 @@ public sealed class StandaloneSpotDlTests : IAsyncLifetime
         var report = await CreateBootstrapper(server, new SpotDlProcessRunner()).EnsureToolsAsync();
 
         Assert.False(report.SpotDl.IsAvailable);
-        Assert.Contains("ogranicza liczbę pobrań", report.SpotDl.Message);
+        Assert.Contains("limiting downloads", report.SpotDl.Message);
         Assert.Equal(0, server.GetRequestCount(server.SpotDlWindowsAssetPath));
     }
 
@@ -146,7 +146,7 @@ public sealed class StandaloneSpotDlTests : IAsyncLifetime
         var report = await CreateBootstrapper(server, new SpotDlProcessRunner()).DetectAsync();
 
         Assert.False(report.SpotDl.IsAvailable);
-        Assert.Contains("pobiera go sam", report.SpotDl.Message);
+        Assert.Contains("downloads it at startup", report.SpotDl.Message);
         Assert.DoesNotContain("pip", report.SpotDl.Message);
         Assert.Equal(0, server.TotalRequests);
     }
@@ -163,7 +163,7 @@ public sealed class StandaloneSpotDlTests : IAsyncLifetime
         var report = await CreateBootstrapper(server, runner).UpdateToolsAsync();
 
         Assert.True(report.SpotDl.Succeeded);
-        Assert.Contains("aktualny (4.6.0)", report.SpotDl.Output);
+        Assert.Contains("up to date (4.6.0)", report.SpotDl.Output);
         Assert.Equal(1, server.GetRequestCount(FakeToolReleaseServer.SpotDlApiPath));
         Assert.Equal(0, server.GetRequestCount(server.SpotDlWindowsAssetPath));
         Assert.Equal("installed-spotdl-4.6.0", await File.ReadAllTextAsync(SpotDlExe));
@@ -182,7 +182,7 @@ public sealed class StandaloneSpotDlTests : IAsyncLifetime
         var report = await CreateBootstrapper(server, new SpotDlProcessRunner()).UpdateToolsAsync();
 
         Assert.True(report.SpotDl.Succeeded);
-        Assert.Equal("Zaktualizowano spotDL z 4.6.0 do 4.7.1.", report.SpotDl.Output);
+        Assert.Equal("Updated spotDL from 4.6.0 to 4.7.1.", report.SpotDl.Output);
         Assert.Equal(server.SpotDlPayload, await File.ReadAllBytesAsync(SpotDlExe));
         Assert.Equal("4.7.1", await File.ReadAllTextAsync(VersionMarker));
         Assert.Empty(Directory.GetFiles(ToolsDir, "*.tmp*"));
@@ -237,7 +237,7 @@ public sealed class StandaloneSpotDlTests : IAsyncLifetime
 
         Assert.False(report.SpotDl.Succeeded);
         Assert.Equal(-1, report.SpotDl.ExitCode);
-        Assert.Contains("brak połączenia z internetem", report.SpotDl.ErrorMessage);
+        Assert.Contains("no internet connection", report.SpotDl.ErrorMessage);
         Assert.Equal("installed-spotdl-4.5.0", await File.ReadAllTextAsync(SpotDlExe));
     }
 
@@ -258,7 +258,7 @@ public sealed class StandaloneSpotDlTests : IAsyncLifetime
         }
 
         Assert.False(report.SpotDl.Succeeded);
-        Assert.Contains("używany", report.SpotDl.ErrorMessage);
+        Assert.Contains("in use", report.SpotDl.ErrorMessage);
         Assert.Equal("running-spotdl-4.6.0", await File.ReadAllTextAsync(SpotDlExe));
         Assert.Equal("4.6.0", await File.ReadAllTextAsync(VersionMarker));
         Assert.Empty(Directory.GetFiles(ToolsDir, "*.tmp*"));

@@ -4,18 +4,21 @@ using Microsoft.Extensions.Logging;
 using Microsoft.Extensions.Logging.Abstractions;
 using MusicSync.Shared;
 
+using MusicSync.PcServer.Localization;
+using MusicSync.PcServer.Resources;
+
 namespace MusicSync.PcServer.Providers;
 
 /// <summary>
-/// Rozszerzenie <see cref="IDownloadProvider"/> dla silników potrafiących pobrać tylko wybrane utwory z playlisty.
+/// Extension of <see cref="IDownloadProvider"/> for engines that can download only selected tracks of a playlist.
 /// </summary>
 public interface ITrackSelectionDownloadProvider : IDownloadProvider
 {
     /// <summary>
-    /// Pobiera wyłącznie wskazane <paramref name="trackIds"/>. Parametr <paramref name="playlistUrl"/>
-    /// jest walidowany jako adres <c>http(s)://</c> dla kontekstu zadania, natomiast silnik pobiera
-    /// pojedyncze adresy <c>https://open.spotify.com/track/{id}</c> bez weryfikacji przynależności
-    /// utworów do playlisty po stronie serwera.
+    /// Downloads only the given <paramref name="trackIds"/>. The <paramref name="playlistUrl"/> parameter
+    /// is validated as the job's <c>http(s)://</c> context address, while the engine downloads
+    /// single <c>https://open.spotify.com/track/{id}</c> addresses without the server checking that
+    /// the tracks belong to the playlist.
     /// </summary>
     Task<DownloadResult> DownloadTracksAsync(
         string playlistUrl,
@@ -27,7 +30,7 @@ public interface ITrackSelectionDownloadProvider : IDownloadProvider
 }
 
 /// <summary>
-/// Konfiguracja procesu CLI <c>spotdl</c> dla <see cref="SpotDlProvider"/>.
+/// Settings of the <c>spotdl</c> CLI process for <see cref="SpotDlProvider"/>.
 /// </summary>
 public sealed class SpotDlProviderOptions
 {
@@ -44,7 +47,7 @@ public sealed class SpotDlProviderOptions
 
 /// <summary>
 /// Silnik 1 (<see cref="DownloadEngine.SpotDl"/>): uruchamia <c>spotdl download</c> z szablonem nazwy, formatem
-/// oraz zapisem metadanych <c>--save-file</c> (do odczytu <c>trackId</c>), raportuje postęp i zlicza gotowe pliki.
+/// and metadata saved with <c>--save-file</c> (to read the <c>trackId</c>), reports progress and counts finished files.
 /// </summary>
 public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
 {
@@ -225,8 +228,8 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
         var discoveredTotal = initialExpectedTotal;
         var ignoringSaveFileOutput = false;
         string? lastLine = null;
-        // stdout i stderr są czytane równolegle, więc kolejność linii z dwóch strumieni nie jest pewna.
-        // Przy błędzie procesu pokazujemy ostatnią linię błędu, a nie tę, która akurat przyszła później.
+        // stdout and stderr are read at the same time, so the order of lines from the two streams is not certain.
+        // When the process fails, show the last error line, not the line that happened to come later.
         string? lastErrorLine = null;
 
         ProcessRunResult runResult;
@@ -292,12 +295,11 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
         }
         catch (Exception ex) when (ex is Win32Exception or FileNotFoundException)
         {
-            _logger.LogWarning(ex, "Nie udało się uruchomić procesu spotDL ({Executable}).", executablePath);
+            _logger.LogWarning(ex, "Could not start the spotDL process ({Executable}).", executablePath);
             return new DownloadResult(
                 DownloadOutcome.Failed,
                 0,
-                $"Nie znaleziono programu '{executablePath}'. Jeśli serwer właśnie pobiera spotDL w tle, " +
-                "spróbuj ponownie za chwilę. Możesz też zainstalować Python 3.10+ i uruchomić: pip install spotdl.");
+                ServerCulture.Format(ServerMessages.SpotDlProgramNotFound, executablePath));
         }
 
         var readyFiles = CountReadyAudioFiles(outputDirectory);
@@ -305,10 +307,10 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
         var lastMessage = (runResult.ExitCode != 0 ? lastErrorLine : null)
                           ?? lastLine
                           ?? (runResult.ExitCode == 0
-                              ? "Pobieranie zakończone."
+                              ? ServerMessages.DownloadFinished
                               : runResult.LastErrorLine
                                 ?? runResult.LastOutputLine
-                                ?? $"Proces spotDL zakończył się kodem {runResult.ExitCode}.");
+                                ?? ServerCulture.Format(ServerMessages.SpotDlExitCode, runResult.ExitCode));
 
         var outcome = DetermineOutcome(runResult.ExitCode, discoveredTotal, readyFiles);
         return new DownloadResult(outcome, totalFiles, lastMessage);
