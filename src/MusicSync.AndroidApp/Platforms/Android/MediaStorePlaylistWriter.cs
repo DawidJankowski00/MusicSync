@@ -5,28 +5,28 @@ using MusicSync.AndroidApp.Services;
 
 namespace MusicSync.AndroidApp.Media;
 
-/// <summary>Wynik zapisu pliku <c>.m3u8</c>.</summary>
-/// <param name="Uri">Adres content:// wpisu playlisty.</param>
-/// <param name="FileName">Rzeczywista nazwa pliku w <c>Music/MusicSync/</c>.</param>
-/// <param name="Created">True, gdy plik powstał teraz; false, gdy nadpisano istniejący.</param>
+/// <summary>Result of writing a <c>.m3u8</c> playlist file.</summary>
+/// <param name="Uri">content:// URI of the playlist entry.</param>
+/// <param name="FileName">Actual filename inside <c>Music/MusicSync/</c>.</param>
+/// <param name="Created">True when newly created; false when updating an existing row.</param>
 public sealed record MediaStorePlaylistWriteResult(Android.Net.Uri Uri, string FileName, bool Created);
 
 /// <summary>
-/// Tworzy, nadpisuje i usuwa pliki playlist <c>.m3u8</c> w <c>Music/MusicSync/</c> przez MediaStore (Android 10+),
-/// bez uprawnień do całej pamięci. Treść (ścieżki względne <c>All/…</c>) buduje <see cref="M3uWriter"/>.
+/// Creates, updates, and deletes <c>.m3u8</c> playlist files in <c>Music/MusicSync/</c> via MediaStore
+/// (Android 10+) without broad storage permissions. Content (relative <c>All/…</c> paths) is formatted
+/// by <see cref="M3uWriter"/>.
 /// </summary>
 /// <remarks>
-/// Plik leży w kolekcji <c>MediaStore.Files</c> z typem <c>audio/x-mpegurl</c>: kolekcja audio przyjmuje tylko
-/// utwory, a od Androida 11 MediaStore traktuje taki plik jako playlistę, którą odtwarzacze odczytują same.
-/// Aplikacja widzi i zmienia wyłącznie pliki, które sama utworzyła (bez uprawnienia READ_MEDIA_AUDIO), więc
-/// <c>.m3u8</c> z poprzedniej instalacji nie zostanie nadpisany — MediaStore nada nowemu plikowi nazwę z „ (1)”,
-/// a <see cref="MediaStorePlaylistWriteResult.FileName"/> zwraca nazwę rzeczywistą.
+/// Stored in <c>MediaStore.Files</c> with MIME type <c>audio/x-mpegurl</c> so players recognize it as a
+/// playlist. Without READ_MEDIA_AUDIO, only files created by this app installation can be overwritten;
+/// collisions with earlier installations receive a MediaStore " (1)" suffix returned in
+/// <see cref="MediaStorePlaylistWriteResult.FileName"/>.
 /// </remarks>
 public sealed class MediaStorePlaylistWriter
 {
     public const string MimeType = "audio/x-mpegurl";
 
-    /// <summary>RELATIVE_PATH plików playlist: obok folderu biblioteki <c>All/</c>.</summary>
+    /// <summary>RELATIVE_PATH for playlist files: next to the <c>All/</c> library folder.</summary>
     public const string RelativePath = MediaStoreNames.LibraryFolder + "/";
 
     private readonly ContentResolver _resolver;
@@ -38,12 +38,11 @@ public sealed class MediaStorePlaylistWriter
 
     private static Android.Net.Uri Collection =>
         MediaStore.Files.GetContentUri(MediaStore.VolumeExternal)
-        ?? throw new InvalidOperationException("MediaStore nie udostępnia kolekcji plików.");
+        ?? throw new InvalidOperationException("MediaStore file collection is unavailable.");
 
     /// <summary>
-    /// Zapisuje treść playlisty pod nazwą <paramref name="fileName"/> (np. z <see cref="M3uWriter.ResolvePlaylistFileName"/>).
-    /// Istniejący plik tej aplikacji jest nadpisywany w miejscu (ten sam wpis MediaStore, więc odtwarzacz nie widzi
-    /// nowej playlisty obok starej); nowy powstaje jako IS_PENDING i jest pokazywany dopiero po zapisie całej treści.
+    /// Writes playlist content to <paramref name="fileName"/> (e.g. from <see cref="M3uWriter.ResolvePlaylistFileName"/>).
+    /// Overwrites this app's existing file in place; new files are written with IS_PENDING until complete.
     /// </summary>
     public async Task<MediaStorePlaylistWriteResult> WriteAsync(
         string fileName,
@@ -58,7 +57,7 @@ public sealed class MediaStorePlaylistWriter
         if (existing.Count > 0)
         {
             var uri = ContentUris.WithAppendedId(Collection, existing[0]);
-            // "wt" obcina stary plik; MediaStore skanuje go ponownie po zamknięciu strumienia.
+            // "wt" truncates the existing file; MediaStore re-indexes once the stream closes.
             await WriteBytesAsync(uri, "wt", bytes, safeName, cancellationToken).ConfigureAwait(false);
             for (var i = 1; i < existing.Count; i++)
             {
@@ -75,7 +74,7 @@ public sealed class MediaStorePlaylistWriter
         values.Put(MediaStore.IMediaColumns.IsPending, 1);
 
         var created = _resolver.Insert(Collection, values)
-            ?? throw new IOException($"MediaStore nie utworzył playlisty {RelativePath}{safeName}.");
+            ?? throw new IOException($"MediaStore failed to create playlist {RelativePath}{safeName}.");
         try
         {
             await WriteBytesAsync(created, "w", bytes, safeName, cancellationToken).ConfigureAwait(false);
@@ -84,7 +83,7 @@ public sealed class MediaStorePlaylistWriter
             publish.Put(MediaStore.IMediaColumns.IsPending, 0);
             if (_resolver.Update(created, publish, null, null) == 0)
             {
-                throw new IOException($"MediaStore nie zatwierdził playlisty {RelativePath}{safeName}.");
+                throw new IOException($"MediaStore failed to publish playlist {RelativePath}{safeName}.");
             }
         }
         catch
@@ -97,8 +96,8 @@ public sealed class MediaStorePlaylistWriter
     }
 
     /// <summary>
-    /// Usuwa plik <c>.m3u8</c> playlisty, której użytkownik już nie synchronizuje (albo starą nazwę po zmianie nazwy
-    /// playlisty). Utwory w <c>All/</c> zostają (decyzja Q4). Zwraca false, gdy aplikacja nie ma takiego pliku.
+    /// Deletes the <c>.m3u8</c> playlist file when no longer synced (or after a rename). Tracks in
+    /// <c>All/</c> remain (decision Q4). Returns false if this app owns no such file.
     /// </summary>
     public bool Delete(string fileName)
     {
@@ -120,7 +119,7 @@ public sealed class MediaStorePlaylistWriter
             !safeName.EndsWith(M3uWriter.PlaylistExtension, StringComparison.OrdinalIgnoreCase))
         {
             throw new ArgumentException(
-                $"Nazwa playlisty '{fileName}' musi być bezpieczną nazwą pliku z rozszerzeniem {M3uWriter.PlaylistExtension}.",
+                $"Playlist filename '{fileName}' must be a safe filename ending in {M3uWriter.PlaylistExtension}.",
                 nameof(fileName));
         }
 
@@ -135,7 +134,7 @@ public sealed class MediaStorePlaylistWriter
         CancellationToken cancellationToken)
     {
         using var output = _resolver.OpenOutputStream(uri, mode)
-            ?? throw new IOException($"Nie można otworzyć playlisty {RelativePath}{safeName} do zapisu.");
+            ?? throw new IOException($"Could not open playlist {RelativePath}{safeName} for writing.");
         await output.WriteAsync(bytes, cancellationToken).ConfigureAwait(false);
         output.Flush();
     }
@@ -167,7 +166,7 @@ public sealed class MediaStorePlaylistWriter
         }
         catch (Exception)
         {
-            // Nazwa jest tylko informacją zwrotną - zapis już się udał.
+            // Name is informational feedback only — saving already succeeded.
             return null;
         }
     }
@@ -180,7 +179,7 @@ public sealed class MediaStorePlaylistWriter
         }
         catch (Exception)
         {
-            // Sprzątanie jest najlepszą próbą - nie przykrywaj nim właściwego błędu.
+            // Cleanup is best-effort — do not mask the original error.
         }
     }
 }

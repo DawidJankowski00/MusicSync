@@ -1,28 +1,30 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Runtime.CompilerServices;
+using MusicSync.AndroidApp.Localization;
+using MusicSync.AndroidApp.Resources.Strings;
 using MusicSync.AndroidApp.Services;
 using MusicSync.Shared;
 
 namespace MusicSync.AndroidApp.ViewModels;
 
-/// <summary>Dostęp do platformy potrzebny ekranowi głównemu (na Androidzie: MAUI; w testach: atrapy).</summary>
+/// <summary>Platform services needed by the main screen (MAUI on Android; fakes in tests).</summary>
 public interface IMainPlatform
 {
-    /// <summary>Tekst ze schowka albo null.</summary>
+    /// <summary>Clipboard text or null.</summary>
     Task<string?> ReadClipboardAsync();
 
-    /// <summary>Włącza/wyłącza gaszenie ekranu (MVP: ekran nie gaśnie w trakcie transferu).</summary>
+    /// <summary>Enables or disables keep-screen-on during transfers.</summary>
     void SetKeepScreenOn(bool keepOn);
 
-    /// <summary>Uruchamia akcję w wątku UI (zmiany listy zadań przychodzą z wątku tła).</summary>
+    /// <summary>Dispatches an action onto the UI thread (job updates arrive from background threads).</summary>
     void RunOnUiThread(Action action);
 }
 
 /// <summary>
-/// View-model ekranu głównego: link (z „Udostępnij” albo schowka), wybór silnika (Spotify Direct tylko,
-/// gdy serwer zgłasza go jako dostępny), opcjonalny folder, lista zadań z postępem i ostatnią linią logu.
-/// Odpytywanie, pobieranie i zapis wykonuje <see cref="SyncOrchestrator"/>; bez referencji do MAUI.
+/// View-model for the Add playlist screen: link (from Android Share or clipboard), engine choice
+/// (Spotify Direct only when advertised by the server), optional folder, job list with progress,
+/// and latest status message. Polling, downloading, and saving run in <see cref="SyncOrchestrator"/>.
 /// </summary>
 public sealed class MainViewModel : INotifyPropertyChanged
 {
@@ -70,20 +72,20 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
     public ObservableCollection<MainJobItem> Jobs { get; } = [];
 
-    /// <summary>Zsynchronizowane (żywe) playlisty z indeksu biblioteki.</summary>
+    /// <summary>Synced (live) playlists from the library index.</summary>
     public ObservableCollection<MainPlaylistItem> Playlists { get; } = [];
 
-    /// <summary>Ostatni komunikat aktualizacji playlist (postęp albo podsumowanie).</summary>
+    /// <summary>Latest playlist update status message (progress or summary).</summary>
     public string PlaylistStatus { get; private set; } = string.Empty;
 
-    /// <summary>Informacja o utworach, których nie ma już na żadnej playliście (zostają w All — Q4).</summary>
+    /// <summary>Information about tracks no longer in any playlist (kept in All per Q4).</summary>
     public string UnassignedTracksText { get; private set; } = string.Empty;
 
     public bool IsUpdatingPlaylists { get; private set; }
 
     public bool CanUpdatePlaylists => _playlistUpdates is not null && IsConfigured && !IsUpdatingPlaylists;
 
-    /// <summary>Praca aktualizacji playlist uruchomiona w tle z ekranu (do oczekiwania w testach).</summary>
+    /// <summary>Background playlist update task started from the screen (awaited by tests).</summary>
     public Task PlaylistWork { get; private set; } = Task.CompletedTask;
 
     public string Url
@@ -98,7 +100,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         set => SetProperty(ref _folderName, value ?? string.Empty);
     }
 
-    /// <summary>Silnik 2 zamiast domyślnego spotDL; nie da się go włączyć, gdy serwer go nie oferuje.</summary>
+    /// <summary>Engine 2 instead of default spotDL; cannot be enabled when the server does not offer it.</summary>
     public bool UseSpotifyDirect
     {
         get => _useSpotifyDirect;
@@ -117,7 +119,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
-    /// <summary>Czy w ustawieniach jest adres serwera i klucz.</summary>
+    /// <summary>Whether the server address and API key are configured in Settings.</summary>
     public bool IsConfigured
     {
         get => _isConfigured;
@@ -154,8 +156,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public event PropertyChangedEventHandler? PropertyChanged;
 
     /// <summary>
-    /// Wywoływane przy każdym pokazaniu ekranu: wczytuje ustawienia (mogły się zmienić na ekranie
-    /// ustawień), sprawdza dostępne silniki i przejmuje link z „Udostępnij”, jeśli czeka.
+    /// Called each time the screen appears: loads settings (which may have changed on the Settings tab),
+    /// checks available engines, and consumes a pending Share link if any.
     /// </summary>
     public async Task OnAppearingAsync(CancellationToken cancellationToken = default)
     {
@@ -166,13 +168,13 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
         if (_playlistUpdates is { NeedsMigration: true, IsRunning: false })
         {
-            // Pierwsze pokazanie ekranu po starcie: stare foldery playlist idą do All (bez PC, więc i bez ustawień).
-            // W tle — lista i status odświeżą się przez zdarzenie Changed.
+            // First show after app launch: migrate old playlist folders into All (no PC needed).
+            // Runs in background; list and status refresh via the Changed event.
             StartPlaylistWork(token => _playlistUpdates.MigrateLegacyFoldersAsync(token));
         }
         else if (_playlistUpdates is { IsRunning: false })
         {
-            // Lista playlist jest lokalna (indeks biblioteki), więc pokazujemy ją także bez połączenia z PC.
+            // The playlist list is local (library index), so show it even without PC connectivity.
             await _playlistUpdates.LoadAsync(cancellationToken);
         }
 
@@ -184,7 +186,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
             IsConfigured = false;
-            StatusMessage = $"Nie udało się wczytać ustawień: {ex.Message}";
+            StatusMessage = Text.Format(Sync.SettingsLoadFailed, ex.Message);
             return;
         }
 
@@ -193,7 +195,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         {
             IsConfigured = false;
             IsSpotifyDirectAvailable = false;
-            StatusMessage = "Najpierw ustaw adres serwera PC i klucz w zakładce Ustawienia.";
+            StatusMessage = Sync.ConfigureServerFirst;
             return;
         }
 
@@ -201,7 +203,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         IsConfigured = true;
         if (_orchestrator.HasActiveJobs)
         {
-            // Zadania w toku (np. po zmianie adresu w Ustawieniach) - pętla wznawia odpytywanie.
+            // Active jobs (e.g. after editing the server address in Settings): resume polling loop.
             _ = _orchestrator.EnsurePolling();
         }
 
@@ -211,17 +213,17 @@ public sealed class MainViewModel : INotifyPropertyChanged
             IsSpotifyDirectAvailable = health.SpotifyDirectAvailable;
             StatusMessage = health.SpotDlAvailable || health.SpotifyDirectAvailable
                 ? string.Empty
-                : "Serwer PC działa, ale żaden silnik nie jest gotowy (sprawdź spotDL na PC).";
+                : Sync.PcServerNoEngineReady;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            // Bez health nie wiemy, czy Spotify Direct działa - zostaje domyślny spotDL; zlecić można i tak.
+            // Without health we do not know if Spotify Direct works; fall back to spotDL and still allow submitting.
             IsSpotifyDirectAvailable = false;
-            StatusMessage = $"Nie udało się połączyć z serwerem PC: {ex.Message}";
+            StatusMessage = Text.Format(Sync.PcServerConnectFailed, ex.Message);
         }
     }
 
-    /// <summary>Wkleja link Spotify ze schowka (tekst może zawierać więcej niż sam link).</summary>
+    /// <summary>Pastes a Spotify link from the clipboard (text may contain more than the link itself).</summary>
     public async Task PasteFromClipboardAsync()
     {
         string? text;
@@ -231,7 +233,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            StatusMessage = $"Nie udało się odczytać schowka: {ex.Message}";
+            StatusMessage = Text.Format(Sync.ClipboardReadFailed, ex.Message);
             return;
         }
 
@@ -242,18 +244,18 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         else
         {
-            StatusMessage = "W schowku nie ma linku Spotify (open.spotify.com).";
+            StatusMessage = Sync.ClipboardNoSpotifyLink;
         }
     }
 
-    /// <summary>Zleca zadanie na PC i uruchamia odpytywanie oraz automatyczne pobieranie.</summary>
+    /// <summary>Submits a job on the PC and starts status polling and automatic downloading.</summary>
     public async Task SubmitAsync(CancellationToken cancellationToken = default)
     {
         if (!CanSubmit)
         {
             if (!IsConfigured)
             {
-                StatusMessage = "Najpierw ustaw adres serwera PC i klucz w zakładce Ustawienia.";
+                StatusMessage = Sync.ConfigureServerFirst;
             }
 
             return;
@@ -261,19 +263,19 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
         if (!ShareLinkParser.TryExtractSpotifyUrl(Url, out var url))
         {
-            StatusMessage = "Podaj link Spotify do playlisty, albumu lub utworu (open.spotify.com).";
+            StatusMessage = Sync.EnterSpotifyLink;
             return;
         }
 
         if (_playlistUpdates is not null && PlaylistUpdateService.IsPlaylistUrl(url))
         {
-            // Playlista staje się żywą playlistą: utwory raz w Music/MusicSync/All, skład w pliku .m3u8
-            // nazwanym jak playlista (dawny folder playlisty). Odczyt składu na PC trwa minuty, więc w tle.
+            // Playlist becomes a live playlist: tracks stored once in Music/MusicSync/All, order in a playlist
+            // .m3u8 file named after the playlist (legacy folder name). PC snapshot takes minutes, so run in background.
             var playlistUrl = url;
             Url = string.Empty;
             StatusMessage = string.IsNullOrWhiteSpace(FolderName)
-                ? "Dodaję playlistę do aktualizowanych. Utwory trafią do Music/MusicSync/All, playlista do pliku .m3u8."
-                : "Dodaję playlistę do aktualizowanych (nazwa pliku .m3u8 jak w Spotify; folder dotyczy tylko albumów i utworów).";
+                ? Sync.AddingPlaylist
+                : Sync.AddingPlaylistIgnoringFolder;
             StartPlaylistWork(token => _playlistUpdates.AddPlaylistAsync(playlistUrl, token));
             return;
         }
@@ -285,11 +287,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
             await _orchestrator.StartJobAsync(url, engine, FolderName, cancellationToken);
             _ = _orchestrator.EnsurePolling();
             Url = string.Empty;
-            StatusMessage = "Zlecono zadanie. Pliki trafią do Music/MusicSync, gdy serwer PC skończy.";
+            StatusMessage = Sync.JobSubmitted;
         }
         catch (Exception ex) when (ex is not OperationCanceledException)
         {
-            StatusMessage = $"Nie udało się zlecić zadania: {ex.Message}";
+            StatusMessage = Text.Format(Sync.JobSubmitFailed, ex.Message);
         }
         finally
         {
@@ -300,8 +302,8 @@ public sealed class MainViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Przycisk „Aktualizuj playlisty”: dla każdej playlisty z indeksu pobiera nowe utwory i odświeża .m3u8.
-    /// Praca idzie w tle (z powiadomieniem ForegroundService); zwrócone zadanie kończy się razem z nią.
+    /// "Update playlists" button: downloads new tracks for every indexed playlist and refreshes .m3u8 files.
+    /// Runs in background (with ForegroundService notification); the returned task completes when work finishes.
     /// </summary>
     public Task UpdatePlaylistsAsync()
     {
@@ -312,7 +314,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
         if (!IsConfigured)
         {
-            SetPlaylistStatus("Najpierw ustaw adres serwera PC i klucz w zakładce Ustawienia.");
+            SetPlaylistStatus(Sync.ConfigureServerFirst);
             return Task.CompletedTask;
         }
 
@@ -339,7 +341,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
         catch (Exception ex)
         {
-            _platform.RunOnUiThread(() => SetPlaylistStatus($"Aktualizacja playlist nie powiodła się: {ex.Message}"));
+            _platform.RunOnUiThread(() => SetPlaylistStatus(Text.Format(Sync.PlaylistUpdateFailed, ex.Message)));
         }
     }
 
@@ -379,7 +381,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
 
         var unassigned = _playlistUpdates.UnassignedTrackCount;
         var unassignedText = unassigned > 0
-            ? $"Utwory spoza playlist: {unassigned} (zostają w Music/MusicSync/All)."
+            ? Text.Format(Sync.UnassignedTracks, unassigned)
             : string.Empty;
         if (unassignedText != UnassignedTracksText)
         {
@@ -411,7 +413,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private void OnLinkReceived(object? sender, string url) =>
         _platform.RunOnUiThread(() =>
         {
-            // Link z „Udostępnij” przy działającej aplikacji: wypełniamy pole i zdejmujemy go ze skrzynki.
+            // Link from Android Share while the app is open: fill the input and clear the inbox.
             _inbox.ConsumePendingUrl();
             Url = url;
         });
@@ -467,7 +469,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
         PropertyChanged?.Invoke(this, new PropertyChangedEventArgs(propertyName));
 }
 
-/// <summary>Wiersz listy zadań na ekranie głównym.</summary>
+/// <summary>Job row in the main screen list.</summary>
 public sealed class MainJobItem : INotifyPropertyChanged
 {
     private SyncJobSnapshot _snapshot;
@@ -487,11 +489,16 @@ public sealed class MainJobItem : INotifyPropertyChanged
 
     public string PhaseText => _snapshot.Phase switch
     {
-        SyncJobPhase.Processing when _snapshot.TotalFiles > 0 => $"PC pobiera {_snapshot.ReadyFiles}/{_snapshot.TotalFiles}",
-        SyncJobPhase.Processing => "PC pobiera",
-        SyncJobPhase.Transferring => $"Przesyłanie na telefon {_snapshot.SavedFiles + _snapshot.SkippedFiles + _snapshot.FailedFiles}/{_snapshot.TotalFiles}",
-        SyncJobPhase.Completed => "Gotowe",
-        _ => "Zakończone z problemami"
+        SyncJobPhase.Processing when _snapshot.TotalFiles > 0 =>
+            Text.Format(Sync.PhaseProcessingProgress, _snapshot.ReadyFiles, _snapshot.TotalFiles),
+        SyncJobPhase.Processing => Sync.PhaseProcessing,
+        SyncJobPhase.Transferring =>
+            Text.Format(
+                Sync.PhaseTransferring,
+                _snapshot.SavedFiles + _snapshot.SkippedFiles + _snapshot.FailedFiles,
+                _snapshot.TotalFiles),
+        SyncJobPhase.Completed => Sync.PhaseCompleted,
+        _ => Sync.PhaseFailed
     };
 
     public double Progress => _snapshot.Progress;

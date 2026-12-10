@@ -2,44 +2,45 @@
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
              xmlns:vm="clr-namespace:MusicSync.AndroidApp.ViewModels"
+             xmlns:strings="clr-namespace:MusicSync.AndroidApp.Resources.Strings"
              x:Class="MusicSync.AndroidApp.Views.MainPage"
              x:DataType="vm:MainViewModel"
-             Title="Dodaj playlistę"
+             Title="{x:Static strings:Common.TabAddPlaylist}"
              BackgroundColor="{StaticResource PageBackground}">
 
     <Grid RowDefinitions="Auto,*" Padding="20" RowSpacing="12">
 
         <VerticalStackLayout Grid.Row="0" Spacing="10">
 
-            <Label Text="Link Spotify (playlista, album, utwór)" />
+            <Label Text="{x:Static strings:Sync.SpotifyLinkLabel}" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <Entry Grid.Column="0"
                        Text="{Binding Url}"
                        Placeholder="https://open.spotify.com/playlist/..."
                        Keyboard="Url"
-                       SemanticProperties.Hint="Link Spotify do pobrania na PC" />
+                       SemanticProperties.Hint="{x:Static strings:Sync.SpotifyLinkHint}" />
                 <Button Grid.Column="1"
-                        Text="Wklej"
+                        Text="{x:Static strings:Sync.PasteButton}"
                         Clicked="OnPasteClicked"
-                        SemanticProperties.Hint="Wkleja link Spotify ze schowka" />
+                        SemanticProperties.Hint="{x:Static strings:Sync.PasteButtonHint}" />
             </Grid>
 
             <Grid ColumnDefinitions="*,Auto">
                 <Label Grid.Column="0"
-                       Text="Spotify Direct zamiast spotDL"
+                       Text="{x:Static strings:Sync.UseSpotifyDirectLabel}"
                        VerticalOptions="Center" />
                 <Switch Grid.Column="1"
                         IsToggled="{Binding UseSpotifyDirect}"
                         IsEnabled="{Binding IsSpotifyDirectAvailable}"
-                        SemanticProperties.Hint="Wybór silnika; niedostępny, gdy serwer PC go nie oferuje" />
+                        SemanticProperties.Hint="{x:Static strings:Sync.UseSpotifyDirectHint}" />
             </Grid>
 
-            <Label Text="Folder w Music/MusicSync (opcjonalnie)" />
+            <Label Text="{x:Static strings:Sync.FolderLabel}" />
             <Entry Text="{Binding FolderName}"
-                   Placeholder="np. Road Trip"
-                   SemanticProperties.Hint="Nazwa podfolderu na telefonie" />
+                   Placeholder="{x:Static strings:Sync.FolderPlaceholder}"
+                   SemanticProperties.Hint="{x:Static strings:Sync.FolderHint}" />
 
-            <Button Text="Pobierz na telefon"
+            <Button Text="{x:Static strings:Sync.DownloadButton}"
                     Clicked="OnSubmitClicked"
                     IsEnabled="{Binding CanSubmit}" />
 
@@ -51,14 +52,14 @@
 
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
                 <Label Grid.Column="0"
-                       Text="Playlisty aktualizowane"
+                       Text="{x:Static strings:Sync.SyncedPlaylistsTitle}"
                        FontAttributes="Bold"
                        VerticalOptions="Center" />
                 <Button Grid.Column="1"
-                        Text="Aktualizuj playlisty"
+                        Text="{x:Static strings:Sync.UpdatePlaylistsButton}"
                         Clicked="OnUpdatePlaylistsClicked"
                         IsEnabled="{Binding CanUpdatePlaylists}"
-                        SemanticProperties.Hint="Pobiera nowe utwory wszystkich playlist i odświeża pliki .m3u8" />
+                        SemanticProperties.Hint="{x:Static strings:Sync.UpdatePlaylistsHint}" />
             </Grid>
 
             <Label Text="{Binding PlaylistStatus}"
@@ -66,11 +67,11 @@
                    FontSize="13"
                    LineBreakMode="WordWrap" />
 
-            <!-- Wiele playlist nie może zepchnąć listy zadań poza ekran: osobne przewijanie z limitem wysokości. -->
+            <!-- Keep many playlists from pushing the job list off-screen: independent height-capped scroll container. -->
             <ScrollView MaximumHeightRequest="220">
                 <VerticalStackLayout BindableLayout.ItemsSource="{Binding Playlists}" Spacing="6">
                     <BindableLayout.EmptyView>
-                        <Label Text="Brak playlist. Udostępnij playlistę ze Spotify, żeby ją dodać."
+                        <Label Text="{x:Static strings:Sync.EmptyPlaylists}"
                                TextColor="{StaticResource TextSecondary}"
                                FontSize="13" />
                     </BindableLayout.EmptyView>
@@ -111,7 +112,7 @@
                         ItemsSource="{Binding Jobs}"
                         SelectionMode="None">
             <CollectionView.EmptyView>
-                <Label Text="Brak zadań. Udostępnij link ze Spotify albo wklej go powyżej."
+                <Label Text="{x:Static strings:Sync.EmptyJobs}"
                        TextColor="{StaticResource TextSecondary}"
                        HorizontalTextAlignment="Center"
                        Margin="0,20" />

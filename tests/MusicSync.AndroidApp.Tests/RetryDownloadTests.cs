@@ -48,7 +48,7 @@ public sealed class RetryDownloadTests : IDisposable
         Assert.Equal([TimeSpan.FromSeconds(1)], _delays);
         var snapshot = Assert.Single(orchestrator.Jobs);
         Assert.Equal(SyncJobPhase.Completed, snapshot.Phase);
-        Assert.Equal("Zapisano 1, już było 0 (z 1).", snapshot.LastMessage);
+        Assert.Equal("Saved 1, already present 0 (of 1).", snapshot.LastMessage);
         Assert.Equal([jobId], _server.DeletedJobs);
         Assert.Empty(Directory.EnumerateFileSystemEntries(_tempDir));
     }
@@ -84,7 +84,7 @@ public sealed class RetryDownloadTests : IDisposable
         var snapshot = Assert.Single(orchestrator.Jobs);
         Assert.Equal(SyncJobPhase.Failed, snapshot.Phase);
         Assert.Equal(1, snapshot.FailedFiles);
-        Assert.StartsWith("Zapisano 1, już było 0, błędy 1 (z 2). Błąd: B - Dead.mp3: nie udało się pobrać po 3 próbach (", snapshot.LastMessage, StringComparison.Ordinal);
+        Assert.StartsWith("Saved 1, already present 0, errors 1 (of 2). Error: B - Dead.mp3: could not download after 3 attempts (", snapshot.LastMessage, StringComparison.Ordinal);
         Assert.Contains("The connection broke", snapshot.LastMessage, StringComparison.Ordinal);
         Assert.Empty(_server.DeletedJobs);
         Assert.Empty(Directory.EnumerateFileSystemEntries(_tempDir));
@@ -130,7 +130,7 @@ public sealed class RetryDownloadTests : IDisposable
         await orchestrator.PollOnceAsync();
 
         Assert.Equal([jobId], _server.DeletedJobs);
-        Assert.Equal("Zapisano 1, już było 1 (z 2).", Assert.Single(orchestrator.Jobs).LastMessage);
+        Assert.Equal("Saved 1, already present 1 (of 2).", Assert.Single(orchestrator.Jobs).LastMessage);
     }
 
     [Fact]
@@ -157,7 +157,7 @@ public sealed class RetryDownloadTests : IDisposable
 
         var snapshot = Assert.Single(orchestrator.Jobs);
         Assert.Equal(SyncJobPhase.Completed, snapshot.Phase);
-        Assert.StartsWith("Zapisano 1, już było 0 (z 1). Pliki zostały na PC", snapshot.LastMessage, StringComparison.Ordinal);
+        Assert.StartsWith("Saved 1, already present 0 (of 1). Files remained on PC", snapshot.LastMessage, StringComparison.Ordinal);
     }
 
     [Fact]

@@ -1,4 +1,5 @@
 using MusicSync.AndroidApp.Services;
+using MusicSync.AndroidApp.Tests.Localization;
 
 namespace MusicSync.AndroidApp.Tests.Schedule;
 
@@ -15,7 +16,7 @@ public sealed class PlaylistScheduleSettingsViewModelTests
         vm.Load();
 
         Assert.True(vm.AutoUpdateEnabled);
-        Assert.Equal("Automatyczna aktualizacja jeszcze się nie odbyła.", vm.LastAutoUpdateText);
+        Assert.Equal("Automatic update has not run yet.", vm.LastAutoUpdateText);
         Assert.Empty(_scheduler.Calls);
     }
 
@@ -29,12 +30,18 @@ public sealed class PlaylistScheduleSettingsViewModelTests
 
         Assert.False(_store.State.AutoUpdateEnabled);
         Assert.Equal([false], _scheduler.Calls);
-        Assert.Contains("wyłączona", vm.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("disabled", vm.StatusMessage, StringComparison.Ordinal);
 
         vm.AutoUpdateEnabled = true;
 
         Assert.True(_store.State.AutoUpdateEnabled);
         Assert.Equal([false, true], _scheduler.Calls);
+
+        using (new UiCultureScope("pl-PL"))
+        {
+            vm.AutoUpdateEnabled = false;
+            Assert.Contains("wyłączona", vm.StatusMessage, StringComparison.Ordinal);
+        }
     }
 
     [Fact]
@@ -77,8 +84,13 @@ public sealed class PlaylistScheduleSettingsViewModelTests
         _store.State = _store.State with { LastAutoUpdateUtc = DateTimeOffset.UtcNow };
         vm.Load();
 
-        Assert.StartsWith("Ostatnia automatyczna aktualizacja:", vm.LastAutoUpdateText, StringComparison.Ordinal);
+        Assert.StartsWith("Last automatic update:", vm.LastAutoUpdateText, StringComparison.Ordinal);
         Assert.Contains(nameof(vm.LastAutoUpdateText), changed);
+
+        using (new UiCultureScope("pl-PL"))
+        {
+            Assert.StartsWith("Ostatnia automatyczna aktualizacja:", vm.LastAutoUpdateText, StringComparison.Ordinal);
+        }
     }
 
     private sealed class RecordingScheduler : IPlaylistAutoUpdateScheduler

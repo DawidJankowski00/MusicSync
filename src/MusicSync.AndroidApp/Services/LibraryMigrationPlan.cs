@@ -1,11 +1,13 @@
 using System.Text;
+using MusicSync.AndroidApp.Localization;
 using MusicSync.AndroidApp.Media;
+using MusicSync.AndroidApp.Resources.Strings;
 using MusicSync.Shared;
 
 namespace MusicSync.AndroidApp.Services;
 
 /// <summary>
-/// Wiersz utworu audio wykryty w <c>MediaStore</c> pod <c>Music/MusicSync/</c>.
+/// Audio track row detected in <c>MediaStore</c> under <c>Music/MusicSync/</c>.
 /// </summary>
 public sealed record MediaStoreAudioRow(
     long MediaStoreId,
@@ -18,7 +20,7 @@ public sealed record MediaStoreAudioRow(
     int? DurationSeconds = null);
 
 /// <summary>
-/// Zaplanowane przeniesienie utworu ze starego folderu playlisty do <c>Music/MusicSync/All/</c> (zmiana <c>RELATIVE_PATH</c> bez kopiowania).
+/// Planned move of a track from a legacy playlist folder to <c>Music/MusicSync/All/</c> (updates <c>RELATIVE_PATH</c> without copying).
 /// </summary>
 public sealed record MigrationMoveAction(
     long MediaStoreId,
@@ -33,7 +35,7 @@ public sealed record MigrationMoveAction(
     int? DurationSeconds);
 
 /// <summary>
-/// Zaplanowane usunięcie duplikatu ze starego folderu playlisty, gdy ten sam utwór jest już w bibliotece <c>All/</c>.
+/// Planned deletion of a duplicate from a legacy playlist folder when the same track already exists in <c>All/</c>.
 /// </summary>
 public sealed record MigrationDuplicateDeleteAction(
     long MediaStoreId,
@@ -43,7 +45,7 @@ public sealed record MigrationDuplicateDeleteAction(
     string KeptTrackId);
 
 /// <summary>
-/// Playlista do utworzenia/odświeżenia jako plik <c>.m3u8</c> oraz wpis w <see cref="LibraryIndex"/>.
+/// Playlist to create or update as an <c>.m3u8</c> file and entry in <see cref="LibraryIndex"/>.
 /// </summary>
 public sealed record MigrationPlaylistPlan(
     string FolderName,
@@ -51,7 +53,7 @@ public sealed record MigrationPlaylistPlan(
     List<string> TrackIds);
 
 /// <summary>
-/// Pełny, deterministyczny plan migracji starych folderów playlist do wspólnej biblioteki <c>Music/MusicSync/All</c>.
+/// Complete deterministic plan for migrating legacy playlist folders into <c>Music/MusicSync/All</c>.
 /// </summary>
 public sealed record LibraryMigrationPlanResult(
     IReadOnlyList<MigrationMoveAction> Moves,
@@ -62,8 +64,8 @@ public sealed record LibraryMigrationPlanResult(
 }
 
 /// <summary>
-/// Planuje przeniesienie dotychczasowych folderów playlist z <c>Music/MusicSync/{folder}/</c>
-/// do wspólnej biblioteki <c>Music/MusicSync/All/</c> wraz z deduplikacją oraz odzyskiwaniem po przerwaniu w połowie.
+/// Plans migration of legacy playlist folders from <c>Music/MusicSync/{folder}/</c>
+/// into the shared <c>Music/MusicSync/All/</c> library with deduplication and crash recovery.
 /// </summary>
 public static class LibraryMigrationPlan
 {
@@ -96,8 +98,8 @@ public static class LibraryMigrationPlan
         string.Equals(subfolder?.Trim(), LibraryIndex.DefaultLibrarySubfolder, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>
-    /// Zwraca bezpośredni podfolder w <c>Music/MusicSync/&lt;folder&gt;/</c> albo <c>null</c> dla katalogu głównego
-    /// lub ścieżek spoza <c>Music/MusicSync</c>.
+    /// Returns the immediate subfolder under <c>Music/MusicSync/&lt;folder&gt;/</c>, or <c>null</c> for the root directory
+    /// or paths outside <c>Music/MusicSync</c>.
     /// </summary>
     public static string? ExtractMusicSyncSubfolder(string? relativePath)
     {
@@ -136,8 +138,8 @@ public static class LibraryMigrationPlan
         var trackByFileName = new Dictionary<string, LibraryTrackEntry>(StringComparer.OrdinalIgnoreCase);
         foreach (var entry in existingIndex.Tracks.Values)
         {
-            // Nazw z samego dziennika nie dodajemy do zajętych (takenLibraryFileNames): gdyby poprzednie uruchomienie
-            // padło przed przeniesieniem, ponowny start nie może dopisywać „ (2)” do nieprzeniesionego pliku.
+            // Do not add journal-only names to takenLibraryFileNames: if a prior run crashed before moving,
+            // restarting must not append " (2)" to the unmoved file.
             trackByFileName.TryAdd(entry.FileName, entry);
         }
 
@@ -197,8 +199,8 @@ public static class LibraryMigrationPlan
             var trackIds = new List<string>();
             var playlistTrackSet = new HashSet<string>(StringComparer.Ordinal);
 
-            // Przy wznowieniu po przerwaniu zachowujemy wyłącznie utwory, które fizycznie trafiły już do All/;
-            // pliki pozostałe jeszcze w starym folderze zostaną dodane w pętli poniżej bez duplikowania wpisów.
+            // On resume after interruption, keep only tracks already physically present in All/;
+            // files still in the legacy folder are appended below without duplicating entries.
             var existingPlaylist = existingIndex.FindPlaylistByUrl(playlistUrl);
             if (existingPlaylist is not null)
             {
@@ -277,8 +279,8 @@ public static class LibraryMigrationPlan
             }
         }
 
-        // Gdy poprzedni przebieg zdążył przenieść wszystkie pliki do All/ i zapisać dziennik, ale padł przed
-        // zapisem .m3u8 (FileName == null), dokończ utworzenie pliku .m3u8.
+        // If a previous run moved all files to All/ and saved the journal but crashed before
+        // writing .m3u8 (FileName == null), finish writing the .m3u8 file now.
         foreach (var existing in existingIndex.Playlists)
         {
             if (IsLegacyPlaylistUrl(existing.Url) &&
@@ -312,8 +314,8 @@ public static class LibraryMigrationPlan
             ? SplitArtists(row.Artist!)
             : stemArtists;
 
-        // Gdy plik nie ma tagów ID3, Android MediaStore wpisuje jako TITLE całą nazwę pliku (bez rozszerzenia),
-        // co po doklejeniu wykonawcy z nazwy pliku dublowałoby go w #EXTINF („Artysta - Artysta - Tytuł”).
+        // Without ID3 tags, Android MediaStore puts the whole filename stem into TITLE,
+        // which would duplicate the artist in #EXTINF ("Artist - Artist - Title").
         string title;
         if (hasRealTitle &&
             !(!hasRealArtist &&
@@ -397,7 +399,7 @@ public static class LibraryMigrationPlan
 }
 
 /// <summary>
-/// Abstrakcja operacji MediaStore potrzebnych do przeniesienia starych folderów (testowalna bez Androida).
+/// Abstraction over MediaStore operations needed to migrate legacy folders (unit-testable without Android).
 /// </summary>
 public interface ILibraryMigrationMediaStore
 {
@@ -424,9 +426,9 @@ public sealed record LibraryMigrationReport(
     IReadOnlyList<string> Errors);
 
 /// <summary>
-/// Wykonuje migrację starych folderów w bezpiecznej kolejności (dziennik w <see cref="LibraryIndex"/> przed
-/// przeniesieniem → przeniesienie <c>RELATIVE_PATH</c> → zapis <c>.m3u8</c> → finalizacja indeksu → usunięcie
-/// duplikatów), dzięki czemu przerwanie w połowie nie gubi plików i jest bezpiecznie wznawialne.
+/// Executes legacy folder migration in a crash-safe order (write journal in <see cref="LibraryIndex"/> before
+/// move -> update <c>RELATIVE_PATH</c> -> write <c>.m3u8</c> -> finalize index -> delete duplicates)
+/// so interruptions never lose files and recovery is safe.
 /// </summary>
 public static class LibraryMigrationRunner
 {
@@ -449,7 +451,7 @@ public static class LibraryMigrationRunner
             return new LibraryMigrationReport(false, 0, 0, 0, []);
         }
 
-        // Upewniamy się, że pliki już leżące w All/ (wskazane przez deduplikację) mają swój wpis w indeksie.
+        // Ensure files already living in All/ (referenced by deduplication) have an index entry.
         var allRowsByFile = rows
             .Where(r => LibraryMigrationPlan.IsLibrarySubfolder(LibraryMigrationPlan.ExtractMusicSyncSubfolder(r.RelativePath)))
             .GroupBy(r => r.FileName.Trim(), StringComparer.OrdinalIgnoreCase)
@@ -478,8 +480,8 @@ public static class LibraryMigrationRunner
             index.Playlists.Select(p => p.Url),
             StringComparer.Ordinal);
 
-        // Krok 1 (dziennik przed przeniesieniem): zapisujemy planowane utwory i playlisty, żeby po przerwaniu
-        // kolejny start znał wszystkie wcześniej przeniesione utwory tej playlisty.
+        // Step 1 (pre-move journal): record planned tracks and playlists so a restart after crash
+        // knows about tracks already moved for this playlist.
         foreach (var move in plan.Moves)
         {
             if (!index.ContainsTrack(move.TrackId))
@@ -515,7 +517,7 @@ public static class LibraryMigrationRunner
         var movedCount = 0;
         var failedTrackIds = new HashSet<string>(StringComparer.Ordinal);
 
-        // Krok 2: przenosimy unikalne pliki przez zmianę RELATIVE_PATH (bez kopiowania bajtów).
+        // Step 2: move unique files by updating RELATIVE_PATH (without copying bytes).
         foreach (var move in plan.Moves)
         {
             try
@@ -538,15 +540,15 @@ public static class LibraryMigrationRunner
                 failedTrackIds.Add(move.TrackId);
                 if (!preExistingTrackIds.Contains(move.TrackId))
                 {
-                    // Plik został tylko wpisany do dziennika przed ruchem i nie trafił do All/ — nie zostawiamy sieroty w indeksie.
+                    // File was only pre-logged before move and did not reach All/ — do not leave an orphan in the index.
                     index.RemoveTrack(move.TrackId);
                 }
 
-                errors.Add($"Nie udało się przenieść '{move.SourceFolder}/{move.SourceFileName}': {ex.Message}");
+                errors.Add(Text.Format(Sync.MigrationMoveError, move.SourceFolder, move.SourceFileName, ex.Message));
             }
         }
 
-        // Krok 3: zapisujemy .m3u8 dla każdej zmigrowanej playlisty (tylko dla plików, które faktycznie są w All/).
+        // Step 3: write .m3u8 for each migrated playlist (only for files actually in All/).
         var playlistsWritten = 0;
         foreach (var playlist in plan.Playlists)
         {
@@ -589,13 +591,13 @@ public static class LibraryMigrationRunner
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
-                errors.Add($"Nie udało się zapisać playlisty '{playlist.FolderName}': {ex.Message}");
+                errors.Add(Text.Format(Sync.MigrationWritePlaylistError, playlist.FolderName, ex.Message));
             }
         }
 
         await indexStore.SaveAsync(index, cancellationToken).ConfigureAwait(false);
 
-        // Krok 4: usuwamy nadmiarowe kopie dopiero po pewnym zapisie oryginału w All/ i aktualizacji indeksu/.m3u8.
+        // Step 4: delete redundant copies only after the canonical file is safely in All/ and index + .m3u8 are saved.
         var deduplicatedCount = 0;
         foreach (var dup in plan.DuplicateDeletes)
         {
@@ -613,7 +615,7 @@ public static class LibraryMigrationRunner
             }
             catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
             {
-                errors.Add($"Nie udało się usunąć duplikatu '{dup.SourceFolder}/{dup.SourceFileName}': {ex.Message}");
+                errors.Add(Text.Format(Sync.MigrationDeleteDuplicateError, dup.SourceFolder, dup.SourceFileName, ex.Message));
             }
         }
 
@@ -629,8 +631,8 @@ public static class LibraryMigrationRunner
 public sealed record LegacyTrackReconcileResult(IReadOnlyDictionary<string, string> MatchedLegacyToSpotifyIds);
 
 /// <summary>
-/// Przy pierwszej aktualizacji playlisty podmienia tymczasowe <c>legacy:…</c> w <see cref="LibraryIndex"/>
-/// na prawdziwe Spotify <c>trackId</c>, dopasowując utwory jednoznacznie po wykonawcy i tytule.
+/// On first playlist update, replaces temporary <c>legacy:…</c> IDs in <see cref="LibraryIndex"/>
+/// with real Spotify <c>trackId</c>s when artist and title match unambiguously.
 /// </summary>
 public static class LegacyTrackMatcher
 {
@@ -670,8 +672,8 @@ public static class LegacyTrackMatcher
                 continue;
             }
 
-            // Nie zamieniamy ręcznie/poprzednio zapisanego prawdziwego wpisu tym samym ID,
-            // ale podmieniamy referencje w playlistach, jeśli nie ma konfliktu.
+            // Keep an existing real entry with the same ID untouched,
+            // while still updating playlist references when there is no conflict.
             matched[legacy.TrackId] = matchedDto.TrackId;
 
             if (!index.ContainsTrack(matchedDto.TrackId))
@@ -714,7 +716,7 @@ public static class LegacyTrackMatcher
                 else if (existing is not null &&
                          !string.Equals(existing.TrackId, track.TrackId, StringComparison.Ordinal))
                 {
-                    // Niejednoznaczna para wykonawca + tytuł nie może zgadywać ID.
+                    // Ambiguous artist + title pair must not guess a track ID.
                     map[key] = null;
                 }
             }

@@ -6,8 +6,8 @@ using MusicSync.AndroidApp.Services;
 namespace MusicSync.AndroidApp.Media;
 
 /// <summary>
-/// Adapter <c>MediaStore</c> przenoszący pliki ze starych folderów <c>Music/MusicSync/&lt;playlista&gt;/</c>
-/// do wspólnej biblioteki <c>Music/MusicSync/All/</c> przez zmianę <c>RELATIVE_PATH</c> (bez kopiowania bajtów).
+/// <c>MediaStore</c> adapter moving files from legacy <c>Music/MusicSync/&lt;playlist&gt;/</c> folders
+/// to the shared <c>Music/MusicSync/All/</c> library by updating <c>RELATIVE_PATH</c> (without copying bytes).
 /// </summary>
 public sealed class AndroidLibraryMigrationMediaStore : ILibraryMigrationMediaStore
 {
@@ -24,7 +24,7 @@ public sealed class AndroidLibraryMigrationMediaStore : ILibraryMigrationMediaSt
 
     private static Android.Net.Uri AudioCollection =>
         MediaStore.Audio.Media.ExternalContentUri
-        ?? throw new InvalidOperationException("MediaStore nie udostępnia kolekcji audio.");
+        ?? throw new InvalidOperationException("MediaStore audio collection is unavailable.");
 
     public Task<IReadOnlyList<MediaStoreAudioRow>> QueryMusicSyncAudioAsync(CancellationToken cancellationToken = default)
     {
@@ -70,7 +70,7 @@ public sealed class AndroidLibraryMigrationMediaStore : ILibraryMigrationMediaSt
                 var title = cursor.IsNull(4) ? null : cursor.GetString(4);
                 var artist = cursor.IsNull(5) ? null : cursor.GetString(5);
                 var album = cursor.IsNull(6) ? null : cursor.GetString(6);
-                // MediaStore.Audio DURATION jest w milisekundach.
+                // MediaStore.Audio DURATION is in milliseconds.
                 int? durationSeconds = cursor.IsNull(7)
                     ? null
                     : (int)Math.Round(cursor.GetLong(7) / 1000.0);
@@ -105,13 +105,13 @@ public sealed class AndroidLibraryMigrationMediaStore : ILibraryMigrationMediaSt
         catch (Java.Lang.SecurityException ex)
         {
             throw new UnauthorizedAccessException(
-                $"Brak uprawnień zapisu do '{targetFileName}' (plik nie należy do bieżącej instalacji aplikacji).",
+                $"No write permission for '{targetFileName}' (file was not created by this app installation).",
                 ex);
         }
 
         if (updated <= 0)
         {
-            throw new IOException($"MediaStore nie przeniósł wpisu {mediaStoreId} do {targetRelativePath}{safeTargetName}.");
+            throw new IOException($"MediaStore failed to move entry {mediaStoreId} to {targetRelativePath}{safeTargetName}.");
         }
 
         return Task.FromResult(ReadActualFileName(uri, safeTargetName));
@@ -128,7 +128,7 @@ public sealed class AndroidLibraryMigrationMediaStore : ILibraryMigrationMediaSt
         catch (Java.Lang.SecurityException ex)
         {
             throw new UnauthorizedAccessException(
-                $"Brak uprawnień usunięcia duplikatu (id={mediaStoreId}) — plik spoza bieżącej instalacji aplikacji.",
+                $"No permission to delete duplicate (id={mediaStoreId}) — file belongs to another app installation.",
                 ex);
         }
     }
@@ -159,8 +159,8 @@ public sealed class AndroidLibraryMigrationMediaStore : ILibraryMigrationMediaSt
 }
 
 /// <summary>
-/// Jednorazowa (i bezpieczna przy ponownym uruchomieniu) usługa automatycznej migracji starych folderów
-/// przy pierwszym starcie nowej wersji aplikacji (decyzja Q6).
+/// One-time (and re-run safe) automatic migration service for legacy folders on first launch
+/// of the updated app (decision Q6).
 /// </summary>
 public sealed class LibraryMigrationService
 {

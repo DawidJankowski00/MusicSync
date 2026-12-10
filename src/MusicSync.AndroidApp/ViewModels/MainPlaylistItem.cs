@@ -1,10 +1,12 @@
 using System.ComponentModel;
 using System.Globalization;
+using MusicSync.AndroidApp.Localization;
+using MusicSync.AndroidApp.Resources.Strings;
 using MusicSync.AndroidApp.Services;
 
 namespace MusicSync.AndroidApp.ViewModels;
 
-/// <summary>Wiersz listy zsynchronizowanych playlist na ekranie głównym.</summary>
+/// <summary>Synced playlist row on the main screen.</summary>
 public sealed class MainPlaylistItem : INotifyPropertyChanged
 {
     private SyncedPlaylistEntry _entry;
@@ -22,19 +24,19 @@ public sealed class MainPlaylistItem : INotifyPropertyChanged
 
     public string Name => string.IsNullOrWhiteSpace(_entry.Name) ? _entry.Url : _entry.Name;
 
-    /// <summary>Np. „Aktualizacja: 04.12.2026 18:05 · +3 / −1 · 42 utwory”.</summary>
+    /// <summary>E.g. "Updated: 04.12.2026 18:05 · added +3 / removed −1 · tracks 42".</summary>
     public string Details
     {
         get
         {
             var when = _entry.LastSyncedAtUtc is { } at
                 ? at.ToLocalTime().ToString("dd.MM.yyyy HH:mm", CultureInfo.InvariantCulture)
-                : "jeszcze nie";
-            return $"Aktualizacja: {when} · nowe +{_entry.LastAddedCount} / usunięte −{_entry.LastRemovedCount} · utworów {_entry.TrackIds.Count}";
+                : Sync.PlaylistNotSyncedYet;
+            return Text.Format(Sync.PlaylistDetails, when, _entry.LastAddedCount, _entry.LastRemovedCount, _entry.TrackIds.Count);
         }
     }
 
-    /// <summary>Błąd albo niepełne pobranie z ostatniej aktualizacji; pusty, gdy wszystko się udało.</summary>
+    /// <summary>Error or partial download note from the last update; empty when everything succeeded.</summary>
     public string Problem => _lastResult is { Outcome: PlaylistUpdateOutcome.Failed or PlaylistUpdateOutcome.PartiallyUpdated } result
         ? result.Error ?? string.Empty
         : string.Empty;

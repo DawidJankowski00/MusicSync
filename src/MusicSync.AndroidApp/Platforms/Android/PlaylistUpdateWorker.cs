@@ -4,14 +4,15 @@ using Android.Content;
 using Android.Runtime;
 using AndroidX.Work;
 using Java.Util.Concurrent;
+using MusicSync.AndroidApp.Resources.Strings;
 using MusicSync.AndroidApp.Services;
 using MusicSync.AndroidApp.ViewModels;
 
 namespace MusicSync.AndroidApp.Services;
 
 /// <summary>
-/// Zadanie WorkManager: raz dziennie aktualizuje playlisty (<see cref="PlaylistAutoUpdateRunner"/>).
-/// Stała nazwa klasy Javy, bo WorkManager zapamiętuje ją w swojej bazie między aktualizacjami aplikacji.
+/// WorkManager task: updates playlists once a day (<see cref="PlaylistAutoUpdateRunner"/>).
+/// Stable Java class name because WorkManager stores it in its database across app updates.
 /// </summary>
 [Register("com.musicsync.app.PlaylistUpdateWorker")]
 public sealed class PlaylistUpdateWorker : Worker
@@ -27,7 +28,7 @@ public sealed class PlaylistUpdateWorker : Worker
     {
         try
         {
-            // Proces uruchomiony przez WorkManager też przechodzi przez MainApplication.OnCreate, więc kontener MAUI jest gotowy.
+            // Processes started by WorkManager still go through MainApplication.OnCreate, so the MAUI container is ready.
             var services = IPlatformApplication.Current?.Services;
             if (services is null)
             {
@@ -41,13 +42,13 @@ public sealed class PlaylistUpdateWorker : Worker
                 new PreferencesPlaylistScheduleStore(),
                 new AndroidPlaylistChangeNotifier(ApplicationContext));
 
-            // Worker.DoWork działa na wątku tła WorkManagera; usługa używa ConfigureAwait(false), więc czekanie jest bezpieczne.
+            // Worker.DoWork runs on a WorkManager background thread; the service uses ConfigureAwait(false), so blocking is safe.
             var outcome = runner.RunAsync(_stopped.Token).GetAwaiter().GetResult();
             return outcome == PlaylistAutoUpdateOutcome.PcUnavailable ? Result.InvokeRetry() : Result.InvokeSuccess();
         }
         catch (OperationCanceledException)
         {
-            // System zatrzymał zadanie (limit czasu, brak sieci): pobrane utwory są już w indeksie, reszta przy ponowieniu.
+            // System stopped the worker (timeout, network loss): downloaded tracks are already indexed, remainder runs on retry.
             return Result.InvokeRetry();
         }
         catch (Exception ex)
@@ -64,7 +65,7 @@ public sealed class PlaylistUpdateWorker : Worker
     }
 }
 
-/// <summary>Okresowe zadanie WorkManager: raz dziennie, gdy jest jakakolwiek sieć (Q5: bez warunku Wi-Fi i ładowania).</summary>
+/// <summary>Periodic WorkManager job: once a day on any connected network (Q5: no Wi-Fi or charging constraint).</summary>
 public sealed class WorkManagerPlaylistScheduler(Context context) : IPlaylistAutoUpdateScheduler
 {
     public void Apply(bool enabled)
@@ -87,13 +88,13 @@ public sealed class WorkManagerPlaylistScheduler(Context context) : IPlaylistAut
             .SetBackoffCriteria(BackoffPolicy.Linear!, (long)PlaylistSchedule.RetryBackoff.TotalMinutes, TimeUnit.Minutes!)
             .Build();
 
-        // UPDATE: kolejne starty aplikacji nie przesuwają terminu (zostaje czas pierwszego zaplanowania), a zmiana
-        // warunków w nowej wersji aplikacji trafia do już zaplanowanego zadania.
+        // UPDATE: subsequent launches do not shift the schedule (initial trigger time stays), while updated
+        // constraints in new app versions apply to the already-enqueued job.
         workManager.EnqueueUniquePeriodicWork(PlaylistSchedule.UniqueWorkName, ExistingPeriodicWorkPolicy.Update!, (PeriodicWorkRequest)request);
     }
 }
 
-/// <summary>Powiadomienie o zmianach po automatycznej aktualizacji (osobny kanał, żeby dało się go wyciszyć).</summary>
+/// <summary>Notification for playlist changes after automatic updates (dedicated channel so users can mute it).</summary>
 public sealed class AndroidPlaylistChangeNotifier(Context context) : IPlaylistChangeNotifier
 {
     public const string ChannelId = "musicsync_playlist_changes";
@@ -108,9 +109,9 @@ public sealed class AndroidPlaylistChangeNotifier(Context context) : IPlaylistCh
 
         if (manager.GetNotificationChannel(ChannelId) is null)
         {
-            var channel = new NotificationChannel(ChannelId, "Zmiany w playlistach", NotificationImportance.Default)
+            var channel = new NotificationChannel(ChannelId, Sync.PlaylistChangesChannelName, NotificationImportance.Default)
             {
-                Description = "Nowe i usunięte utwory po automatycznej aktualizacji playlist",
+                Description = Sync.PlaylistChangesChannelDescription,
             };
             manager.CreateNotificationChannel(channel);
         }
