@@ -1,3 +1,6 @@
+using MusicSync.AndroidApp.Localization;
+using PlayerStrings = MusicSync.AndroidApp.Resources.Strings.Player;
+
 namespace MusicSync.AndroidApp.Services.Player;
 
 /// <summary>Rodzaj węzła drzewa przeglądania (Android Auto).</summary>
@@ -45,8 +48,8 @@ public static class BrowseTree
     public const string RecentId = "recent";
     public const string PlaylistsId = "playlists";
 
-    public const string RecentTitle = "Ostatnio odtwarzane";
-    public const string PlaylistsTitle = "Playlisty";
+    public static string RecentTitle => PlayerStrings.BrowseRecentTitle;
+    public static string PlaylistsTitle => PlayerStrings.BrowsePlaylistsTitle;
 
     // „|” nie występuje w adresach playlist Spotify ani w identyfikatorach utworów.
     private const char Separator = '|';
@@ -201,15 +204,19 @@ public static class BrowseTree
         return start >= items.Count ? [] : items.Skip((int)start).Take(pageSize).ToList();
     }
 
-    /// <summary>Liczba utworów po polsku: „1 utwór”, „3 utwory”, „5 utworów”, „22 utwory”.</summary>
+    /// <summary>Localized track count label (e.g. "1 track", "3 tracks").</summary>
     public static string TrackCountLabel(int count)
     {
+        if (count == 1)
+        {
+            return Text.Format(PlayerStrings.TrackCountOne, count);
+        }
+
         var lastTwo = count % 100;
         var last = count % 10;
-        var word = count == 1
-            ? "utwór"
-            : last is >= 2 and <= 4 && lastTwo is < 12 or > 14 ? "utwory" : "utworów";
-        return $"{count} {word}";
+        return last is >= 2 and <= 4 && lastTwo is < 12 or > 14
+            ? Text.Format(PlayerStrings.TrackCountFew, count)
+            : Text.Format(PlayerStrings.TrackCountMany, count);
     }
 
     private static List<BrowseNode> RecentNodes(PlayerLibrary library, IReadOnlyList<PlaybackHistoryEntry> history)

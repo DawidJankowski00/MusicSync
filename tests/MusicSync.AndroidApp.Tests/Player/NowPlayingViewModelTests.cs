@@ -1,4 +1,5 @@
 using MusicSync.AndroidApp.Services.Player;
+using MusicSync.AndroidApp.Tests.Localization;
 using MusicSync.AndroidApp.Tests.Player.ViewModels;
 using MusicSync.AndroidApp.ViewModels;
 
@@ -55,14 +56,14 @@ public sealed class NowPlayingViewModelTests
         vm.Attach();
 
         Assert.True(vm.HasTrack);
-        Assert.Equal("Odtwarzanie z playlisty Rock", vm.SourceLabel);
+        Assert.Equal("Playing from playlist Rock", vm.SourceLabel);
         Assert.Equal("Bohemian", vm.Title);
         Assert.Equal("Queen", vm.Artists);
         Assert.Equal("0:45", vm.PositionText);
         Assert.Equal("5:55", vm.DurationText);
         Assert.Equal(45d / 355d, vm.Progress, 3);
         Assert.True(vm.CanSeek);
-        Assert.Equal("Kolejka (2)", vm.QueueButtonText);
+        Assert.Equal("Queue (2)", vm.QueueButtonText);
         var cover = vm.Cover;
 
         // Kolejna sekunda odtwarzania nie tworzy nowej okładki.
@@ -83,16 +84,25 @@ public sealed class NowPlayingViewModelTests
         _controller.SetStatus(FakePlaybackController.StatusOf(track, PlayerLibrary.AllTracksPlaylistId));
         var vm = Create();
         vm.Attach();
-        Assert.Equal("Odtwarzanie z: Wszystkie utwory", vm.SourceLabel);
+        Assert.Equal("Playing from: All tracks", vm.SourceLabel);
 
         _controller.SetStatus(FakePlaybackController.StatusOf(track, null));
-        Assert.Equal("Odtwarzanie utworu", vm.SourceLabel);
+        Assert.Equal("Playing track", vm.SourceLabel);
 
         _controller.SetStatus(PlaybackStatus.Empty);
         Assert.False(vm.HasTrack);
         Assert.False(vm.CanSeek);
         Assert.Equal("--:--", vm.DurationText);
-        Assert.Equal("Kolejka", vm.QueueButtonText);
+        Assert.Equal("Queue", vm.QueueButtonText);
+
+        using (new UiCultureScope("pl-PL"))
+        {
+            _controller.SetStatus(FakePlaybackController.StatusOf(track, PlayerLibrary.AllTracksPlaylistId));
+            Assert.Equal("Odtwarzanie z: Wszystkie utwory", vm.SourceLabel);
+
+            _controller.SetStatus(FakePlaybackController.StatusOf(track, null));
+            Assert.Equal("Odtwarzanie utworu", vm.SourceLabel);
+        }
     }
 
     [Fact]
@@ -245,7 +255,7 @@ public sealed class QueueViewModelTests
         Assert.Equal("Bohemian", vm.CurrentItem!.Title);
         Assert.Equal(1, vm.CurrentItem.QueueIndex);
         Assert.Equal(["Calling You", "Dancing"], vm.Upcoming.Select(i => i.Title));
-        Assert.Equal("2 kolejne utwory", vm.Subtitle);
+        Assert.Equal("2 more tracks", vm.Subtitle);
 
         await vm.SkipToAsync(vm.Upcoming[1]);
         Assert.Equal(["skip:3"], _controller.Calls);
@@ -273,7 +283,7 @@ public sealed class QueueViewModelTests
         Assert.Equal("Calling You", vm.CurrentItem!.Title);
         Assert.Equal(["Call Me Maybe", "Dancing", "Bohemian"], vm.Upcoming.Select(i => i.Title));
         Assert.Equal([0, 3, 1], vm.Upcoming.Select(i => i.QueueIndex));
-        Assert.StartsWith("Losowo", vm.Subtitle, StringComparison.Ordinal);
+        Assert.StartsWith("Shuffle", vm.Subtitle, StringComparison.Ordinal);
 
         await vm.SkipToAsync(vm.Upcoming[2]); // Bohemian jest 3. na liście następnych, ale ma QueueIndex = 1
         Assert.Equal(["skip:1"], _controller.Calls);
@@ -295,7 +305,7 @@ public sealed class QueueViewModelTests
         dispatched[0]();
         Assert.True(vm.HasCurrent);
         Assert.True(vm.HasNoUpcoming);
-        Assert.Equal("Koniec kolejki", vm.Subtitle);
+        Assert.Equal("End of queue", vm.Subtitle);
 
         vm.Detach();
         dispatched.Clear();
@@ -382,14 +392,23 @@ public sealed class QueueViewModelTests
         vm.Attach();
 
         Assert.Empty(vm.Upcoming);
-        Assert.Equal("Koniec kolejki", vm.Subtitle);
+        Assert.Equal("End of queue", vm.Subtitle);
 
         var collectionChanges = 0;
         vm.Upcoming.CollectionChanged += (_, _) => collectionChanges++;
 
         _controller.SetStatus(_controller.Status with { Repeat = PlaybackRepeatMode.Playlist });
         Assert.Equal(0, collectionChanges);
-        Assert.Equal("Powtarzanie playlisty", vm.Subtitle);
+        Assert.Equal("Repeat playlist", vm.Subtitle);
+
+        using (new UiCultureScope("pl-PL"))
+        {
+            _controller.SetStatus(_controller.Status with { Repeat = PlaybackRepeatMode.Off });
+            Assert.Equal("Koniec kolejki", vm.Subtitle);
+
+            _controller.SetStatus(_controller.Status with { Repeat = PlaybackRepeatMode.Playlist });
+            Assert.Equal("Powtarzanie playlisty", vm.Subtitle);
+        }
     }
 }
 

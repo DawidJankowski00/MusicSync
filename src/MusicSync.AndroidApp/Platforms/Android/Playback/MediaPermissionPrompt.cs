@@ -1,5 +1,7 @@
 using MusicSync.AndroidApp.ViewModels;
 
+using MusicSync.AndroidApp.Resources.Strings;
+
 namespace MusicSync.AndroidApp.Playback;
 
 /// <summary>Stan zgody na odczyt plików audio (READ_MEDIA_AUDIO / READ_EXTERNAL_STORAGE).</summary>
@@ -41,13 +43,9 @@ public interface IMediaPermissionPromptStore
 /// </summary>
 public sealed class MediaPermissionPrompt : PlayerObservable
 {
-    public const string DeniedMessage =
-        "Bez zgody na dostęp do muzyki odtwarzacz widzi tylko utwory pobrane w tej instalacji. " +
-        "Utwory z poprzedniej instalacji (Music/MusicSync/All) pojawią się po przyznaniu zgody.";
+    public static string DeniedMessage => Player.MediaPermissionDeniedMessage;
 
-    public const string SettingsMessage =
-        "Android nie pokaże już okna zgody. W otwartych ustawieniach wybierz Uprawnienia → Muzyka i dźwięk → Zezwól, " +
-        "a potem wróć do MusicSync.";
+    public static string SettingsMessage => Player.MediaPermissionSettingsMessage;
 
     private readonly IMediaPermission _permission;
     private readonly IMediaPermissionPromptStore _store;

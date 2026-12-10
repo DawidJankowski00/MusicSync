@@ -1,6 +1,9 @@
 using System.Collections.ObjectModel;
 using MusicSync.AndroidApp.Services.Player;
 
+using MusicSync.AndroidApp.Localization;
+using MusicSync.AndroidApp.Resources.Strings;
+
 namespace MusicSync.AndroidApp.ViewModels;
 
 /// <summary>
@@ -93,7 +96,7 @@ public sealed class SearchViewModel : PlayerObservable
         }
         catch (Exception ex)
         {
-            _dispatch(() => StatusMessage = $"Nie udało się wczytać biblioteki: {ex.Message}");
+            _dispatch(() => StatusMessage = Text.Format(Player.LibraryLoadFailed, ex.Message));
         }
     }
 

@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:strings="clr-namespace:MusicSync.AndroidApp.Resources.Strings"
              xmlns:views="clr-namespace:MusicSync.AndroidApp.Views"
              xmlns:vm="clr-namespace:MusicSync.AndroidApp.ViewModels"
              x:Class="MusicSync.AndroidApp.Views.NowPlayingPage"
              x:DataType="vm:NowPlayingViewModel"
-             Title="Teraz gra"
+             Title="{x:Static strings:Player.NowPlayingTitle}"
              Shell.NavBarIsVisible="False"
              Shell.TabBarIsVisible="False"
              BackgroundColor="{StaticResource PageBackground}">
@@ -14,7 +15,7 @@
           Padding="20,16,20,20"
           RowSpacing="16">
 
-        <!-- Nagłówek: zwiń ekran i nazwa źródła odtwarzania -->
+        <!-- Header: collapse screen and playback source name -->
         <Grid Grid.Row="0" ColumnDefinitions="48,*,48">
             <Button Grid.Column="0"
                     Text="&#x2193;"
@@ -25,7 +26,7 @@
                     WidthRequest="48"
                     HeightRequest="48"
                     Padding="0"
-                    SemanticProperties.Description="Zwiń ekran odtwarzacza" />
+                    SemanticProperties.Description="{x:Static strings:Player.CollapseNowPlaying}" />
             <Label Grid.Column="1"
                    Text="{Binding SourceLabel}"
                    TextColor="{StaticResource TextSecondary}"
@@ -36,7 +37,7 @@
                    MaxLines="1" />
         </Grid>
 
-        <!-- Duża okładka bieżącego utworu -->
+        <!-- Large cover art for the current track -->
         <views:CoverView Grid.Row="1"
                          Cover="{Binding Cover}"
                          WidthRequest="280"
@@ -45,7 +46,7 @@
                          HorizontalOptions="Center"
                          VerticalOptions="Center" />
 
-        <!-- Tytuł, wykonawcy oraz opcjonalny komunikat błędu -->
+        <!-- Title, artists, and optional error message -->
         <VerticalStackLayout Grid.Row="2" Spacing="4">
             <Label Text="{Binding Title}"
                    TextColor="{StaticResource TextPrimary}"
@@ -65,7 +66,7 @@
                    LineBreakMode="WordWrap" />
         </VerticalStackLayout>
 
-        <!-- Pasek postępu z przewijaniem przeciągnięciem i czasami -->
+        <!-- Seekable progress bar and timestamps -->
         <VerticalStackLayout Grid.Row="3" Spacing="2">
             <Slider x:Name="SeekSlider"
                     Minimum="0"
@@ -78,7 +79,7 @@
                     DragStarted="OnSeekDragStarted"
                     ValueChanged="OnSeekValueChanged"
                     DragCompleted="OnSeekDragCompleted"
-                    SemanticProperties.Description="Postęp utworu" />
+                    SemanticProperties.Description="{x:Static strings:Player.TrackProgress}" />
             <Grid ColumnDefinitions="*,*">
                 <Label Grid.Column="0"
                        Text="{Binding PositionText}"
@@ -93,7 +94,7 @@
             </Grid>
         </VerticalStackLayout>
 
-        <!-- Sterowanie: Losowo, Poprzedni, Pauza/Wznów, Następny, Powtarzaj -->
+        <!-- Controls: Shuffle, Previous, Play/Pause, Next, Repeat -->
         <Grid Grid.Row="4" ColumnDefinitions="*,*,Auto,*,*" ColumnSpacing="8" VerticalOptions="Center">
             <Button Grid.Column="0"
                     Text="&#x21C4;&#xFE0E;"
@@ -120,7 +121,7 @@
                     FontSize="22"
                     HeightRequest="52"
                     Padding="0"
-                    SemanticProperties.Description="Poprzedni utwór" />
+                    SemanticProperties.Description="{x:Static strings:Player.PreviousTrack}" />
 
             <Button Grid.Column="2"
                     Text="{Binding PlayPauseGlyph}"
@@ -142,7 +143,7 @@
                     FontSize="22"
                     HeightRequest="52"
                     Padding="0"
-                    SemanticProperties.Description="Następny utwór" />
+                    SemanticProperties.Description="{x:Static strings:Player.NextTrack}" />
 
             <Button Grid.Column="4"
                     Text="{Binding RepeatGlyph}"
@@ -162,7 +163,7 @@
             </Button>
         </Grid>
 
-        <!-- Dolny pasek: wybór wyjścia dźwięku (MS-46) i przycisk Kolejka -->
+        <!-- Bottom bar: audio output selector (MS-46) and Queue button -->
         <Grid Grid.Row="5" ColumnDefinitions="*,Auto" ColumnSpacing="12" Margin="0,4,0,0">
             <Border x:Name="AudioOutputButton"
                     Grid.Column="0"
@@ -215,7 +216,7 @@
                     CornerRadius="18"
                     HeightRequest="38"
                     Padding="16,0"
-                    SemanticProperties.Description="Otwórz kolejkę odtwarzania" />
+                    SemanticProperties.Description="{x:Static strings:Player.OpenPlaybackQueue}" />
         </Grid>
 
     </Grid>

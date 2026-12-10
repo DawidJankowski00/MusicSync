@@ -8,6 +8,8 @@ using AndroidLog = Android.Util.Log;
 using Media3AudioAttributes = AndroidX.Media3.Common.AudioAttributes;
 using Media3MediaMetadata = AndroidX.Media3.Common.MediaMetadata;
 
+using MusicSync.AndroidApp.Resources.Strings;
+
 namespace MusicSync.AndroidApp.Playback;
 
 /// <summary>
@@ -244,7 +246,7 @@ public sealed class AndroidPlaybackController : IPlaybackController
         catch (Exception ex) when (ex is not System.OperationCanceledException)
         {
             // Wznowienie to wygoda: błąd (np. biblioteka niedostępna) nie może zablokować startu aplikacji.
-            AndroidLog.Warn(LogTag, $"Wznowienie kolejki nie powiodło się: {ex}");
+            AndroidLog.Warn(LogTag, $"Failed to restore playback queue: {ex}");
         }
     }
 
@@ -304,7 +306,7 @@ public sealed class AndroidPlaybackController : IPlaybackController
         var player = GetOrCreatePlayer();
         if (queue.IsEmpty)
         {
-            _lastError = "Brak plików do odtworzenia na tym telefonie.";
+            _lastError = Player.NoPlayableFilesOnPhone;
             Publish(BuildStatus(player));
             return false;
         }
@@ -315,7 +317,7 @@ public sealed class AndroidPlaybackController : IPlaybackController
         if (player.MediaItemCount != queue.Tracks.Count)
         {
             throw new InvalidOperationException(
-                $"Odtwarzacz przyjął {player.MediaItemCount} z {queue.Tracks.Count} utworów kolejki.");
+                $"Player accepted {player.MediaItemCount} of {queue.Tracks.Count} queued tracks.");
         }
 
         // Kolejność losowa po SetMediaItems — ExoPlayer przy nowej liście losuje własną.
@@ -363,7 +365,7 @@ public sealed class AndroidPlaybackController : IPlaybackController
 
     private void OnPlayerError(PlaybackException error)
     {
-        AndroidLog.Warn(LogTag, $"Błąd odtwarzania: {error.ErrorCodeName} {error.Message}");
+        AndroidLog.Warn(LogTag, $"Playback error: {error.ErrorCodeName} {error.Message}");
         var player = _player;
         if (player is null)
         {
@@ -380,7 +382,7 @@ public sealed class AndroidPlaybackController : IPlaybackController
             return;
         }
 
-        _lastError = "Nie udało się odtworzyć utworu.";
+        _lastError = Player.TrackPlaybackFailed;
         Publish(BuildStatus(player));
     }
 
@@ -435,7 +437,7 @@ public sealed class AndroidPlaybackController : IPlaybackController
     {
         if (status.ErrorMessage != _status.ErrorMessage)
         {
-            AndroidLog.Info(LogTag, $"Komunikat błędu: {status.ErrorMessage ?? "(brak)"}");
+            AndroidLog.Info(LogTag, $"Error message: {status.ErrorMessage ?? "(none)"}");
         }
 
         _status = status;
@@ -462,7 +464,7 @@ public sealed class AndroidPlaybackController : IPlaybackController
                 }
                 catch (Exception ex)
                 {
-                    AndroidLog.Warn(LogTag, $"Zapis kolejki nie powiódł się: {ex.Message}");
+                    AndroidLog.Warn(LogTag, $"Failed to save queue: {ex.Message}");
                 }
             },
             TaskScheduler.Default).Unwrap();
@@ -502,7 +504,7 @@ public sealed class AndroidPlaybackController : IPlaybackController
         _serviceBound = _context.BindService(intent, new KeepAliveConnection(), Bind.AutoCreate);
         if (!_serviceBound)
         {
-            AndroidLog.Warn(LogTag, "Nie można powiązać usługi odtwarzania.");
+            AndroidLog.Warn(LogTag, "Cannot bind playback service.");
         }
     }
 
@@ -527,7 +529,7 @@ public sealed class AndroidPlaybackController : IPlaybackController
         catch (Exception ex) when (ex is not System.OperationCanceledException)
         {
             // Historia to dodatek — jej błąd nie zatrzymuje muzyki.
-            AndroidLog.Warn(LogTag, $"Zapis historii nie powiódł się: {ex.Message}");
+            AndroidLog.Warn(LogTag, $"Failed to save playback history: {ex.Message}");
         }
     }
 
@@ -547,7 +549,7 @@ public sealed class AndroidPlaybackController : IPlaybackController
     {
         if (Looper.MyLooper() != Looper.MainLooper)
         {
-            throw new InvalidOperationException("ExoPlayer jest dostępny tylko z wątku głównego.");
+            throw new InvalidOperationException("ExoPlayer can only be accessed from the main thread.");
         }
     }
 

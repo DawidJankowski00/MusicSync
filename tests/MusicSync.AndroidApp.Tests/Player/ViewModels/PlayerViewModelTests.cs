@@ -1,4 +1,5 @@
 using MusicSync.AndroidApp.Services.Player;
+using MusicSync.AndroidApp.Tests.Localization;
 using MusicSync.AndroidApp.ViewModels;
 
 namespace MusicSync.AndroidApp.Tests.Player.ViewModels;
@@ -16,13 +17,36 @@ public sealed class PlayerHomeViewModelTests
         new(_provider, _controller, _history, _navigator, new PlayerCovers(new FallbackCoverArtSource()), new FixedLocalTime(hour));
 
     [Theory]
+    [InlineData(7, "Good morning")]
+    [InlineData(14, "Good afternoon")]
+    [InlineData(21, "Good evening")]
+    [InlineData(2, "Good evening")]
+    public void Greeting_depends_on_the_time_of_day(int hour, string expected)
+    {
+        Assert.Equal(expected, Create(hour).Greeting);
+    }
+
+    [Theory]
     [InlineData(7, "Dzień dobry")]
     [InlineData(14, "Miłego dnia")]
     [InlineData(21, "Dobry wieczór")]
     [InlineData(2, "Dobry wieczór")]
-    public void Greeting_depends_on_the_time_of_day(int hour, string expected)
+    public void Greeting_uses_polish_in_polish_culture(int hour, string expected)
     {
+        using var _ = new UiCultureScope("pl-PL");
         Assert.Equal(expected, Create(hour).Greeting);
+    }
+
+    [Theory]
+    [InlineData(1, "1 track")]
+    [InlineData(2, "2 tracks")]
+    [InlineData(5, "5 tracks")]
+    [InlineData(12, "12 tracks")]
+    [InlineData(22, "22 tracks")]
+    [InlineData(112, "112 tracks")]
+    public void Track_count_uses_english_plural(int count, string expected)
+    {
+        Assert.Equal(expected, PlayerFormat.TrackCount(count));
     }
 
     [Theory]
@@ -34,6 +58,7 @@ public sealed class PlayerHomeViewModelTests
     [InlineData(112, "112 utworów")]
     public void Track_count_uses_polish_plural(int count, string expected)
     {
+        using var _ = new UiCultureScope("pl-PL");
         Assert.Equal(expected, PlayerFormat.TrackCount(count));
     }
 
@@ -43,10 +68,10 @@ public sealed class PlayerHomeViewModelTests
         var vm = Create();
         await vm.RefreshAsync();
 
-        Assert.Equal(["Wszystkie utwory", "Pop", "Rock"], vm.Tiles.Select(t => t.Name));
+        Assert.Equal(["All tracks", "Pop", "Rock"], vm.Tiles.Select(t => t.Name));
         Assert.Equal(["Pop", "Rock"], vm.Playlists.Select(p => p.Name));
-        // Rock ma 3 wpisy, ale jeden bez pliku — liczą się utwory do odtworzenia.
-        Assert.Equal("2 utwory", vm.Playlists.Single(p => p.Name == "Rock").CountText);
+        // Rock has 3 entries, but one lacks a file — only playable tracks count.
+        Assert.Equal("2 tracks", vm.Playlists.Single(p => p.Name == "Rock").CountText);
         Assert.True(vm.HasContent);
         Assert.False(vm.IsEmpty);
     }
@@ -60,7 +85,7 @@ public sealed class PlayerHomeViewModelTests
         await vm.RefreshAsync();
 
         Assert.Equal(PlayerHomeViewModel.TileCount, vm.Tiles.Count);
-        Assert.Equal("Wszystkie utwory", vm.Tiles[0].Name);
+        Assert.Equal("All tracks", vm.Tiles[0].Name);
         Assert.Equal("Rock", vm.Tiles[1].Name);
     }
 
@@ -295,8 +320,8 @@ public sealed class PlaylistDetailViewModelTests
 
         Assert.True(vm.IsFound);
         Assert.Equal("Rock", vm.Title);
-        // Bohemian 355 s + Call Me Maybe 200 s = 555 s ≈ 9 min; utwór bez pliku jest pominięty.
-        Assert.Equal("2 utwory · 9 min", vm.Subtitle);
+        // Bohemian 355 s + Call Me Maybe 200 s = 555 s ≈ 9 min; missing-file track is skipped.
+        Assert.Equal("2 tracks · 9 min", vm.Subtitle);
         Assert.Equal(["Bohemian", "Call Me Maybe"], vm.Tracks.Select(t => t.Title));
         Assert.Equal("5:55", vm.Tracks[0].DurationText);
     }

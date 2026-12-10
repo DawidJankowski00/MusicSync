@@ -1,4 +1,5 @@
 using MusicSync.AndroidApp.Services.Player;
+using MusicSync.AndroidApp.Tests.Localization;
 using MusicSync.AndroidApp.Tests.Player.ViewModels;
 using MusicSync.AndroidApp.ViewModels;
 
@@ -6,8 +7,8 @@ namespace MusicSync.AndroidApp.Tests.Player;
 
 public sealed class AudioOutputTests
 {
-    private static readonly AudioOutputDevice Speaker = new(1, "Głośnik", AudioOutputKind.Speaker);
-    private static readonly AudioOutputDevice Wired = new(2, "Słuchawki przewodowe", AudioOutputKind.Wired);
+    private static readonly AudioOutputDevice Speaker = new(1, "Speaker", AudioOutputKind.Speaker);
+    private static readonly AudioOutputDevice Wired = new(2, "Wired headphones", AudioOutputKind.Wired);
     private static readonly AudioOutputDevice BtHeadphones = new(3, "Sony WH-1000XM5", AudioOutputKind.Bluetooth);
     private static readonly AudioOutputDevice UsbDac = new(4, "FiiO KA11", AudioOutputKind.Usb);
 
@@ -17,7 +18,7 @@ public sealed class AudioOutputTests
         var platform = new FakeAudioOutputPlatform();
         using var controller = new AudioOutputController(platform);
 
-        Assert.Same(AudioOutputState.DefaultSpeaker, controller.State.CurrentDevice);
+        Assert.Equal(AudioOutputState.DefaultSpeaker, controller.State.CurrentDevice);
         Assert.False(controller.State.IsExternalOutput);
 
         platform.SetDevices([Speaker, Wired, BtHeadphones, UsbDac]);
@@ -148,14 +149,21 @@ public sealed class AudioOutputTests
     }
 
     [Fact]
-    public void Classifier_normalizes_phone_model_names_to_readable_polish_labels()
+    public void Classifier_normalizes_phone_model_names_to_readable_localized_labels()
     {
-        Assert.Equal("Głośnik", AudioOutputDeviceClassifier.NormalizeName(AudioOutputKind.Speaker, "Pixel 7", "Pixel 7"));
-        Assert.Equal("Słuchawki przewodowe", AudioOutputDeviceClassifier.NormalizeName(AudioOutputKind.Wired, "Pixel 7", "Pixel 7"));
-        Assert.Equal("Słuchawki przewodowe", AudioOutputDeviceClassifier.NormalizeName(AudioOutputKind.Wired, "", "Pixel 7"));
+        Assert.Equal("Speaker", AudioOutputDeviceClassifier.NormalizeName(AudioOutputKind.Speaker, "Pixel 7", "Pixel 7"));
+        Assert.Equal("Wired headphones", AudioOutputDeviceClassifier.NormalizeName(AudioOutputKind.Wired, "Pixel 7", "Pixel 7"));
+        Assert.Equal("Wired headphones", AudioOutputDeviceClassifier.NormalizeName(AudioOutputKind.Wired, "", "Pixel 7"));
         Assert.Equal("Sony WH-1000XM5", AudioOutputDeviceClassifier.NormalizeName(AudioOutputKind.Bluetooth, " Sony WH-1000XM5 ", "Pixel 7"));
         Assert.Equal("Bluetooth", AudioOutputDeviceClassifier.NormalizeName(AudioOutputKind.Bluetooth, null, "Pixel 7"));
-        Assert.Equal("Audio USB", AudioOutputDeviceClassifier.NormalizeName(AudioOutputKind.Usb, "   ", "Pixel 7"));
+        Assert.Equal("USB audio", AudioOutputDeviceClassifier.NormalizeName(AudioOutputKind.Usb, "   ", "Pixel 7"));
+
+        using (new UiCultureScope("pl-PL"))
+        {
+            Assert.Equal("Głośnik", AudioOutputDeviceClassifier.NormalizeName(AudioOutputKind.Speaker, "Pixel 7", "Pixel 7"));
+            Assert.Equal("Słuchawki przewodowe", AudioOutputDeviceClassifier.NormalizeName(AudioOutputKind.Wired, "Pixel 7", "Pixel 7"));
+            Assert.Equal("Audio USB", AudioOutputDeviceClassifier.NormalizeName(AudioOutputKind.Usb, "   ", "Pixel 7"));
+        }
     }
 
     [Fact]
@@ -182,10 +190,10 @@ public sealed class AudioOutputTests
             audioOutput);
 
         nowPlaying.Attach();
-        Assert.Equal("Głośnik", nowPlaying.AudioOutputName);
+        Assert.Equal("Speaker", nowPlaying.AudioOutputName);
         Assert.Equal(AudioOutputKind.Speaker, nowPlaying.AudioOutputKind);
         Assert.False(nowPlaying.IsExternalAudioOutput);
-        Assert.Equal("Głośnik", miniPlayer.AudioOutputName);
+        Assert.Equal("Speaker", miniPlayer.AudioOutputName);
         Assert.Equal(AudioOutputKind.Speaker, miniPlayer.AudioOutputKind);
         Assert.False(miniPlayer.IsExternalAudioOutput);
 

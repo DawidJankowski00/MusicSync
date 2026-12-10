@@ -1,3 +1,6 @@
+using MusicSync.AndroidApp.Resources.Strings;
+using PlayerStrings = MusicSync.AndroidApp.Resources.Strings.Player;
+
 namespace MusicSync.AndroidApp.Services.Player;
 
 /// <summary>Typ wyjścia dźwięku obsługiwany w odtwarzaczu lokalnym.</summary>
@@ -22,9 +25,9 @@ public sealed record AudioOutputState(
     AudioOutputDevice CurrentDevice,
     int? PreferredDeviceId)
 {
-    public static AudioOutputDevice DefaultSpeaker { get; } = new(0, "Głośnik", AudioOutputKind.Speaker);
+    public static AudioOutputDevice DefaultSpeaker => new(0, PlayerStrings.AudioOutputSpeaker, AudioOutputKind.Speaker);
 
-    public static AudioOutputState Default { get; } = new([DefaultSpeaker], DefaultSpeaker, null);
+    public static AudioOutputState Default => new([DefaultSpeaker], DefaultSpeaker, null);
 
     public bool IsExternalOutput => CurrentDevice.Kind != AudioOutputKind.Speaker;
 
@@ -75,17 +78,17 @@ public static class AudioOutputDeviceClassifier
 
         if (kind == AudioOutputKind.Speaker)
         {
-            return "Głośnik";
+            return PlayerStrings.AudioOutputSpeaker;
         }
 
         if (string.IsNullOrWhiteSpace(trimmed) || isPhoneModel)
         {
             return kind switch
             {
-                AudioOutputKind.Wired => "Słuchawki przewodowe",
+                AudioOutputKind.Wired => PlayerStrings.AudioOutputWiredDefault,
                 AudioOutputKind.Bluetooth => "Bluetooth",
-                AudioOutputKind.Usb => "Audio USB",
-                _ => "Inne wyjście"
+                AudioOutputKind.Usb => PlayerStrings.AudioOutputUsbDefault,
+                _ => PlayerStrings.AudioOutputOtherDefault
             };
         }
 
@@ -94,11 +97,11 @@ public static class AudioOutputDeviceClassifier
 
     public static string KindLabel(AudioOutputKind kind) => kind switch
     {
-        AudioOutputKind.Speaker => "Głośnik telefonu",
-        AudioOutputKind.Wired => "Przewodowe",
+        AudioOutputKind.Speaker => PlayerStrings.AudioOutputKindSpeaker,
+        AudioOutputKind.Wired => PlayerStrings.AudioOutputKindWired,
         AudioOutputKind.Bluetooth => "Bluetooth",
-        AudioOutputKind.Usb => "USB",
-        _ => "Wyjście audio"
+        AudioOutputKind.Usb => PlayerStrings.AudioOutputKindUsb,
+        _ => PlayerStrings.AudioOutputKindOther
     };
 
     public static int SortPriority(AudioOutputKind kind) => kind switch

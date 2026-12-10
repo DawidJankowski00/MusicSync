@@ -1,11 +1,12 @@
 <?xml version="1.0" encoding="utf-8" ?>
 <ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
              xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:strings="clr-namespace:MusicSync.AndroidApp.Resources.Strings"
              xmlns:views="clr-namespace:MusicSync.AndroidApp.Views"
              xmlns:vm="clr-namespace:MusicSync.AndroidApp.ViewModels"
              x:Class="MusicSync.AndroidApp.Views.QueuePage"
              x:DataType="vm:QueueViewModel"
-             Title="Kolejka"
+             Title="{x:Static strings:Player.QueueTitle}"
              Shell.TabBarIsVisible="False"
              BackgroundColor="{StaticResource PageBackground}">
 
@@ -13,16 +14,16 @@
 
         <!-- Pusta kolejka -->
         <Label Grid.RowSpan="2"
-               Text="Kolejka jest pusta"
+               Text="{x:Static strings:Player.QueueEmpty}"
                TextColor="{StaticResource TextSecondary}"
                FontSize="15"
                HorizontalOptions="Center"
                VerticalOptions="Center"
                IsVisible="{Binding IsEmpty}" />
 
-        <!-- Sekcja „Teraz gra” + nagłówek „Następne w kolejce” -->
+        <!-- Now Playing section + Up next header -->
         <VerticalStackLayout Grid.Row="0" Spacing="10" IsVisible="{Binding HasCurrent}">
-            <Label Text="Teraz gra"
+            <Label Text="{x:Static strings:Player.NowPlayingTitle}"
                    TextColor="{StaticResource TextSecondary}"
                    FontSize="13"
                    FontAttributes="Bold" />
@@ -61,7 +62,7 @@
 
             <Grid ColumnDefinitions="*,Auto" Margin="0,8,0,0">
                 <Label Grid.Column="0"
-                       Text="Następne w kolejce"
+                       Text="{x:Static strings:Player.QueueNextUp}"
                        TextColor="{StaticResource TextPrimary}"
                        FontSize="17"
                        FontAttributes="Bold" />
@@ -73,13 +74,13 @@
             </Grid>
         </VerticalStackLayout>
 
-        <!-- Lista następnych utworów; dotknięcie przeskakuje do utworu -->
+        <!-- Upcoming tracks list; tapping skips to track -->
         <CollectionView Grid.Row="1"
                         ItemsSource="{Binding Upcoming}"
                         IsVisible="{Binding HasCurrent}"
                         SelectionMode="None">
             <CollectionView.EmptyView>
-                <Label Text="Brak kolejnych utworów w kolejce"
+                <Label Text="{x:Static strings:Player.QueueNoUpcoming}"
                        TextColor="{StaticResource TextMuted}"
                        FontSize="14"
                        HorizontalTextAlignment="Center"

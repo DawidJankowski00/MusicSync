@@ -1,5 +1,8 @@
 using MusicSync.AndroidApp.Services.Player;
 
+using MusicSync.AndroidApp.Localization;
+using MusicSync.AndroidApp.Resources.Strings;
+
 namespace MusicSync.AndroidApp.ViewModels;
 
 /// <summary>
@@ -33,7 +36,7 @@ public sealed class NowPlayingViewModel : PlayerObservable
     private string _durationText = "--:--";
     private bool _canSeek;
     private string _errorMessage = string.Empty;
-    private string _queueButtonText = "Kolejka";
+    private string _queueButtonText = Player.QueueTitle;
     private string _audioOutputName = AudioOutputState.DefaultSpeaker.Name;
     private AudioOutputKind _audioOutputKind = AudioOutputKind.Speaker;
     private bool _isExternalAudioOutput;
@@ -105,7 +108,7 @@ public sealed class NowPlayingViewModel : PlayerObservable
 
     public string PlayPauseGlyph => _isPlaying ? "\u275A\u275A" : "\u25B6\uFE0E";
 
-    public string PlayPauseDescription => _isPlaying ? "Wstrzymaj" : "Wznów";
+    public string PlayPauseDescription => _isPlaying ? Player.PauseAction : Player.ResumeAction;
 
     public bool IsShuffle
     {
@@ -119,7 +122,7 @@ public sealed class NowPlayingViewModel : PlayerObservable
         }
     }
 
-    public string ShuffleDescription => _isShuffle ? "Losowo: włączone" : "Losowo: wyłączone";
+    public string ShuffleDescription => _isShuffle ? Player.ShuffleOn : Player.ShuffleOff;
 
     public PlaybackRepeatMode RepeatMode
     {
@@ -144,9 +147,9 @@ public sealed class NowPlayingViewModel : PlayerObservable
 
     public string RepeatDescription => _repeatMode switch
     {
-        PlaybackRepeatMode.Playlist => "Powtarzaj playlistę",
-        PlaybackRepeatMode.Track => "Powtarzaj utwór",
-        _ => "Powtarzanie wyłączone"
+        PlaybackRepeatMode.Playlist => Player.RepeatPlaylist,
+        PlaybackRepeatMode.Track => Player.RepeatTrack,
+        _ => Player.RepeatOff
     };
 
     public double Progress
@@ -212,7 +215,7 @@ public sealed class NowPlayingViewModel : PlayerObservable
         private set => SetProperty(ref _isExternalAudioOutput, value);
     }
 
-    public string AudioOutputDescription => $"Wyjście dźwięku: {AudioOutputName}";
+    public string AudioOutputDescription => Text.Format(Player.AudioOutputDescriptionFormat, AudioOutputName);
 
     public string QueueButtonText
     {
@@ -344,7 +347,7 @@ public sealed class NowPlayingViewModel : PlayerObservable
     {
         var track = status.CurrentTrack;
         HasTrack = track is not null;
-        QueueButtonText = status.Queue.Count > 0 ? $"Kolejka ({status.Queue.Count})" : "Kolejka";
+        QueueButtonText = status.Queue.Count > 0 ? Text.Format(Player.QueueButtonCount, status.Queue.Count) : Player.QueueTitle;
         IsShuffle = status.Shuffle;
         RepeatMode = status.Repeat;
         ErrorMessage = status.ErrorMessage ?? string.Empty;
@@ -353,7 +356,7 @@ public sealed class NowPlayingViewModel : PlayerObservable
         {
             _trackId = null;
             _duration = null;
-            Title = "Nic nie gra";
+            Title = Player.NothingPlaying;
             Artists = string.Empty;
             Cover = null;
             SourceLabel = string.Empty;
@@ -409,21 +412,21 @@ public sealed class NowPlayingViewModel : PlayerObservable
 
         if (string.IsNullOrWhiteSpace(status.SourcePlaylistId))
         {
-            return "Odtwarzanie utworu";
+            return Player.SourcePlayingTrack;
         }
 
         if (string.Equals(status.SourcePlaylistId, PlayerLibrary.AllTracksPlaylistId, StringComparison.Ordinal))
         {
-            return $"Odtwarzanie z: {PlayerLibrary.AllTracksPlaylistName}";
+            return Text.Format(Player.SourcePlayingFrom, PlayerLibrary.AllTracksPlaylistName);
         }
 
         if (_playlistNames is not null &&
             _playlistNames.TryGetValue(status.SourcePlaylistId, out var name) &&
             !string.IsNullOrWhiteSpace(name))
         {
-            return $"Odtwarzanie z playlisty {name}";
+            return Text.Format(Player.SourcePlayingFromPlaylistNamed, name);
         }
 
-        return "Odtwarzanie z playlisty";
+        return Player.SourcePlayingFromPlaylist;
     }
 }
