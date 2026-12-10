@@ -25,14 +25,14 @@ Program działa w tle jako ikona **MusicSync Server** w zasobniku (obok zegara).
 1. Na tej samej stronie **Releases** pobierz na telefonie plik **`MusicSync.apk`** i otwórz go. Android zapyta o zgodę na instalowanie aplikacji z przeglądarki lub menedżera plików: zezwól i zainstaluj.
 2. Otwórz MusicSync i przejdź do zakładki **Ustawienia** (na dole ekranu).
 3. Dotknij **Znajdź komputer w sieci**. Po kilku sekundach pojawi się nazwa Twojego komputera z adresem. Dotknij jej: adres wpisze się sam, a kursor przejdzie do pola klucza.
-4. Przepisz **klucz** z okna konfiguracji na komputerze dokładnie tak, jak go widzisz (wielkie litery i cyfry, razem z myślnikami, jeśli są), i dotknij **Zapisz**. Klucz nie ma mylących znaków: nie ma w nim zera, litery O, jedynki ani litery I.
+4. Przepisz **klucz** z okna konfiguracji na komputerze dokładnie tak, jak go widzisz (wielkie litery i cyfry, razem z myślnikami, jeśli są) albo dotknij **Skanuj kod QR** i zeskanuj kod z tego okna, i dotknij **Zapisz**. Klucz nie ma mylących znaków: nie ma w nim zera, litery O, jedynki ani litery I.
 5. Dotknij **Testuj połączenie**. Komunikat „Połączenie z serwerem PC działa.” oznacza, że wszystko gotowe.
 
 ![Ustawienia aplikacji MusicSync z przyciskiem Znajdź komputer w sieci](docs/images/phone-settings-find-computer.png)
 
 Teraz w aplikacji Spotify wybierz playlistę, album lub utwór → **Udostępnij → MusicSync**. Utwory pobiorą się na komputerze i same trafią na telefon.
 
-**Telefon nie znajduje komputera?** Sprawdź, czy oba urządzenia są w tej samej sieci Wi-Fi (nie w sieci dla gości), czy komputer jest włączony i czy w zasobniku jest ikona MusicSync Server. Pozostałe przyczyny i wpisywanie adresu ręcznie (także przez Tailscale poza domem): [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md#32-telefon-nie-znajduje-komputera). Na telefonach Xiaomi ustaw też Autostart i baterię **Bez ograniczeń** ([część 2](docs/SETUP_XIAOMI.md#2-ustawienia-xiaomi-hyperos--miui--praca-w-tle)), żeby pobieranie nie przerywało się przy wygaszonym ekranie.
+**Telefon nie znajduje komputera?** Sprawdź, czy oba urządzenia są w tej samej sieci Wi-Fi (nie w sieci dla gości), czy komputer jest włączony i czy w zasobniku jest ikona MusicSync Server. Pozostałe przyczyny i wpisywanie adresu ręcznie (także przez Tailscale poza domem): [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.pl.md#32-telefon-nie-znajduje-komputera). Na telefonach Xiaomi ustaw też Autostart i baterię **Bez ograniczeń** ([część 2](docs/SETUP_XIAOMI.pl.md#2-ustawienia-xiaomi-hyperos--miui--praca-w-tle)), żeby pobieranie nie przerywało się przy wygaszonym ekranie.
 
 Dalsza część tego pliku jest dla zaawansowanych: ręczna instalacja z paczki ZIP, uruchomienie ze źródeł i opis konfiguracji.
 
@@ -41,8 +41,8 @@ Dalsza część tego pliku jest dla zaawansowanych: ręczna instalacja z paczki 
 1. Na telefonie w aplikacji Spotify klikasz **Udostępnij → MusicSync** (albo wklejasz link playlisty, albumu lub utworu na zakładce **Dodaj playlistę**).
 2. Telefon wysyła zlecenie HTTP (`POST /api/jobs`) na Twój serwer PC w sieci lokalnej LAN lub przez Tailscale.
 3. Serwer PC pobiera i konwertuje utwory do MP3 (z tagami ID3), a telefon po zakończeniu ściąga gotowe pliki, sprawdza sumę SHA-256 i zapisuje je przez `MediaStore` w `Music/MusicSync/{folder}` (z automatyczną deduplikacją).
-4. **Playlisty** Spotify są „żywe”: utwory leżą raz we wspólnej bibliotece `Music/MusicSync/All`, a każda playlista to plik `Music/MusicSync/<Nazwa>.m3u8`. Przycisk **Aktualizuj playlisty** pobiera tylko nowe utwory i przepisuje `.m3u8`; utwory usunięte z playlisty w Spotify znikają z `.m3u8`, ale zostają w `All`. Szczegóły: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#aktualizacja-playlist-biblioteka-all-i-pliki-m3u8), odtwarzacze czytające `.m3u8`: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md).
-5. **Odtwarzacz** jest wbudowany: zakładka **Odtwarzacz** (ekran startowy) pokazuje playlisty, ostatnio odtwarzane i wyszukiwarkę, gra offline w tle z powiadomieniem i sterowaniem na ekranie blokady, pozwala wybrać wyjście dźwięku (głośnik, słuchawki, Bluetooth) i działa w samochodzie jako aplikacja **Android Auto** (po włączeniu „Nieznanych źródeł” w Android Auto). Zewnętrzny odtwarzacz nie jest potrzebny, choć pliki `.m3u8` nadal w nich działają. Szczegóły: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#odtwarzacz-media3-android-auto-wyjście-dźwięku), konfiguracja auta: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md#44-android-auto).
+4. **Playlisty** Spotify są „żywe”: utwory leżą raz we wspólnej bibliotece `Music/MusicSync/All`, a każda playlista to plik `Music/MusicSync/<Nazwa>.m3u8`. Przycisk **Aktualizuj playlisty** pobiera tylko nowe utwory i przepisuje `.m3u8`; utwory usunięte z playlisty w Spotify znikają z `.m3u8`, ale zostają w `All`. Szczegóły: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.pl.md#aktualizacja-playlist-biblioteka-all-i-pliki-m3u8), odtwarzacze czytające `.m3u8`: [`docs/SETUP_XIAOMI.pl.md`](docs/SETUP_XIAOMI.pl.md).
+5. **Odtwarzacz** jest wbudowany: zakładka **Odtwarzacz** (ekran startowy) pokazuje playlisty, ostatnio odtwarzane i wyszukiwarkę, gra offline w tle z powiadomieniem i sterowaniem na ekranie blokady, pozwala wybrać wyjście dźwięku (głośnik, słuchawki, Bluetooth) i działa w samochodzie jako aplikacja **Android Auto** (po włączeniu „Nieznanych źródeł” w Android Auto). Zewnętrzny odtwarzacz nie jest potrzebny, choć pliki `.m3u8` nadal w nich działają. Szczegóły: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.pl.md#odtwarzacz-media3-android-auto-wyjście-dźwięku), konfiguracja auta: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.pl.md#44-android-auto).
 6. **Narzędzia** (`yt-dlp`, `spotDL`) serwer PC aktualizuje sam raz na dobę (`Tools:AutoUpdate`), czekając na zakończenie trwających pobrań. Przycisk **Aktualizuj narzędzia** na telefonie dalej działa i nie dubluje przebiegu.
 
 ## Wymagania
@@ -61,7 +61,7 @@ Dalsza część tego pliku jest dla zaawansowanych: ręczna instalacja z paczki 
 ### Aplikacja Android (`MusicSync.AndroidApp`)
 - Telefon z **Androidem 10+** (API 29+, `SupportedOSPlatformVersion=29.0`).
 - Zainstalowany plik `MusicSync.apk` (z GitHub Releases lub zbudowany z `net10.0-android`).
-- Szczegółowa konfiguracja telefonu Xiaomi (HyperOS/MIUI), sieci/Tailscale i odtwarzacza pod Android Auto: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md).
+- Szczegółowa konfiguracja telefonu Xiaomi (HyperOS/MIUI), sieci/Tailscale i odtwarzacza pod Android Auto: [`docs/SETUP_XIAOMI.pl.md`](docs/SETUP_XIAOMI.pl.md).
 
 ## Dla zaawansowanych: paczka ZIP i uruchomienie ze źródeł
 
@@ -166,13 +166,13 @@ dotnet test tests/MusicSync.AndroidApp.Tests
 dotnet test tests/MusicSync.Repository.Tests
 ```
 
-Automatyczne wydanie w GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) uruchamia się dla tagów `v*` (np. `v1.0.0`): buduje instalator `MusicSync-Server-Setup.exe` (Inno Setup, [`installer/`](installer/README.md)) i paczkę `PcServer-win-x64.zip` (pilnując braku `appsettings.Local.json` i kluczy) oraz podpisuje `MusicSync.apk` przy użyciu sekretów repozytorium. Do wydania dołącza `SHA256SUMS.txt`.
+Automatyczne wydanie w GitHub Actions ([`.github/workflows/release.yml`](.github/workflows/release.yml)) uruchamia się dla tagów `v*` (np. `v1.0.0`): buduje instalator `MusicSync-Server-Setup.exe` (Inno Setup, [`installer/`](installer/README.pl.md)) i paczkę `PcServer-win-x64.zip` (pilnując braku `appsettings.Local.json` i kluczy) oraz podpisuje `MusicSync.apk` przy użyciu sekretów repozytorium. Do wydania dołącza `SHA256SUMS.txt`.
 
-Aplikacja na telefonie sama sprawdza najnowsze wydanie (**Ustawienia → Aktualizacja aplikacji**, opcjonalnie przy starcie najwyżej raz dziennie), pobiera `MusicSync.apk`, weryfikuje sumę SHA-256 z `SHA256SUMS.txt` i otwiera systemowy instalator. Tagi z sufiksem (`v1.3.0-rc1`) i wydania oznaczone jako pre-release są pomijane. Dane aplikacji zostają, jeśli nowa wersja jest podpisana tym samym kluczem; przejście z wersji zbudowanej lokalnie (klucz debug) wymaga jednorazowego odinstalowania — szczegóły w [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md#11-aktualizacja-aplikacji-z-github-releases).
+Aplikacja na telefonie sama sprawdza najnowsze wydanie (**Ustawienia → Aktualizacja aplikacji**, opcjonalnie przy starcie najwyżej raz dziennie), pobiera `MusicSync.apk`, weryfikuje sumę SHA-256 z `SHA256SUMS.txt` i otwiera systemowy instalator. Tagi z sufiksem (`v1.3.0-rc1`) i wydania oznaczone jako pre-release są pomijane. Dane aplikacji zostają, jeśli nowa wersja jest podpisana tym samym kluczem; przejście z wersji zbudowanej lokalnie (klucz debug) wymaga jednorazowego odinstalowania — szczegóły w [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.pl.md#11-aktualizacja-aplikacji-z-github-releases).
 
 ## Pozostałe dokumenty
 
-- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — architektura rozwiązania, przepływ danych, kontrakt REST + przykłady JSON, aktualizacja playlist (biblioteka `All` + `.m3u8`), wbudowany odtwarzacz (Media3, drzewo Android Auto, historia, wyjście dźwięku), dopisywanie nowego `IDownloadProvider`.
-- [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md) — konfiguracja Xiaomi (Autostart, bateria **Bez ograniczeń**), sieć/Tailscale, bezpieczeństwo HTTP, playlisty `.m3u8` w odtwarzaczach (Poweramp, VLC, Musicolet), odtwarzanie w tle i Android Auto („Nieznane źródła”).
-- [`docs/TESTING_DEVICE.md`](docs/TESTING_DEVICE.md) — test na telefonie i w Android Auto: zapora Windows, Tailscale, checklisty (w tym aktualizacja playlist i wbudowany odtwarzacz) i tabele wyników.
-- [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) i [`LICENSE`](LICENSE) — licencje bibliotek oraz narzędzi zewnętrznych.
+- [`docs/ARCHITECTURE.pl.md`](docs/ARCHITECTURE.pl.md) — architektura rozwiązania, przepływ danych, kontrakt REST + przykłady JSON, aktualizacja playlist (biblioteka `All` + `.m3u8`), wbudowany odtwarzacz (Media3, drzewo Android Auto, historia, wyjście dźwięku), dopisywanie nowego `IDownloadProvider`.
+- [`docs/SETUP_XIAOMI.pl.md`](docs/SETUP_XIAOMI.pl.md) — konfiguracja Xiaomi (Autostart, bateria **Bez ograniczeń**), sieć/Tailscale, bezpieczeństwo HTTP, playlisty `.m3u8` w odtwarzaczach (Poweramp, VLC, Musicolet), odtwarzanie w tle i Android Auto („Nieznane źródła”).
+- [`docs/TESTING_DEVICE.pl.md`](docs/TESTING_DEVICE.pl.md) — test na telefonie i w Android Auto: zapora Windows, Tailscale, checklisty (w tym aktualizacja playlist i wbudowany odtwarzacz) i tabele wyników.
+- [`THIRD_PARTY_NOTICES.pl.md`](THIRD_PARTY_NOTICES.pl.md) i [`LICENSE`](LICENSE) — licencje bibliotek oraz narzędzi zewnętrznych.

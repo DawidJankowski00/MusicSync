@@ -1,54 +1,58 @@
-# Instalator MusicSync Server
+# MusicSync Server Installer
 
-`MusicSync-Server-Setup.exe` instaluje aplikację w zasobniku Windows (`MusicSyncServer.exe`) wraz z
-samodzielnym środowiskiem .NET, więc na komputerze nie trzeba instalować .NET SDK ani runtime.
+**English** | [Polski](README.pl.md)
 
-## Co robi instalator
+`MusicSync-Server-Setup.exe` installs the Windows tray app (`MusicSyncServer.exe`) together with a
+self-contained .NET runtime, so the computer does not need the .NET SDK or runtime.
 
-- kopiuje aplikację do `%ProgramFiles%\MusicSync Server` i dodaje skrót `MusicSync Server` w menu Start
-  (opcjonalnie na pulpicie),
-- dodaje reguły zapory tylko dla `MusicSyncServer.exe`: przychodzące TCP 5222 (API) i UDP 5223
-  (wyszukiwanie w sieci lokalnej), profile prywatny i publiczny, `LocalSubnet`,
-- ustawia autostart w `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` dla użytkownika, który
-  rozpoczął instalację, i uruchamia program po zakończeniu,
-- przy pierwszym uruchomieniu generuje klucz API w `%APPDATA%\MusicSync\appsettings.Local.json` i
-  wskazuje `%LOCALAPPDATA%\MusicSync\tools` jako katalog narzędzi. Istniejący klucz jest zachowywany
-  przy aktualizacji,
-- przy aktualizacji zamyka działającą aplikację przed podmianą plików i nie usuwa danych użytkownika,
-- przy odinstalowaniu usuwa reguły zapory i autostart, a następnie pyta, czy usunąć konfigurację oraz
-  pobrane pliki z `%APPDATA%\MusicSync` i `%LOCALAPPDATA%\MusicSync` (domyślnie zostawia dane).
+## What Setup Does
 
-## Budowanie lokalne
+- copies the app to `%ProgramFiles%\MusicSync Server` and adds a `MusicSync Server` shortcut to the Start menu
+  (optionally to the desktop),
+- adds firewall rules only for `MusicSyncServer.exe`: inbound TCP 5222 (API) and UDP 5223
+  (local network discovery), private and public profiles, `LocalSubnet`,
+- sets autostart in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` for the user who
+  started Setup, and starts the program when it finishes,
+- at the first run, generates an API key in `%APPDATA%\MusicSync\appsettings.Local.json` and
+  sets `%LOCALAPPDATA%\MusicSync\tools` as the tools folder. An existing key is kept
+  on upgrade,
+- on upgrade, closes the running app before replacing files and does not delete user data,
+- on uninstall, removes the firewall rules and autostart, then asks whether to delete the configuration and
+  the downloaded files in `%APPDATA%\MusicSync` and `%LOCALAPPDATA%\MusicSync` (keeps the data by default).
 
-Wymagania: .NET SDK 10 oraz Inno Setup 6 (`ISCC.exe` w PATH albo w domyślnym katalogu instalacji).
+Setup is in English, or in Polish on a Polish Windows.
+
+## Building Locally
+
+Requirements: .NET SDK 10 and Inno Setup 6 (`ISCC.exe` on PATH or in the default install folder).
 
 ```powershell
 .\installer\build-installer.ps1
 .\installer\build-installer.ps1 -Version 1.4.0
 ```
 
-Wynik: `installer\dist\MusicSync-Server-Setup.exe`. Skrypt publikuje `src/MusicSync.PcTray` jako
-`win-x64 --self-contained` i przekazuje wersję do Inno Setup.
+Output: `installer\dist\MusicSync-Server-Setup.exe`. The script publishes `src/MusicSync.PcTray` as
+`win-x64 --self-contained` and passes the version to Inno Setup.
 
-## Test ręczny (Windows Sandbox albo czysty profil)
+## Manual Test (Windows Sandbox or a Clean Profile)
 
-1. Zainstaluj `MusicSync-Server-Setup.exe` i sprawdź, czy otworzyło się okno konfiguracji z kluczem.
-2. Sprawdź reguły:
+1. Install `MusicSync-Server-Setup.exe` and check that the configuration window with the key opened.
+2. Check the rules:
 
    ```powershell
    Get-NetFirewallRule -DisplayName 'MusicSync Server*' |
        Format-Table DisplayName, Enabled, Profile, Direction, Action
    ```
 
-3. Sprawdź autostart:
+3. Check autostart:
 
    ```powershell
    Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Run' MusicSyncServer
    ```
 
-4. Zrestartuj komputer i sprawdź, czy ikona MusicSync Server działa w zasobniku.
-5. Odinstaluj program i sprawdź, czy reguły zapory oraz wpis autostartu zniknęły, a pytanie o dane
-   użytkownika działa.
+4. Restart the computer and check that the MusicSync Server icon is running in the tray.
+5. Uninstall the program and check that the firewall rules and the autostart entry are gone, and that the
+   question about user data works.
 
-Test ręczny nie jest wykonywany przez zwykłe `dotnet test`; nie wolno instalować programu w profilu
-właściciela tylko po to, żeby sprawdzić instalator. Używaj Windows Sandbox albo osobnego profilu.
+The manual test is not run by a plain `dotnet test`; do not install the program in the owner's
+profile just to check the installer. Use Windows Sandbox or a separate profile.

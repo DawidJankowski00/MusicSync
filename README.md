@@ -24,15 +24,15 @@ The server runs in the background as a **MusicSync Server** icon in the system t
 
 1. On the same **Releases** page, download **`MusicSync.apk`** on your phone and open it. Android will ask for permission to install apps from your browser or file manager — allow it and install.
 2. Open MusicSync and switch to the **Settings** tab (at the bottom).
-3. Tap **Find computer on network** (on current builds). After a few seconds, your PC's name and address appear. Tap it: the server address is filled in automatically and focus moves to the key box.
-4. Enter the **Access key** from the PC configuration window (uppercase letters and digits including hyphens) or scan the QR code if available in your build, then tap **Save**. Generated keys avoid ambiguous characters (`0`, `O`, `1`, `I`).
+3. Tap **Find computer on the network**. After a few seconds, your PC's name and address appear. Tap it: the server address is filled in automatically and focus moves to the key box.
+4. Enter the **Access key** from the PC configuration window (uppercase letters and digits including hyphens) or tap **Scan QR code** and scan the QR code from that window, then tap **Save**. Generated keys avoid ambiguous characters (`0`, `O`, `1`, `I`).
 5. Tap **Test connection**. A confirmation message means everything is ready.
 
 ![MusicSync phone settings screen](docs/images/phone-settings-find-computer.png)
 
 Now open Spotify, pick a playlist, album, or track → **Share → MusicSync**. Tracks are downloaded on your PC and transferred automatically to your phone.
 
-**Phone cannot find your PC?** Make sure both devices are on the same Wi-Fi network (not a guest network), your PC is powered on, and the MusicSync Server tray icon is running. More troubleshooting and manual / Tailscale setup: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md#32-telefon-nie-znajduje-komputera). On Xiaomi phones, also enable Autostart and **No restrictions** battery mode ([Section 2](docs/SETUP_XIAOMI.md#2-ustawienia-xiaomi-hyperos--miui--praca-w-tle)) so downloads are not interrupted when the screen turns off.
+**Phone cannot find your PC?** Make sure both devices are on the same Wi-Fi network (not a guest network), your PC is powered on, and the MusicSync Server tray icon is running. More troubleshooting and manual / Tailscale setup: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md#32-the-phone-cannot-find-the-computer). On Xiaomi phones, also enable Autostart and **No restrictions** battery mode ([Section 2](docs/SETUP_XIAOMI.md#2-xiaomi-settings-hyperos--miui--background-work)) so downloads are not interrupted when the screen turns off.
 
 The rest of this file is for advanced users: portable ZIP installation, building from source, and configuration reference.
 
@@ -41,8 +41,8 @@ The rest of this file is for advanced users: portable ZIP installation, building
 1. On your phone in Spotify, tap **Share → MusicSync** (or paste a playlist, album, or track link on the **Add playlist** tab).
 2. The phone sends an HTTP job request (`POST /api/jobs`) to your PC server over local LAN or Tailscale.
 3. The PC server downloads and converts tracks to tagged MP3s, and once ready the phone downloads each file, verifies its SHA-256 checksum, and saves it via `MediaStore` into `Music/MusicSync/{folder}` with automatic deduplication.
-4. **Playlists** stay synced ("live"): audio files are stored once in the shared library folder `Music/MusicSync/All`, while each playlist is a `Music/MusicSync/<Name>.m3u8` file. Tapping **Update playlists** fetches only newly added tracks and rewrites `.m3u8`; tracks removed from Spotify are dropped from `.m3u8` while staying in `All`. Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#aktualizacja-playlist-biblioteka-all-i-pliki-m3u8); players supporting `.m3u8`: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md).
-5. **Built-in player**: the **Player** tab (startup screen) lists playlists, recently played items, and search; plays offline in the background with media notification and lock-screen controls; lets you switch audio output (speaker, wired headphones, Bluetooth); and works in cars via **Android Auto** (after enabling Unknown Sources in Android Auto developer settings). No external player is required, though `.m3u8` files still work in external players. Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#odtwarzacz-media3-android-auto-wyjście-dźwięku); car setup: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md#44-android-auto).
+4. **Playlists** stay synced ("live"): audio files are stored once in the shared library folder `Music/MusicSync/All`, while each playlist is a `Music/MusicSync/<Name>.m3u8` file. Tapping **Update playlists** fetches only newly added tracks and rewrites `.m3u8`; tracks removed from Spotify are dropped from `.m3u8` while staying in `All`. Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#playlist-updates-all-library-and-m3u8-files); players supporting `.m3u8`: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md).
+5. **Built-in player**: the **Player** tab (startup screen) lists playlists, recently played items, and search; plays offline in the background with media notification and lock-screen controls; lets you switch audio output (speaker, wired headphones, Bluetooth); and works in cars via **Android Auto** (after enabling Unknown Sources in Android Auto developer settings). No external player is required, though `.m3u8` files still work in external players. Details: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md#player-media3-android-auto-audio-output); car setup: [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md#44-android-auto).
 6. **Tools auto-update**: the PC server updates `yt-dlp` and `spotDL` automatically once every 24 hours (`Tools:AutoUpdate`), waiting for active download jobs to finish. Manual updates triggered from the phone remain supported without duplicate runs.
 
 ## Requirements
@@ -168,7 +168,7 @@ dotnet test tests/MusicSync.Repository.Tests
 
 Automated GitHub Actions releases ([`.github/workflows/release.yml`](.github/workflows/release.yml)) trigger on `v*` tags (e.g. `v1.0.0`): building `MusicSync-Server-Setup.exe` (Inno Setup, [`installer/`](installer/README.md)), `PcServer-win-x64.zip` (verifying no leaked `appsettings.Local.json` or keys), signing `MusicSync.apk` from repository secrets, and generating `SHA256SUMS.txt`.
 
-The Android app checks GitHub Releases (in **Settings**, or optionally at most once per day on startup), downloads `MusicSync.apk`, verifies its SHA-256 checksum against `SHA256SUMS.txt`, and launches the Android package installer. Prerelease and suffixed tags (`v1.3.0-rc1`) are skipped. App data is preserved across updates signed with the same key; switching from a local debug build requires a one-time uninstall — details in [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md#11-aktualizacja-aplikacji-z-github-releases).
+The Android app checks GitHub Releases (in **Settings**, or optionally at most once per day on startup), downloads `MusicSync.apk`, verifies its SHA-256 checksum against `SHA256SUMS.txt`, and launches the Android package installer. Prerelease and suffixed tags (`v1.3.0-rc1`) are skipped. App data is preserved across updates signed with the same key; switching from a local debug build requires a one-time uninstall — details in [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md#11-updating-the-app-from-github-releases).
 
 ## Other Documentation
 
