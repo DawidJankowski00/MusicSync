@@ -193,7 +193,7 @@ in section 6 (items F1–F11).
       notification "MusicSync — playlists updated" with `Test A: +1, −0` arrives, and Settings shows
       the date of the last automatic update. No changes in Spotify — no notification.
       Faster (from the PC, phone in USB debugging mode): `adb shell cmd jobscheduler run -f
-      com.musicsync.app <id>` — the job id from `adb shell dumpsys jobscheduler | findstr musicsync`;
+      -n androidx.work.systemjobscheduler com.musicsync.app <id>` — the job id from `adb shell dumpsys jobscheduler | findstr musicsync`;
       if the job is not due yet, WorkManager skips it — then you have to wait.
 - [ ] **F11. Turning it off.** Turn the switch off: the message "Automatic update turned off…";
       after a change in Spotify there is no notification for a day. Turn it back on.
@@ -288,11 +288,13 @@ Fill in after the test; keep the header and add your own rows below the example 
 
 ### F Results — Playlist Updates
 
-One row per item and player. `Result`: OK / error / not tested. In `After update` (F8) write: by itself / after a refresh / after a new import.
+One row per item and player. `Result`: OK / error / not tested. In `After update` (F8) write: by itself / after a refresh.
 
 | Date | Phone / OS | Player (version) | Item | Result | After update | Android Auto | Notes |
 |------|------------|------------------|------|--------|--------------|--------------|-------|
 | *(example)* 2026-01-15 | Example Phone, Android 14 | VLC 3.5 | F1 new playlist | OK | — | — | Sample Playlist (3 tracks) saved to `All/` and `Sample Playlist.m3u8` |
+| 2026-12-14 | Phone, HyperOS | built-in player 1.3.1 | F10 automatic update | OK | by itself | — | Owner reports the automatic update works |
+| 2026-12-14 | Phone, HyperOS | built-in player 1.3.1 | F11 turning it off | OK | — | — | Owner reports it works |
 |      |            |                  |      |        |              |              |       |
 
 ### G Results — Built-in Player and Android Auto

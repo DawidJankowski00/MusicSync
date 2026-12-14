@@ -192,7 +192,7 @@ w części 6 (numery F1–F11).
       powiadomienie „MusicSync — playlisty zaktualizowane” z `Test A: +1, −0`, a w Ustawieniach jest
       data „Ostatnia automatyczna aktualizacja”. Bez zmian w Spotify — bez powiadomienia.
       Szybciej (z PC, telefon w trybie debugowania USB): `adb shell cmd jobscheduler run -f
-      com.musicsync.app <id>` — id zadania z `adb shell dumpsys jobscheduler | findstr musicsync`;
+      -n androidx.work.systemjobscheduler com.musicsync.app <id>` — id zadania z `adb shell dumpsys jobscheduler | findstr musicsync`;
       jeśli zadanie jeszcze nie jest należne, WorkManager je pominie — wtedy zostaje czekanie.
 - [ ] **F11. Wyłączenie.** Wyłącz włącznik: komunikat „Automatyczna aktualizacja wyłączona…”;
       po zmianie w Spotify przez dobę nie ma powiadomienia. Włącz z powrotem.
@@ -289,11 +289,13 @@ Wypełnij po teście; zachowaj nagłówek i dopisuj własne wiersze poniżej prz
 
 ### Wyniki F — aktualizacja playlist
 
-Jeden wiersz na punkt i odtwarzacz. `Wynik`: OK / błąd / nie testowano. W `Po aktualizacji` (F8) wpisz: sam / po odświeżeniu / po ponownym imporcie.
+Jeden wiersz na punkt i odtwarzacz. `Wynik`: OK / błąd / nie testowano. W `Po aktualizacji` (F8) wpisz: sam / po odświeżeniu.
 
 | Data | Telefon / system | Odtwarzacz (wersja) | Punkt | Wynik | Po aktualizacji | Android Auto | Uwagi |
 |------|------------------|---------------------|-------|-------|-----------------|--------------|-------|
 | *(przykład)* 2026-01-15 | Przykładowy telefon, Android 14 | VLC 3.5 | F1 nowa playlista | OK | — | — | Przykładowa playlista (3 utwory) zapisana do `All/` i `Przykładowa playlista.m3u8` |
+| 2026-12-14 | Telefon, HyperOS | wbudowany odtwarzacz 1.3.1 | F10 automatyczna aktualizacja | OK | sam | — | Właściciel potwierdza, że automatyczna aktualizacja działa |
+| 2026-12-14 | Telefon, HyperOS | wbudowany odtwarzacz 1.3.1 | F11 wyłączenie | OK | — | — | Właściciel potwierdza, że działa |
 |      |                  |                     |       |       |                 |              |       |
 
 ### Wyniki G — wbudowany odtwarzacz i Android Auto
