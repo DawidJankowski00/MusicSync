@@ -192,7 +192,7 @@ w części 6 (numery F1–F11).
       powiadomienie „MusicSync — playlisty zaktualizowane” z `Test A: +1, −0`, a w Ustawieniach jest
       data „Ostatnia automatyczna aktualizacja”. Bez zmian w Spotify — bez powiadomienia.
       Szybciej (z PC, telefon w trybie debugowania USB): `adb shell cmd jobscheduler run -f
-      com.musicsync.app <id>` — id zadania z `adb shell dumpsys jobscheduler | findstr musicsync`;
+      -n androidx.work.systemjobscheduler com.musicsync.app <id>` — id zadania z `adb shell dumpsys jobscheduler | findstr musicsync`;
       jeśli zadanie jeszcze nie jest należne, WorkManager je pominie — wtedy zostaje czekanie.
 - [ ] **F11. Wyłączenie.** Wyłącz włącznik: komunikat „Automatyczna aktualizacja wyłączona…”;
       po zmianie w Spotify przez dobę nie ma powiadomienia. Włącz z powrotem.
@@ -247,6 +247,58 @@ co poprzednia wersja). Wyniki zapisz w tabeli G w części 6 (numery G1–G12).
       Działa bez zasięgu (tryb samolotowy wyłącza też Bluetooth/Wi-Fi auta — wtedy wystarczy, że
       utwory grają bez danych mobilnych). Po odłączeniu auta telefon nie gra dalej z głośnika.
 
+### H. Aktualizacje aplikacji (z GitHub Releases)
+
+Potrzebne: telefon i PC na poprzednim wydaniu oraz nowsze wydanie opublikowane na GitHubie
+(tag `vX.Y.Z` uruchamia workflow wydania, który publikuje instalator, APK i `SHA256SUMS.txt`).
+Aplikacja na PC sprawdza aktualizacje od wersji 1.3.0; żeby przetestować aktualizację PC, zainstaluj
+najpierw instalator 1.3.0 i poczekaj na kolejne wydanie. Aplikacja na telefonie sprawdza od wersji 1.2.0.
+Wyniki wpisz w tabelę H w części 6 (punkty H1–H5).
+
+- [ ] **H1. Aktualizacja telefonu.** Telefon na starszej wersji: Ustawienia → **Aktualizacja aplikacji** →
+      **Sprawdź aktualizacje**: pojawia się „Pobierz i zainstaluj X.Y.Z”. Dotknij: widać postęp pobierania,
+      potem systemowe okno instalacji Androida (jeśli prosi, zezwól raz na instalowanie z MusicSync).
+      Po instalacji: Ustawienia pokazują „Zainstalowana wersja: X.Y.Z”; adres PC, klucz, playlisty
+      i biblioteka bez zmian.
+- [ ] **H2. Aktualizacja PC — oferta.** Aplikacja na PC na starszej wersji (zaraz po starcie albo zasobnik →
+      **Konfiguracja…** → **Aktualizacje** → **Sprawdź aktualizacje**): dymek „Dostępny MusicSync
+      Server X.Y.Z”, pozycja menu **Aktualizuj do X.Y.Z** i przycisk **Zainstaluj aktualizację X.Y.Z** w oknie
+      konfiguracji.
+- [ ] **H3. Aktualizacja PC — instalacja.** Kliknij **Aktualizuj do X.Y.Z** (albo dymek): Windows prosi
+      o uprawnienia administratora (UAC) — potwierdź. Ikona w zasobniku znika, instalator działa bez okien,
+      a po chwili aplikacja startuje ponownie z dymkiem „Działa teraz wersja X.Y.Z”. Okno konfiguracji
+      pokazuje ten sam port i klucz; telefon nadal się łączy (Ustawienia → **Testuj połączenie**). Wybór
+      autostartu w menu zasobnika bez zmian.
+- [ ] **H4. Odrzucony UAC.** Powtórz H3 przy otwartej ofercie (albo na innym PC) i wybierz **Nie** w oknie
+      UAC: nic się nie instaluje, aplikacja działa dalej i pokazuje „Aktualizację anulowano w oknie uprawnień administratora.”.
+- [ ] **H5. Brak sieci.** Wyłącz Wi-Fi / odłącz kabel sieciowy i sprawdź aktualizacje na obu urządzeniach:
+      telefon pokazuje „Nie udało się sprawdzić aktualizacji: brak połączenia z GitHub.”, PC pokazuje
+      „Brak połączenia z GitHubem: …”, oba w języku systemu. Bez awarii; po włączeniu sieci sprawdzanie
+      znowu działa.
+
+### I. Instalacja od zera na PC i połączenie telefonu bez konsoli
+
+Ten test przechodzi ścieżkę „Instalacja w 5 minut” z README tak, jak zrobiłaby to osoba
+nietechniczna: bez konsoli i bez skryptów. Wyniki wpisz w tabelę I w części 6 (punkty I1–I7).
+
+- [ ] **I1. Pobranie.** Z GitHub Releases pobierz `MusicSync-Server-Setup.exe` na PC
+      i `MusicSync.apk` na telefon.
+- [ ] **I2. Instalacja na PC i SmartScreen.** Uruchom instalator. Jeśli pojawi się SmartScreen („System
+      Windows ochronił ten komputer”), wystarczy **Więcej informacji** → sprawdzenie nazwy pliku →
+      **Uruchom mimo to**; potwierdź UAC; autostart jest domyślnie zaznaczony, instalacja kończy się bez błędu.
+- [ ] **I3. Okno konfiguracji i narzędzia bez konsoli.** Po instalacji otwiera się okno konfiguracji (bez
+      czarnego okna konsoli), w zasobniku jest ikona **MusicSync Server**, klucz dostępu jest wygenerowany,
+      lista adresów dla telefonu pokazuje adres w sieci lokalnej, a spotDL, yt-dlp i FFmpeg pobierają się
+      same do `%LOCALAPPDATA%\MusicSync\tools` (na końcu stan „gotowy”).
+- [ ] **I4. Restart PC.** Uruchom komputer ponownie. Po zalogowaniu do Windows serwer startuje sam
+      w zasobniku (bez okna konsoli) i odpowiada telefonowi.
+- [ ] **I5. APK i Znajdź komputer.** Zainstaluj APK na telefonie w tej samej sieci Wi-Fi, Ustawienia →
+      **Znajdź komputer w sieci**, dotknij znalezionego komputera: adres wpisuje się sam.
+- [ ] **I6. Klucz i Testuj połączenie.** Zeskanuj kod QR z okna konfiguracji (albo przepisz klucz),
+      **Zapisz** → **Testuj połączenie**: połączenie z serwerem działa, spotDL jest dostępny.
+- [ ] **I7. Playlista bez konsoli.** W Spotify udostępnij krótką playlistę → **MusicSync**. Utwory
+      pobierają się do `Music/MusicSync/All` z plikiem `.m3u8`, a wbudowany odtwarzacz je odtwarza.
+
 ## 6. Wyniki testu
 
 Wypełnij po teście; zachowaj nagłówek i dopisuj własne wiersze poniżej przykładowego. W `Uwagi` wpisz numer punktu, który nie zadziałał, i treść błędu.
@@ -260,11 +312,13 @@ Wypełnij po teście; zachowaj nagłówek i dopisuj własne wiersze poniżej prz
 
 ### Wyniki F — aktualizacja playlist
 
-Jeden wiersz na punkt i odtwarzacz. `Wynik`: OK / błąd / nie testowano. W `Po aktualizacji` (F8) wpisz: sam / po odświeżeniu / po ponownym imporcie.
+Jeden wiersz na punkt i odtwarzacz. `Wynik`: OK / błąd / nie testowano. W `Po aktualizacji` (F8) wpisz: sam / po odświeżeniu.
 
 | Data | Telefon / system | Odtwarzacz (wersja) | Punkt | Wynik | Po aktualizacji | Android Auto | Uwagi |
 |------|------------------|---------------------|-------|-------|-----------------|--------------|-------|
 | *(przykład)* 2026-01-15 | Przykładowy telefon, Android 14 | VLC 3.5 | F1 nowa playlista | OK | — | — | Przykładowa playlista (3 utwory) zapisana do `All/` i `Przykładowa playlista.m3u8` |
+| 2026-12-14 | Telefon, HyperOS | wbudowany odtwarzacz 1.3.1 | F10 automatyczna aktualizacja | OK | sam | — | Właściciel potwierdza, że automatyczna aktualizacja działa |
+| 2026-12-14 | Telefon, HyperOS | wbudowany odtwarzacz 1.3.1 | F11 wyłączenie | OK | — | — | Właściciel potwierdza, że działa |
 |      |                  |                     |       |       |                 |              |       |
 
 ### Wyniki G — wbudowany odtwarzacz i Android Auto
@@ -275,6 +329,39 @@ Jeden wiersz na punkt. `Wynik`: OK / błąd / nie testowano (z powodem). Błąd 
 |------|------------------|------------------|-------|-------|----------------|-------|
 | *(przykład)* 2026-01-15 | Przykładowy telefon, Android 14 | 1.0.0 | G1 start na Odtwarzaczu | OK | głośnik | Wyświetla Przykładową playlistę z okładką |
 |      |                  |                  |       |       |                |       |
+
+### Wyniki H — aktualizacje aplikacji
+
+Jeden wiersz na punkt i urządzenie. `Wynik`: OK / błąd / nie testowano (z powodem).
+
+| Data | Urządzenie / system | Z wersji | Do wersji | Punkt | Wynik | Uwagi |
+|------|---------------------|----------|-----------|-------|-------|-------|
+| *(przykład)* 2026-01-15 | Przykładowy telefon, Android 14 | 1.2.0 | 1.3.0 | H1 aktualizacja telefonu | OK | Ustawienia i playlisty bez zmian |
+| 2026-12-14 | Telefon, HyperOS | 1.1.0 | 1.3.1 | H1 aktualizacja telefonu | błąd | Pobrano i sprawdzono, potem Android „Nie zainstalowano aplikacji”. Prawdopodobna przyczyna: zainstalowana aplikacja podpisana innym kluczem (kompilacja lokalna). |
+| 2026-12-14 | Telefon, HyperOS | 1.3.x (APK z GitHuba) | 1.3.1 | H1 aktualizacja telefonu | OK | Po ponownej instalacji z APK z GitHuba aktualizacja z aplikacji się instaluje |
+| 2026-12-14 | PC, Windows 11 | 1.3.0 | 1.3.1 | H2 oferta na PC | OK | |
+| 2026-12-14 | PC, Windows 11 | 1.3.0 | 1.3.1 | H3 instalacja na PC | OK | Zaktualizowano, działa 1.3.1 |
+| 2026-12-14 | PC, Windows 11 | — | — | H4 odrzucony UAC | nie testowano | PC ma już najnowszą wersję; pokryte testami automatycznymi i próbą ręczną z lokalnym serwerem wydań |
+| 2026-12-14 | Telefon + PC | 1.3.1 | — | H5 brak sieci | OK | Czytelny komunikat po polsku na obu, po włączeniu sieci działa |
+
+### Wyniki języków — angielski i polski
+
+Telefon z przełączonym językiem systemu, aplikacja w zasobniku i instalator (`/LANG=english` dla angielskiego). `Wynik`: OK / błąd / nie testowano.
+
+| Data | Urządzenie / system | Wersja aplikacji | Język | Wynik | Uwagi |
+|------|---------------------|------------------|-------|-------|-------|
+| 2026-12-14 | Telefon, HyperOS | 1.3.1 | angielski i polski | OK | Zakładki, powiadomienia i Android Auto; brak nieprzetłumaczonych lub uciętych tekstów |
+| 2026-12-14 | PC, Windows 11 | 1.3.1 | angielski i polski | OK | Aplikacja w zasobniku i instalator; brak nieprzetłumaczonych lub uciętych tekstów |
+
+### Wyniki I — instalacja od zera i połączenie telefonu
+
+Jeden wiersz na punkt. `Wynik`: OK / błąd / nie testowano (z powodem).
+
+| Data | PC / telefon | Wydanie | Punkt | Wynik | Uwagi |
+|------|--------------|---------|-------|-------|-------|
+| 2026-12-14 | PC, Windows 11 / telefon, HyperOS | 1.3.0–1.3.1 | I1–I3 pobranie, instalacja, konfiguracja i narzędzia | OK | Czysta konfiguracja: serwer czekał na klucz, po zapisaniu klucza w oknie narzędzia pobrały się same |
+| 2026-12-14 | PC, Windows 11 | 1.3.1 | I4 restart i autostart | nie testowano | Właściciel tego nie zgłosił |
+| 2026-12-14 | telefon, HyperOS | 1.3.1 | I5–I7 APK, połączenie, playlista | OK | Telefon się połączył, pobrała się playlista z 49 utworami |
 
 ## 7. Rozwiązywanie problemów
 

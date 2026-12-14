@@ -193,7 +193,7 @@ in section 6 (items F1–F11).
       notification "MusicSync — playlists updated" with `Test A: +1, −0` arrives, and Settings shows
       the date of the last automatic update. No changes in Spotify — no notification.
       Faster (from the PC, phone in USB debugging mode): `adb shell cmd jobscheduler run -f
-      com.musicsync.app <id>` — the job id from `adb shell dumpsys jobscheduler | findstr musicsync`;
+      -n androidx.work.systemjobscheduler com.musicsync.app <id>` — the job id from `adb shell dumpsys jobscheduler | findstr musicsync`;
       if the job is not due yet, WorkManager skips it — then you have to wait.
 - [ ] **F11. Turning it off.** Turn the switch off: the message "Automatic update turned off…";
       after a change in Spotify there is no notification for a day. Turn it back on.
@@ -248,6 +248,56 @@ as the previous version). Record the results in table G in section 6 (items G1�
       Works without coverage (airplane mode also turns off the car's Bluetooth/Wi-Fi — then it is enough that
       the tracks play without mobile data). After disconnecting the car, the phone does not keep playing from the speaker.
 
+### H. App Updates (from GitHub Releases)
+
+Needed: the phone and the PC on the previous release, and a newer release published on GitHub
+(a `vX.Y.Z` tag starts the release workflow, which publishes the setup, the APK and `SHA256SUMS.txt`).
+The PC app checks for updates from version 1.3.0 on; to test the PC update, install the 1.3.0 setup
+first and wait for the next release. The phone app checks from version 1.2.0 on. Record the results in
+table H in section 6 (items H1–H5).
+
+- [ ] **H1. Phone update.** Phone on the older version: Settings → **App update** → **Check for updates**:
+      "Download and install X.Y.Z" appears. Tap it: the download progress shows, then the Android install
+      prompt (allow installing from MusicSync once if asked). After installing: Settings shows
+      "Installed version: X.Y.Z"; the PC address, the key, the playlists and the library are unchanged.
+- [ ] **H2. PC update — offer.** PC app on the older version (right after start, or tray → **Configuration…**
+      → **Updates** → **Check for updates**): a balloon "MusicSync Server X.Y.Z is available", the tray menu item
+      **Update to X.Y.Z** and the button **Install update X.Y.Z** in the configuration window.
+- [ ] **H3. PC update — install.** Click **Update to X.Y.Z** (or the balloon): Windows asks for administrator
+      rights (UAC) — confirm. The tray icon disappears, the installer runs without windows, and after a short
+      while the app starts again with the balloon "Now running version X.Y.Z". The configuration window
+      shows the same port and key; the phone still connects (Settings → **Test connection**). The autostart
+      choice in the tray menu is unchanged.
+- [ ] **H4. Declined UAC.** Repeat H3 with an offer still open (or on another PC) and choose **No** in the UAC
+      prompt: nothing is installed, the app keeps running and shows "The update was cancelled in the administrator prompt.".
+- [ ] **H5. No network.** Turn off Wi-Fi / unplug the network cable and check for updates on both devices:
+      the phone shows "Could not check for updates: no connection to GitHub.", the PC shows
+      "Could not reach GitHub: …", both in the system language. No crash; after turning the network back on,
+      the check works again.
+
+### I. Fresh Install on the PC and Phone Connection Without a Console
+
+This test follows the "Install in 5 minutes" path of the README as a non-technical user would: no
+console and no scripts. Record the results in table I in section 6 (items I1–I7).
+
+- [ ] **I1. Download.** From GitHub Releases, download `MusicSync-Server-Setup.exe` on the PC and
+      `MusicSync.apk` on the phone.
+- [ ] **I2. PC install and SmartScreen.** Run the setup. If SmartScreen appears ("Windows protected
+      your PC"), **More info** → check the file name → **Run anyway** is enough; confirm UAC; autostart is
+      ticked by default and the install ends without an error.
+- [ ] **I3. Configuration window and tools without a console.** After the install the configuration
+      window opens (no black console window), the tray has the **MusicSync Server** icon, an access key
+      is generated, the phone address list shows a LAN address, and spotDL, yt-dlp and FFmpeg download
+      by themselves to `%LOCALAPPDATA%\MusicSync\tools` (status "ready" in the end).
+- [ ] **I4. PC restart.** Restart the PC. After signing in to Windows the server starts by itself in the
+      tray (no console window) and answers the phone.
+- [ ] **I5. APK and Find computer.** Install the APK on a phone in the same Wi-Fi, Settings → **Find computer on
+      the network**, tap the PC found: the address fills in by itself.
+- [ ] **I6. Key and Test connection.** Scan the QR code from the configuration window (or type the key),
+      **Save** → **Test connection**: the server connection works and spotDL is available.
+- [ ] **I7. Playlist without a console.** In Spotify, share a short playlist → **MusicSync**. The tracks
+      download to `Music/MusicSync/All` with a `.m3u8`, and the built-in player plays them.
+
 ## 6. Test Results
 
 Fill in after the test; keep the header and add your own rows below the example row. In `Notes`, write the number of the item that did not work and the error text.
@@ -261,11 +311,13 @@ Fill in after the test; keep the header and add your own rows below the example 
 
 ### F Results — Playlist Updates
 
-One row per item and player. `Result`: OK / error / not tested. In `After update` (F8) write: by itself / after a refresh / after a new import.
+One row per item and player. `Result`: OK / error / not tested. In `After update` (F8) write: by itself / after a refresh.
 
 | Date | Phone / OS | Player (version) | Item | Result | After update | Android Auto | Notes |
 |------|------------|------------------|------|--------|--------------|--------------|-------|
 | *(example)* 2026-01-15 | Example Phone, Android 14 | VLC 3.5 | F1 new playlist | OK | — | — | Sample Playlist (3 tracks) saved to `All/` and `Sample Playlist.m3u8` |
+| 2026-12-14 | Phone, HyperOS | built-in player 1.3.1 | F10 automatic update | OK | by itself | — | Owner reports the automatic update works |
+| 2026-12-14 | Phone, HyperOS | built-in player 1.3.1 | F11 turning it off | OK | — | — | Owner reports it works |
 |      |            |                  |      |        |              |              |       |
 
 ### G Results — Built-in Player and Android Auto
@@ -276,6 +328,39 @@ One row per item. `Result`: OK / error / not tested (with the reason). Report an
 |------|------------|-------------|------|--------|--------------|-------|
 | *(example)* 2026-01-15 | Example Phone, Android 14 | 1.0.0 | G1 start on the Player | OK | speaker | Displays Sample Playlist with cover art |
 |      |            |             |      |        |              |       |
+
+### H Results — App Updates
+
+One row per item and device. `Result`: OK / error / not tested (with the reason).
+
+| Date | Device / OS | From version | To version | Item | Result | Notes |
+|------|-------------|--------------|------------|------|--------|-------|
+| *(example)* 2026-01-15 | Example Phone, Android 14 | 1.2.0 | 1.3.0 | H1 phone update | OK | Settings and playlists unchanged |
+| 2026-12-14 | Phone, HyperOS | 1.1.0 | 1.3.1 | H1 phone update | error | Downloaded and verified, then Android "App not installed". Probable cause: the installed app was signed with a different key (local build). |
+| 2026-12-14 | Phone, HyperOS | 1.3.x (GitHub APK) | 1.3.1 | H1 phone update | OK | After reinstalling from the GitHub APK, the in-app update installs |
+| 2026-12-14 | PC, Windows 11 | 1.3.0 | 1.3.1 | H2 PC offer | OK | |
+| 2026-12-14 | PC, Windows 11 | 1.3.0 | 1.3.1 | H3 PC install | OK | Updated and running 1.3.1 |
+| 2026-12-14 | PC, Windows 11 | — | — | H4 declined UAC | not tested | PC already on the newest version; covered by automated tests and a manual check with a local release server |
+| 2026-12-14 | Phone + PC | 1.3.1 | — | H5 no network | OK | Readable message in Polish on both, works again with the network |
+
+### Language Results — English and Polish
+
+Phone with the system language switched, the tray app and the installer (`/LANG=english` for English). `Result`: OK / error / not tested.
+
+| Date | Device / OS | App version | Language | Result | Notes |
+|------|-------------|-------------|----------|--------|-------|
+| 2026-12-14 | Phone, HyperOS | 1.3.1 | English and Polish | OK | Tabs, notifications and Android Auto; no untranslated or cut-off text reported |
+| 2026-12-14 | PC, Windows 11 | 1.3.1 | English and Polish | OK | Tray app and installer; no untranslated or cut-off text reported |
+
+### I Results — Fresh Install and Phone Connection
+
+One row per item. `Result`: OK / error / not tested (with the reason).
+
+| Date | PC / phone | Release | Item | Result | Notes |
+|------|------------|---------|------|--------|-------|
+| 2026-12-14 | PC, Windows 11 / phone, HyperOS | 1.3.0–1.3.1 | I1–I3 download, install, configuration and tools | OK | Fresh configuration: the server waited for a key, then the key was saved in the window and the tools downloaded by themselves |
+| 2026-12-14 | PC, Windows 11 | 1.3.1 | I4 restart and autostart | not tested | Not reported by the owner |
+| 2026-12-14 | phone, HyperOS | 1.3.1 | I5–I7 APK, connection, playlist | OK | The phone connected and a 49-track playlist downloaded |
 
 ## 7. Troubleshooting
 
