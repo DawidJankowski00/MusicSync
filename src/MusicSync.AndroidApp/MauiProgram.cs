@@ -143,7 +143,9 @@ public static class MauiProgram
 			services.GetRequiredService<MusicSync.AndroidApp.Services.Player.IPlaybackController>(),
 			services.GetRequiredService<MusicSync.AndroidApp.ViewModels.PlayerCovers>(),
 			RunOnMainThread));
-		builder.Services.AddSingleton<MusicSync.AndroidApp.Views.PlayerPage>();
+		// Pages are transient: a page belongs to one window, and leaving the app with Back destroys the window
+		// and its services (MS-87). State that must survive lives in the singleton view models.
+		builder.Services.AddTransient<MusicSync.AndroidApp.Views.PlayerPage>();
 		builder.Services.AddTransient<MusicSync.AndroidApp.Views.SearchPage>();
 		builder.Services.AddTransient<MusicSync.AndroidApp.Views.PlaylistDetailPage>();
 		builder.Services.AddTransient<MusicSync.AndroidApp.Views.NowPlayingPage>();
@@ -156,7 +158,7 @@ public static class MauiProgram
 			services.GetRequiredService<SyncOrchestratorOptions>(),
 			foregroundService: services.GetService<SharedSyncForegroundService>()?.Jobs));
 		builder.Services.AddSingleton<MainViewModel>();
-		builder.Services.AddSingleton<MainPage>();
+		builder.Services.AddTransient<MainPage>();
 
 #if DEBUG
 		builder.Logging.AddDebug();

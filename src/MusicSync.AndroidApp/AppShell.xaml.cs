@@ -3,8 +3,8 @@
 namespace MusicSync.AndroidApp;
 
 /// <summary>
-/// Główna powłoka nawigacyjna z dolnym paskiem trzech zakładek oraz przekierowaniem
-/// intencji „Udostępnij” ze Spotify do zakładki „Dodaj playlistę”.
+/// Main navigation shell with the bottom bar of three tabs; a Spotify "Share" intent opens the
+/// Add playlist tab.
 /// </summary>
 public partial class AppShell : Shell
 {
@@ -27,6 +27,28 @@ public partial class AppShell : Shell
     {
         base.OnAppearing();
         NavigateToAddPlaylistIfPending();
+    }
+
+    /// <summary>
+    /// Back with nothing left to close (a tab root) moves the app to the background instead of closing its
+    /// activity, like other music players. Closing the activity destroyed the window and its MAUI services, and
+    /// the next start crashed with ObjectDisposedException (MS-87). Playback goes on in the media service either way.
+    /// </summary>
+    protected override bool OnBackButtonPressed()
+    {
+        if (base.OnBackButtonPressed())
+        {
+            return true;
+        }
+
+#if ANDROID
+        if (Platform.CurrentActivity is { } activity)
+        {
+            activity.MoveTaskToBack(true);
+            return true;
+        }
+#endif
+        return false;
     }
 
     protected override void OnHandlerChanging(HandlerChangingEventArgs args)
@@ -78,7 +100,7 @@ public partial class AppShell : Shell
     {
         try
         {
-            // Nie zdejmujemy PendingUrl tutaj — zrobi to MainViewModel po otwarciu zakładki Dodaj playlistę.
+            // PendingUrl is not cleared here: MainViewModel does it once the Add playlist tab is open.
             await GoToAsync("//MainPage");
         }
         catch (Exception ex)
