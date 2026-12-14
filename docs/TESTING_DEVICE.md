@@ -320,6 +320,15 @@ One row per item and device. `Result`: OK / error / not tested (with the reason)
 | 2026-12-14 | PC, Windows 11 | — | — | H4 declined UAC | not tested | PC already on the newest version; covered by automated tests and a manual check with a local release server |
 | 2026-12-14 | Phone + PC | 1.3.1 | — | H5 no network | OK | Readable message in Polish on both, works again with the network |
 
+### Language Results — English and Polish
+
+Phone with the system language switched, the tray app and the installer (`/LANG=english` for English). `Result`: OK / error / not tested.
+
+| Date | Device / OS | App version | Language | Result | Notes |
+|------|-------------|-------------|----------|--------|-------|
+| 2026-12-14 | Phone, HyperOS | 1.3.1 | English and Polish | OK | Tabs, notifications and Android Auto; no untranslated or cut-off text reported |
+| 2026-12-14 | PC, Windows 11 | 1.3.1 | English and Polish | OK | Tray app and installer; no untranslated or cut-off text reported |
+
 ## 7. Troubleshooting
 
 | Symptom | Check |

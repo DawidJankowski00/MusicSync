@@ -321,6 +321,15 @@ Jeden wiersz na punkt i urządzenie. `Wynik`: OK / błąd / nie testowano (z pow
 | 2026-12-14 | PC, Windows 11 | — | — | H4 odrzucony UAC | nie testowano | PC ma już najnowszą wersję; pokryte testami automatycznymi i próbą ręczną z lokalnym serwerem wydań |
 | 2026-12-14 | Telefon + PC | 1.3.1 | — | H5 brak sieci | OK | Czytelny komunikat po polsku na obu, po włączeniu sieci działa |
 
+### Wyniki języków — angielski i polski
+
+Telefon z przełączonym językiem systemu, aplikacja w zasobniku i instalator (`/LANG=english` dla angielskiego). `Wynik`: OK / błąd / nie testowano.
+
+| Data | Urządzenie / system | Wersja aplikacji | Język | Wynik | Uwagi |
+|------|---------------------|------------------|-------|-------|-------|
+| 2026-12-14 | Telefon, HyperOS | 1.3.1 | angielski i polski | OK | Zakładki, powiadomienia i Android Auto; brak nieprzetłumaczonych lub uciętych tekstów |
+| 2026-12-14 | PC, Windows 11 | 1.3.1 | angielski i polski | OK | Aplikacja w zasobniku i instalator; brak nieprzetłumaczonych lub uciętych tekstów |
+
 ## 7. Rozwiązywanie problemów
 
 | Objaw | Sprawdź |
