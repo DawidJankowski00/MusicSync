@@ -246,6 +246,9 @@
             <CollectionView ItemsSource="{Binding Tracks}"
                             IsVisible="{Binding IsTracksFilter}"
                             SelectionMode="None">
+            <CollectionView.Footer>
+                <BoxView HeightRequest="16" Color="Transparent" />
+            </CollectionView.Footer>
                 <CollectionView.ItemTemplate>
                     <DataTemplate x:DataType="vm:PlayerTrackItem">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" Padding="0,5">

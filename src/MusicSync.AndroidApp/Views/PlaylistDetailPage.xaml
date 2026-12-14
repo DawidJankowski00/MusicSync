@@ -19,6 +19,9 @@
         <CollectionView ItemsSource="{Binding Tracks}"
                         IsVisible="{Binding IsFound}"
                         SelectionMode="None">
+            <CollectionView.Footer>
+                <BoxView HeightRequest="16" Color="Transparent" />
+            </CollectionView.Footer>
             <CollectionView.Header>
                 <VerticalStackLayout Spacing="14" Padding="16,8,16,12" x:DataType="vm:PlaylistDetailViewModel">
                     <views:CoverView Cover="{Binding Cover}"

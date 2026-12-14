@@ -8,8 +8,8 @@
              Title="{x:Static strings:Common.TabAddPlaylist}"
              BackgroundColor="{StaticResource PageBackground}">
 
-    <!-- Jedna przewijana strona: formularz, playlisty i zadania razem, bez zagnieżdżonych przewijań (MS-85).
-         Pasek bieżącego utworu ma własny wiersz pod treścią (MiniPlayerView.AttachTo), więc nic pod nim nie ginie. -->
+    <!-- One scrolling page: form, playlists and jobs together, no nested scrolls (MS-85).
+         The mini player has its own row below the content (MiniPlayerView.AttachTo), so nothing ends under it. -->
     <ScrollView>
         <VerticalStackLayout Padding="20,20,20,24" Spacing="10">
 
@@ -69,34 +69,34 @@
                    LineBreakMode="WordWrap" />
 
             <VerticalStackLayout BindableLayout.ItemsSource="{Binding Playlists}" Spacing="6">
-                    <BindableLayout.EmptyView>
-                        <Label Text="{x:Static strings:Sync.EmptyPlaylists}"
-                               TextColor="{StaticResource TextSecondary}"
-                               FontSize="13" />
-                    </BindableLayout.EmptyView>
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="vm:MainPlaylistItem">
-                            <Border BackgroundColor="{StaticResource Surface}"
-                                    Stroke="{StaticResource SurfaceBorder}"
-                                    StrokeShape="RoundRectangle 10"
-                                    Padding="12,10"
-                                    Margin="0,2">
-                                <VerticalStackLayout Spacing="2">
-                                    <Label Text="{Binding Name}"
-                                           FontAttributes="Bold"
-                                           LineBreakMode="TailTruncation" />
-                                    <Label Text="{Binding Details}"
-                                           TextColor="{StaticResource TextSecondary}"
-                                           FontSize="12" />
-                                    <Label Text="{Binding Problem}"
-                                           FontSize="12"
-                                           TextColor="{StaticResource ErrorText}"
-                                           IsVisible="{Binding HasProblem}"
-                                           LineBreakMode="WordWrap" />
-                                </VerticalStackLayout>
-                            </Border>
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
+                <BindableLayout.EmptyView>
+                    <Label Text="{x:Static strings:Sync.EmptyPlaylists}"
+                           TextColor="{StaticResource TextSecondary}"
+                           FontSize="13" />
+                </BindableLayout.EmptyView>
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MainPlaylistItem">
+                        <Border BackgroundColor="{StaticResource Surface}"
+                                Stroke="{StaticResource SurfaceBorder}"
+                                StrokeShape="RoundRectangle 10"
+                                Padding="12,10"
+                                Margin="0,2">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="{Binding Name}"
+                                       FontAttributes="Bold"
+                                       LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding Details}"
+                                       TextColor="{StaticResource TextSecondary}"
+                                       FontSize="12" />
+                                <Label Text="{Binding Problem}"
+                                       FontSize="12"
+                                       TextColor="{StaticResource ErrorText}"
+                                       IsVisible="{Binding HasProblem}"
+                                       LineBreakMode="WordWrap" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
             </VerticalStackLayout>
 
             <Label Text="{Binding UnassignedTracksText}"
