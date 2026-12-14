@@ -8,9 +8,10 @@
              Title="{x:Static strings:Common.TabAddPlaylist}"
              BackgroundColor="{StaticResource PageBackground}">
 
-    <Grid RowDefinitions="Auto,*" Padding="20" RowSpacing="12">
-
-        <VerticalStackLayout Grid.Row="0" Spacing="10">
+    <!-- One scrolling page: form, playlists and jobs together, no nested scrolls (MS-85).
+         The mini player has its own row below the content (MiniPlayerView.AttachTo), so nothing ends under it. -->
+    <ScrollView>
+        <VerticalStackLayout Padding="20,20,20,24" Spacing="10">
 
             <Label Text="{x:Static strings:Sync.SpotifyLinkLabel}" />
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
@@ -67,82 +68,76 @@
                    FontSize="13"
                    LineBreakMode="WordWrap" />
 
-            <!-- Keep many playlists from pushing the job list off-screen: independent height-capped scroll container. -->
-            <ScrollView MaximumHeightRequest="220">
-                <VerticalStackLayout BindableLayout.ItemsSource="{Binding Playlists}" Spacing="6">
-                    <BindableLayout.EmptyView>
-                        <Label Text="{x:Static strings:Sync.EmptyPlaylists}"
-                               TextColor="{StaticResource TextSecondary}"
-                               FontSize="13" />
-                    </BindableLayout.EmptyView>
-                    <BindableLayout.ItemTemplate>
-                        <DataTemplate x:DataType="vm:MainPlaylistItem">
-                            <Border BackgroundColor="{StaticResource Surface}"
-                                    Stroke="{StaticResource SurfaceBorder}"
-                                    StrokeShape="RoundRectangle 10"
-                                    Padding="12,10"
-                                    Margin="0,2">
-                                <VerticalStackLayout Spacing="2">
-                                    <Label Text="{Binding Name}"
-                                           FontAttributes="Bold"
-                                           LineBreakMode="TailTruncation" />
-                                    <Label Text="{Binding Details}"
-                                           TextColor="{StaticResource TextSecondary}"
-                                           FontSize="12" />
-                                    <Label Text="{Binding Problem}"
-                                           FontSize="12"
-                                           TextColor="{StaticResource ErrorText}"
-                                           IsVisible="{Binding HasProblem}"
-                                           LineBreakMode="WordWrap" />
-                                </VerticalStackLayout>
-                            </Border>
-                        </DataTemplate>
-                    </BindableLayout.ItemTemplate>
-                </VerticalStackLayout>
-            </ScrollView>
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Playlists}" Spacing="6">
+                <BindableLayout.EmptyView>
+                    <Label Text="{x:Static strings:Sync.EmptyPlaylists}"
+                           TextColor="{StaticResource TextSecondary}"
+                           FontSize="13" />
+                </BindableLayout.EmptyView>
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MainPlaylistItem">
+                        <Border BackgroundColor="{StaticResource Surface}"
+                                Stroke="{StaticResource SurfaceBorder}"
+                                StrokeShape="RoundRectangle 10"
+                                Padding="12,10"
+                                Margin="0,2">
+                            <VerticalStackLayout Spacing="2">
+                                <Label Text="{Binding Name}"
+                                       FontAttributes="Bold"
+                                       LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding Details}"
+                                       TextColor="{StaticResource TextSecondary}"
+                                       FontSize="12" />
+                                <Label Text="{Binding Problem}"
+                                       FontSize="12"
+                                       TextColor="{StaticResource ErrorText}"
+                                       IsVisible="{Binding HasProblem}"
+                                       LineBreakMode="WordWrap" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
 
             <Label Text="{Binding UnassignedTracksText}"
                    TextColor="{StaticResource TextSecondary}"
                    FontSize="12"
                    LineBreakMode="WordWrap" />
 
+            <BoxView HeightRequest="1" Color="{StaticResource SurfaceBorder}" Margin="0,6" />
+
+            <VerticalStackLayout BindableLayout.ItemsSource="{Binding Jobs}" Spacing="8">
+                <BindableLayout.EmptyView>
+                    <Label Text="{x:Static strings:Sync.EmptyJobs}"
+                           TextColor="{StaticResource TextSecondary}"
+                           HorizontalTextAlignment="Center"
+                           Margin="0,20" />
+                </BindableLayout.EmptyView>
+                <BindableLayout.ItemTemplate>
+                    <DataTemplate x:DataType="vm:MainJobItem">
+                        <Border BackgroundColor="{StaticResource Surface}"
+                                Stroke="{StaticResource SurfaceBorder}"
+                                StrokeShape="RoundRectangle 10"
+                                Padding="12,10">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="{Binding Title}"
+                                       FontAttributes="Bold"
+                                       LineBreakMode="TailTruncation" />
+                                <Label Text="{Binding Subtitle}"
+                                       TextColor="{StaticResource TextSecondary}"
+                                       FontSize="13" />
+                                <ProgressBar Progress="{Binding Progress}" />
+                                <Label Text="{Binding LastMessage}"
+                                       TextColor="{StaticResource TextSecondary}"
+                                       FontSize="12"
+                                       LineBreakMode="TailTruncation"
+                                       MaxLines="2" />
+                            </VerticalStackLayout>
+                        </Border>
+                    </DataTemplate>
+                </BindableLayout.ItemTemplate>
+            </VerticalStackLayout>
+
         </VerticalStackLayout>
-
-        <CollectionView Grid.Row="1"
-                        ItemsSource="{Binding Jobs}"
-                        SelectionMode="None">
-            <CollectionView.EmptyView>
-                <Label Text="{x:Static strings:Sync.EmptyJobs}"
-                       TextColor="{StaticResource TextSecondary}"
-                       HorizontalTextAlignment="Center"
-                       Margin="0,20" />
-            </CollectionView.EmptyView>
-            <CollectionView.ItemTemplate>
-                <DataTemplate x:DataType="vm:MainJobItem">
-                    <Border BackgroundColor="{StaticResource Surface}"
-                            Stroke="{StaticResource SurfaceBorder}"
-                            StrokeShape="RoundRectangle 10"
-                            Padding="12,10"
-                            Margin="0,4">
-                        <VerticalStackLayout Spacing="4">
-                            <Label Text="{Binding Title}"
-                                   FontAttributes="Bold"
-                                   LineBreakMode="TailTruncation" />
-                            <Label Text="{Binding Subtitle}"
-                                   TextColor="{StaticResource TextSecondary}"
-                                   FontSize="13" />
-                            <ProgressBar Progress="{Binding Progress}" />
-                            <Label Text="{Binding LastMessage}"
-                                   TextColor="{StaticResource TextSecondary}"
-                                   FontSize="12"
-                                   LineBreakMode="TailTruncation"
-                                   MaxLines="2" />
-                        </VerticalStackLayout>
-                    </Border>
-                </DataTemplate>
-            </CollectionView.ItemTemplate>
-        </CollectionView>
-
-    </Grid>
-
+    </ScrollView>
 </ContentPage>
