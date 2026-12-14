@@ -1,12 +1,13 @@
 using MusicSync.PcTray.Hosting;
 using MusicSync.PcTray.Resources;
+using MusicSync.PcTray.Updates;
 using MusicSync.PcTray.ViewModels;
 
 namespace MusicSync.PcTray.Forms;
 
 /// <summary>
 /// Simple PC server configuration window: access key, IPv4 addresses and pairing QR code for the phone,
-/// server/engine status, tool update button, port, autostart, and LAN discovery toggle.
+/// server/engine status, tool update button, port, autostart, LAN discovery toggle, and app updates.
 /// </summary>
 internal sealed class ConfigurationForm : Form
 {
@@ -42,18 +43,27 @@ internal sealed class ConfigurationForm : Form
     private readonly CheckBox _discoveryCheckBox;
     private readonly Label _globalWarningLabel;
 
+    private readonly UpdateCoordinator? _updates;
+    private readonly Label _versionLabel;
+    private readonly Label _updateStatusLabel;
+    private readonly CheckBox _autoCheckBox;
+    private readonly Button _checkUpdatesButton;
+    private readonly Button _installUpdateButton;
+
     private readonly Button _saveButton;
     private readonly Button _cancelButton;
 
     private bool _syncingFromViewModel;
+    private bool _installOffered;
     private bool _disposed;
     private string? _transientKeyNotice;
     private string? _transientAddressNotice;
     private string? _lastQrPayload;
 
-    public ConfigurationForm(ConfigurationViewModel viewModel)
+    public ConfigurationForm(ConfigurationViewModel viewModel, UpdateCoordinator? updates = null)
     {
         _viewModel = viewModel ?? throw new ArgumentNullException(nameof(viewModel));
+        _updates = updates;
 
         Text = TrayStrings.Get("Form_Title");
         Font = new Font("Segoe UI", 9.5f);
@@ -375,7 +385,58 @@ internal sealed class ConfigurationForm : Form
         settingsLayout.Controls.Add(_globalWarningLabel, 0, 3);
         settingsGroup.Controls.Add(settingsLayout);
 
-        // 5. Footer buttons
+        // 5. App updates (hidden when the window is opened without an update coordinator)
+        var updatesGroup = CreateGroup(TrayStrings.Get("Update_GroupTitle"));
+        var updatesLayout = CreateInnerTable();
+        _versionLabel = new Label
+        {
+            AutoSize = true,
+            Font = _boldFont,
+            Margin = new Padding(0, 2, 0, 4)
+        };
+        _updateStatusLabel = new Label
+        {
+            AutoSize = true,
+            MaximumSize = new Size(605, 0),
+            Margin = new Padding(0, 0, 0, 6)
+        };
+        var updateButtonsRow = new FlowLayoutPanel
+        {
+            AutoSize = true,
+            FlowDirection = FlowDirection.LeftToRight,
+            WrapContents = true,
+            Margin = new Padding(0, 0, 0, 4)
+        };
+        _checkUpdatesButton = new Button
+        {
+            Text = TrayStrings.Get("Update_CheckButton"),
+            AutoSize = true,
+            Padding = new Padding(8, 3, 8, 3),
+            Margin = new Padding(0, 0, 8, 0)
+        };
+        _installUpdateButton = new Button
+        {
+            Text = TrayStrings.Get("Update_InstallButton"),
+            AutoSize = true,
+            Padding = new Padding(8, 3, 8, 3),
+            Margin = new Padding(0)
+        };
+        updateButtonsRow.Controls.Add(_checkUpdatesButton);
+        updateButtonsRow.Controls.Add(_installUpdateButton);
+        _autoCheckBox = new CheckBox
+        {
+            Text = TrayStrings.Get("Update_AutoCheck"),
+            AutoSize = true,
+            Margin = new Padding(0, 2, 0, 0)
+        };
+        updatesLayout.Controls.Add(_versionLabel, 0, 0);
+        updatesLayout.Controls.Add(_updateStatusLabel, 0, 1);
+        updatesLayout.Controls.Add(updateButtonsRow, 0, 2);
+        updatesLayout.Controls.Add(_autoCheckBox, 0, 3);
+        updatesGroup.Controls.Add(updatesLayout);
+        updatesGroup.Visible = _updates is not null;
+
+        // 6. Footer buttons
         var footer = new TableLayoutPanel
         {
             Dock = DockStyle.Top,
@@ -418,7 +479,8 @@ internal sealed class ConfigurationForm : Form
         root.Controls.Add(keyGroup, 0, 1);
         root.Controls.Add(addressGroup, 0, 2);
         root.Controls.Add(settingsGroup, 0, 3);
-        root.Controls.Add(footer, 0, 4);
+        root.Controls.Add(updatesGroup, 0, 4);
+        root.Controls.Add(footer, 0, 5);
         Controls.Add(root);
 
         AcceptButton = _saveButton;
@@ -427,6 +489,7 @@ internal sealed class ConfigurationForm : Form
         WireEvents();
         _viewModel.Load();
         SyncFromViewModel();
+        WireUpdates();
     }
 
     public bool NeedsServerRestart { get; private set; }
@@ -434,6 +497,22 @@ internal sealed class ConfigurationForm : Form
     internal string? CurrentPairingUri => _lastQrPayload;
 
     internal bool HasQrImage => _qrPictureBox.Image is not null;
+
+    internal string UpdateVersionText => _versionLabel.Text;
+
+    internal string UpdateStatusText => _updateStatusLabel.Text;
+
+    internal bool UpdateAutoCheckChecked => _autoCheckBox.Checked;
+
+    internal bool CanCheckForUpdates => _checkUpdatesButton.Enabled;
+
+    internal bool CanInstallUpdate => _installOffered && _installUpdateButton.Enabled;
+
+    internal string InstallUpdateText => _installUpdateButton.Text;
+
+    internal Task ClickCheckForUpdatesAsync() => CheckForUpdatesAsync();
+
+    internal void SetUpdateAutoCheck(bool enabled) => _autoCheckBox.Checked = enabled;
 
     protected override void OnShown(EventArgs e)
     {
@@ -457,6 +536,12 @@ internal sealed class ConfigurationForm : Form
         {
             _disposed = true;
             _viewModel.StateChanged -= OnViewModelStateChanged;
+            if (_updates is not null)
+            {
+                _updates.StateChanged -= OnUpdateStateChanged;
+                _updates.InstallerStarted -= OnInstallerStarted;
+            }
+
             _lifetimeCts.Cancel();
             _lifetimeCts.Dispose();
             _boldFont.Dispose();
@@ -799,6 +884,127 @@ internal sealed class ConfigurationForm : Form
         NeedsServerRestart = result.NeedsServerRestart;
         DialogResult = DialogResult.OK;
         Close();
+    }
+
+    private void WireUpdates()
+    {
+        if (_updates is null)
+        {
+            return;
+        }
+
+        _autoCheckBox.Checked = _updates.AutoCheckEnabled;
+        _autoCheckBox.CheckedChanged += (_, _) =>
+        {
+            // Saved at once, apart from Save: the setting lives in Server:Updates, not in the server settings.
+            var error = _updates.SetAutoCheck(_autoCheckBox.Checked);
+            if (error is not null)
+            {
+                _updateStatusLabel.Text = TrayStrings.Format("Update_AutoCheckSaveError", error);
+                _updateStatusLabel.ForeColor = Color.Firebrick;
+            }
+        };
+        _checkUpdatesButton.Click += async (_, _) => await CheckForUpdatesAsync();
+        _installUpdateButton.Click += async (_, _) => await InstallUpdateAsync();
+        _updates.StateChanged += OnUpdateStateChanged;
+        _updates.InstallerStarted += OnInstallerStarted;
+        ApplyUpdateState(_updates.State);
+    }
+
+    private void OnUpdateStateChanged(UpdateState state)
+    {
+        if (_disposed || IsDisposed)
+        {
+            return;
+        }
+
+        if (InvokeRequired)
+        {
+            try
+            {
+                BeginInvoke(() => ApplyUpdateState(state));
+            }
+            catch (InvalidOperationException)
+            {
+                // The window is closing.
+            }
+        }
+        else
+        {
+            ApplyUpdateState(state);
+        }
+    }
+
+    private void ApplyUpdateState(UpdateState state)
+    {
+        if (_disposed || IsDisposed)
+        {
+            return;
+        }
+
+        var presentation = UpdatePresenter.Present(state);
+        _versionLabel.Text = presentation.VersionText;
+        _updateStatusLabel.Text = presentation.StatusText;
+        _updateStatusLabel.ForeColor = presentation.IsError ? Color.Firebrick : SystemColors.ControlText;
+        _checkUpdatesButton.Enabled = presentation.CanCheck;
+        _installOffered = state.AvailableRelease is not null;
+        _installUpdateButton.Visible = _installOffered;
+        _installUpdateButton.Enabled = presentation.CanInstall;
+        _installUpdateButton.Text = presentation.InstallButtonText;
+    }
+
+    private void OnInstallerStarted()
+    {
+        if (_disposed || IsDisposed)
+        {
+            return;
+        }
+
+        // The app closes for the installer; close this window without saving.
+        void CloseForInstall()
+        {
+            if (!IsDisposed)
+            {
+                DialogResult = DialogResult.Cancel;
+                Close();
+            }
+        }
+
+        if (InvokeRequired)
+        {
+            BeginInvoke(CloseForInstall);
+        }
+        else
+        {
+            CloseForInstall();
+        }
+    }
+
+    private async Task CheckForUpdatesAsync()
+    {
+        if (_updates is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _updates.CheckNowAsync(_lifetimeCts.Token);
+        }
+        catch (OperationCanceledException)
+        {
+        }
+    }
+
+    private async Task InstallUpdateAsync()
+    {
+        if (_updates is null)
+        {
+            return;
+        }
+
+        // Not tied to the window: closing it does not stop a download that the user started.
+        await _updates.InstallAsync();
     }
 
     private async Task RefreshDiagnosticsSafelyAsync()

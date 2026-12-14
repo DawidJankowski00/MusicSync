@@ -2,11 +2,13 @@ using System.Diagnostics;
 using Microsoft.Extensions.Logging;
 using MusicSync.PcTray.Hosting;
 using MusicSync.PcTray.Resources;
+using MusicSync.PcTray.Updates;
 
 namespace MusicSync.PcTray;
 
 /// <summary>
-/// System tray icon with menu: Configuration, Restart server, Start with Windows, Open logs folder, Exit.
+/// System tray icon with menu: Configuration, Restart server, Update to X.Y.Z (only when a newer version exists),
+/// Start with Windows, Open logs folder, Exit.
 /// Starts the server immediately on launch; status changes update the icon, tooltip, and balloon notifications.
 /// </summary>
 internal sealed class TrayApplicationContext : ApplicationContext
@@ -20,22 +22,27 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly NotifyIcon _notifyIcon;
     private readonly ToolStripMenuItem _autostartItem;
     private readonly ToolStripMenuItem _restartItem;
+    private readonly ToolStripMenuItem _updateItem;
+    private readonly UpdateCoordinator? _updates;
     private readonly Control _uiInvoker = new();
     private bool _configurationOpen;
     private bool _exiting;
+    private bool _updateBalloonShown;
 
     public TrayApplicationContext(
         ServerHostController controller,
         AutostartManager autostart,
         IConfigurationLauncher configuration,
         string logsDirectory,
-        ILogger logger)
+        ILogger logger,
+        UpdateCoordinator? updates = null)
     {
         _controller = controller;
         _autostart = autostart;
         _configuration = configuration;
         _logsDirectory = logsDirectory;
         _logger = logger;
+        _updates = updates;
 
         // Window handle used to marshal server thread events onto the UI thread.
         _uiInvoker.CreateControl();
@@ -46,9 +53,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
             CheckOnClick = false
         };
 
+        _updateItem = new ToolStripMenuItem(string.Empty, null, async (_, _) => await InstallUpdateAsync()) { Visible = false };
+
         var menu = new ContextMenuStrip();
         menu.Items.Add(new ToolStripMenuItem(TrayStrings.Get("TrayMenu_Configuration"), null, (_, _) => OpenConfiguration()) { Font = new Font(menu.Font, FontStyle.Bold) });
         menu.Items.Add(_restartItem);
+        menu.Items.Add(_updateItem);
         menu.Items.Add(new ToolStripSeparator());
         menu.Items.Add(_autostartItem);
         menu.Items.Add(new ToolStripMenuItem(TrayStrings.Get("TrayMenu_OpenLogs"), null, (_, _) => OpenLogsFolder()));
@@ -62,10 +72,28 @@ internal sealed class TrayApplicationContext : ApplicationContext
             Visible = true
         };
         _notifyIcon.DoubleClick += (_, _) => OpenConfiguration();
+        _notifyIcon.BalloonTipClicked += async (_, _) => await OnBalloonClickedAsync();
+        _notifyIcon.BalloonTipClosed += (_, _) => _updateBalloonShown = false;
 
         _controller.StatusChanged += OnStatusChanged;
         ApplyStatus(_controller.Status);
+
+        if (_updates is not null)
+        {
+            _updates.StateChanged += OnUpdateStateChanged;
+            _updates.UpdateFound += OnUpdateFound;
+            _updates.InstallerStarted += OnInstallerStarted;
+            ApplyUpdateState(_updates.State);
+        }
     }
+
+    /// <summary>After a silent update the installer starts the app with <c>--updated</c>: say which version runs now.</summary>
+    public void ShowUpdatedNotice(ReleaseVersion version) => RunOnUi(() =>
+        _notifyIcon.ShowBalloonTip(
+            5000,
+            TrayStrings.Get("TrayUpdatedTitle"),
+            TrayStrings.Format("TrayUpdatedText", version),
+            ToolTipIcon.Info));
 
     /// <summary>Starts the server after showing the tray icon (without blocking the UI thread).</summary>
     public async Task StartServerAsync()
@@ -96,6 +124,13 @@ internal sealed class TrayApplicationContext : ApplicationContext
         if (disposing)
         {
             _controller.StatusChanged -= OnStatusChanged;
+            if (_updates is not null)
+            {
+                _updates.StateChanged -= OnUpdateStateChanged;
+                _updates.UpdateFound -= OnUpdateFound;
+                _updates.InstallerStarted -= OnInstallerStarted;
+            }
+
             _notifyIcon.Visible = false;
             _notifyIcon.Dispose();
             _icons.Dispose();
@@ -106,6 +141,88 @@ internal sealed class TrayApplicationContext : ApplicationContext
     }
 
     private void OnStatusChanged(ServerHostStatus status) => RunOnUi(() => ApplyStatus(status));
+
+    private void OnUpdateStateChanged(UpdateState state) => RunOnUi(() => ApplyUpdateState(state));
+
+    private void ApplyUpdateState(UpdateState state)
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        var presentation = UpdatePresenter.Present(state);
+        _updateItem.Visible = presentation.MenuItemText is not null;
+        _updateItem.Text = presentation.MenuItemText ?? string.Empty;
+        _updateItem.Enabled = presentation.CanInstall;
+
+        // A failed download or install is reported once in a balloon; the window shows it as well.
+        if (state.Activity == UpdateActivity.Idle && (state.DownloadFailure is not null || state.InstallFailure is not null))
+        {
+            _updateBalloonShown = false;
+            _notifyIcon.ShowBalloonTip(8000, TrayStrings.Get("TrayUpdateFailedTitle"), presentation.StatusText, ToolTipIcon.Warning);
+        }
+    }
+
+    private void OnUpdateFound(ServerRelease release) => RunOnUi(() =>
+    {
+        if (_exiting)
+        {
+            return;
+        }
+
+        _updateBalloonShown = true;
+        _notifyIcon.ShowBalloonTip(
+            10000,
+            TrayStrings.Format("TrayUpdateAvailableTitle", release.Version),
+            TrayStrings.Format("TrayUpdateAvailableText", release.Version),
+            ToolTipIcon.Info);
+    });
+
+    private async Task OnBalloonClickedAsync()
+    {
+        if (_updateBalloonShown)
+        {
+            _updateBalloonShown = false;
+            await InstallUpdateAsync();
+        }
+    }
+
+    private async Task InstallUpdateAsync()
+    {
+        if (_updates is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _updates.InstallAsync();
+        }
+        catch (Exception ex)
+        {
+            _logger.LogError(ex, "Unexpected error installing the update.");
+        }
+    }
+
+    /// <summary>The installer runs and replaces the program files: stop the server and close the app.</summary>
+    private void OnInstallerStarted()
+    {
+        _logger.LogInformation("Update installer started; closing MusicSync Server.");
+
+        // Posted, so a configuration window that started the install closes first.
+        if (!_uiInvoker.IsDisposed)
+        {
+            try
+            {
+                _uiInvoker.BeginInvoke(async () => await ExitAsync());
+            }
+            catch (InvalidOperationException)
+            {
+                // Application is shutting down.
+            }
+        }
+    }
 
     private void ApplyStatus(ServerHostStatus status)
     {

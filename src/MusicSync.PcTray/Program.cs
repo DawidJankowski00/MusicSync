@@ -1,20 +1,27 @@
 using Microsoft.Extensions.Logging;
 using MusicSync.PcTray.Forms;
 using MusicSync.PcTray.Hosting;
+using MusicSync.PcServer.Configuration;
 using MusicSync.PcTray.Resources;
+using MusicSync.PcTray.Updates;
 
 namespace MusicSync.PcTray;
 
 /// <summary>
 /// MusicSync Server: system tray icon hosting the PC server in-process (no console window), logging to
-/// %LOCALAPPDATA%\MusicSync\logs. The <c>--autostart</c> argument indicates startup on Windows sign-in.
+/// %LOCALAPPDATA%\MusicSync\logs. The <c>--autostart</c> argument indicates startup on Windows sign-in;
+/// <c>--updated</c> indicates a start by the installer after an in-app update. Both start quietly (no message boxes).
 /// </summary>
 internal static class Program
 {
+    /// <summary>Passed by the installer when it starts the app again after a silent update (see MusicSyncServer.iss).</summary>
+    public const string UpdatedArgument = "--updated";
+
     [STAThread]
     private static int Main(string[] args)
     {
-        var startedByWindows = args.Contains(AutostartManager.AutostartArgument, StringComparer.OrdinalIgnoreCase);
+        var startedAfterUpdate = args.Contains(UpdatedArgument, StringComparer.OrdinalIgnoreCase);
+        var startedByWindows = startedAfterUpdate || args.Contains(AutostartManager.AutostartArgument, StringComparer.OrdinalIgnoreCase);
 
         using var instance = new SingleInstanceGuard();
         if (!instance.TryAcquire())
@@ -35,10 +42,11 @@ internal static class Program
 
         using var fileLog = new FileLoggerProvider(TrayPaths.LogsDirectory);
         var logger = fileLog.CreateLogger("MusicSync.PcTray");
+        var currentVersion = ReleaseVersion.FromAssembly(typeof(Program).Assembly);
         logger.LogInformation(
             "MusicSync Server {Version} started{How}.",
-            typeof(Program).Assembly.GetName().Version,
-            startedByWindows ? " automatically at sign-in" : string.Empty);
+            currentVersion,
+            startedAfterUpdate ? " after an update" : startedByWindows ? " automatically at sign-in" : string.Empty);
 
         Application.ThreadException += (_, e) => logger.LogError(e.Exception, "Unhandled UI error.");
         AppDomain.CurrentDomain.UnhandledException += (_, e) =>
@@ -46,22 +54,38 @@ internal static class Program
 
         ApplicationConfiguration.Initialize();
 
+        using var updateHttp = new HttpClient { Timeout = TimeSpan.FromMinutes(10) };
+        using var updateStop = new CancellationTokenSource();
         try
         {
+            var updates = CreateUpdates(updateHttp, currentVersion, logger);
             var controller = new ServerHostController(new WebServerInstanceFactory(fileLog), logger);
             var autostart = new AutostartManager(new RegistryRunKeyStore(), Environment.ProcessPath ?? Application.ExecutablePath);
 
             using var context = new TrayApplicationContext(
                 controller,
                 autostart,
-                new ConfigurationWindowLauncher(controller, autostart, logger),
+                new ConfigurationWindowLauncher(controller, autostart, logger, updates: updates.Coordinator),
                 TrayPaths.LogsDirectory,
-                logger);
+                logger,
+                updates.Coordinator);
 
             instance.StartListening(context.ShowFromSecondInstance);
             _ = context.StartServerAsync();
+            if (startedAfterUpdate)
+            {
+                context.ShowUpdatedNotice(currentVersion);
+            }
+
+            updates.Scheduler.Checked += result =>
+            {
+                logger.LogInformation("Update check: {Status} (running {Current}, latest {Latest}).", result.Status, result.Current, result.Release?.Version);
+                updates.Coordinator.ReportCheck(result);
+            };
+            _ = Task.Run(() => updates.Scheduler.RunAsync(updateStop.Token));
 
             Application.Run(context);
+            updateStop.Cancel();
         }
         catch (Exception ex)
         {
@@ -80,6 +104,28 @@ internal static class Program
 
         logger.LogInformation("MusicSync Server exited.");
         return 0;
+    }
+
+    private static (UpdateCoordinator Coordinator, ServerUpdateScheduler Scheduler) CreateUpdates(
+        HttpClient http,
+        ReleaseVersion currentVersion,
+        ILogger logger)
+    {
+        var endpoint = UpdateEndpoint.FromEnvironment();
+        if (endpoint.IsTest)
+        {
+            logger.LogWarning("Update checks use the test release server {ApiBase} ({Variable}).", endpoint.ApiBase, UpdateEndpoint.TestApiBaseVariable);
+        }
+
+        var checker = new ServerUpdateChecker(new GitHubServerReleaseClient(http, endpoint.ApiBase), currentVersion);
+        var settingsStore = ServerSettingsStore.CreateDefault();
+        var coordinator = new UpdateCoordinator(
+            checker,
+            new ServerUpdateDownloader(http, ServerUpdateDownloader.DefaultDirectory(), endpoint.TestOrigin),
+            new UpdateInstaller(new ShellProcessStarter(), Path.Combine(TrayPaths.LogsDirectory, "update-setup.log")),
+            settingsStore);
+        var scheduler = new ServerUpdateScheduler(checker, () => settingsStore.LoadUpdateSettings().AutoCheck);
+        return (coordinator, scheduler);
     }
 }
 

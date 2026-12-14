@@ -74,7 +74,13 @@ public sealed record UpdateDownloadResult(UpdateDownloadStatus Status, string? I
 /// release and the SHA-256 checksum from SHA256SUMS.txt. The file is written under a temporary name and gets its
 /// final name only after the checks, so a file that failed them never stays behind.
 /// </summary>
-public sealed class ServerUpdateDownloader
+/// <summary>Downloads and verifies a release installer (behind an interface for the update coordinator's tests).</summary>
+public interface IServerUpdateDownloader
+{
+    Task<UpdateDownloadResult> DownloadAsync(ServerRelease release, IProgress<double>? progress = null, CancellationToken cancellationToken = default);
+}
+
+public sealed class ServerUpdateDownloader : IServerUpdateDownloader
 {
     /// <summary>
     /// Hosts a release download may come from: the <c>browser_download_url</c> on github.com redirects to one of
@@ -92,9 +98,15 @@ public sealed class ServerUpdateDownloader
 
     private readonly HttpClient _http;
     private readonly string _directory;
+    private readonly Uri? _testOrigin;
 
-    public ServerUpdateDownloader(HttpClient http, string directory)
+    /// <param name="testOrigin">
+    /// Only for a manual test against a fake release server (<see cref="UpdateEndpoint"/>): one extra origin on this
+    /// computer (http or https on a loopback address) that downloads may also come from. Any other address is ignored.
+    /// </param>
+    public ServerUpdateDownloader(HttpClient http, string directory, Uri? testOrigin = null)
     {
+        _testOrigin = testOrigin is { IsAbsoluteUri: true, IsLoopback: true } ? testOrigin : null;
         _http = http ?? throw new ArgumentNullException(nameof(http));
         _directory = string.IsNullOrWhiteSpace(directory)
             ? throw new ArgumentException("Directory is required.", nameof(directory))
@@ -115,6 +127,11 @@ public sealed class ServerUpdateDownloader
         url.Scheme == Uri.UriSchemeHttps &&
         AllowedHosts.Contains(url.Host);
 
+    private bool IsAllowed(Uri? url) =>
+        IsAllowedDownloadUrl(url) ||
+        (_testOrigin is not null && url is { IsAbsoluteUri: true } &&
+         Uri.Compare(url, _testOrigin, UriComponents.SchemeAndServer, UriFormat.Unescaped, StringComparison.OrdinalIgnoreCase) == 0);
+
     public async Task<UpdateDownloadResult> DownloadAsync(
         ServerRelease release,
         IProgress<double>? progress = null,
@@ -124,7 +141,7 @@ public sealed class ServerUpdateDownloader
 
         foreach (var asset in new[] { release.Checksums, release.Installer })
         {
-            if (!IsAllowedDownloadUrl(asset.DownloadUrl))
+            if (!IsAllowed(asset.DownloadUrl))
             {
                 return new UpdateDownloadResult(UpdateDownloadStatus.HostNotAllowed, Detail: $"{asset.Name}: {asset.DownloadUrl}");
             }
@@ -216,7 +233,7 @@ public sealed class ServerUpdateDownloader
 
         // HttpClient follows redirects itself: the final address must be a GitHub download host as well.
         var finalUrl = response.RequestMessage?.RequestUri ?? url;
-        if (!IsAllowedDownloadUrl(finalUrl))
+        if (!IsAllowed(finalUrl))
         {
             response.Dispose();
             throw new DisallowedRedirectException($"Redirected to {finalUrl}.");
