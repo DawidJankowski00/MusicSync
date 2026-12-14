@@ -54,5 +54,5 @@ Wynik: `installer\dist\MusicSync-Server-Setup.exe`. Skrypt publikuje `src/MusicS
 5. Odinstaluj program i sprawdź, czy reguły zapory oraz wpis autostartu zniknęły, a pytanie o dane
    użytkownika działa.
 
-Test ręczny nie jest wykonywany przez zwykłe `dotnet test`; nie wolno instalować programu w profilu
-właściciela tylko po to, żeby sprawdzić instalator. Używaj Windows Sandbox albo osobnego profilu.
+Test ręczny nie jest wykonywany przez zwykłe `dotnet test`; nie instaluj programu na swoim głównym
+profilu użytkownika tylko po to, żeby sprawdzić instalator. Używaj Windows Sandbox albo osobnego profilu.

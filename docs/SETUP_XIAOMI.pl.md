@@ -137,7 +137,7 @@ Plik `.m3u8` jest zwykłym plikiem tekstowym (UTF-8) ze ścieżkami **względnym
 | **VLC** | Biblioteka → dodaj folder `Music/MusicSync` (lub cały `Music`). Pliki `.m3u8` widać w zakładce **Playlisty**; można też otworzyć plik `.m3u8` z przeglądarki folderów VLC. | Odświeżenie biblioteki (pociągnij w dół albo menu → Odśwież) wczytuje nowy skład. | Tak — playlisty i foldery w menu VLC w Android Auto. |
 | **Musicolet** (sprawdzone: 6.14.1, 2026-12-05) | Zakładka **Playlisty** → **Zewnętrzne listy odtwarzania** → w systemowym wyborze plików otwórz `Music/MusicSync/<Nazwa>.m3u8` → **Odtwarzaj**. Musicolet czyta ścieżki `All/…` z pliku (bez importu). Nie wybieraj „Dodaj do listy odtwarzania Musicoleta”, jeśli lista ma się aktualizować — to kopia. | Plik jest czytany przy każdym otwarciu, więc po aktualizacji wystarczy otworzyć go ponownie (zachowanie po aktualizacji niesprawdzone na telefonie). | Prawdopodobnie przez kolejkę / listy Musicolet — niesprawdzone w samochodzie. |
 
-Zachowanie odtwarzaczy zależy od ich wersji; wynik na telefonie właściciela jest zapisany w [TESTING_DEVICE.pl.md](TESTING_DEVICE.pl.md) (część F i tabela wyników). Jeśli Twój odtwarzacz zachowuje się inaczej, dopisz to tam.
+Zachowanie odtwarzaczy zależy od ich wersji; checklista testu oraz tabela wyników dla zewnętrznych odtwarzaczy znajdują się w [TESTING_DEVICE.pl.md](TESTING_DEVICE.pl.md) (część F i tabele wyników). Jeśli przetestujesz inny odtwarzacz, możesz zapisać wynik w tabeli.
 
 ### 4.4. Android Auto
 

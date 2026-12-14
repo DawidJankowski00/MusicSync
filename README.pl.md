@@ -2,7 +2,7 @@
 
 [English](README.md) | **Polski**
 
-Prywatna aplikacja do pobierania muzyki ze Spotify na komputerze PC z Windows (`MusicSync.PcServer`) i automatycznego zapisywania gotowych plików MP3 na telefonie z Androidem (`MusicSync.AndroidApp`) do folderu `Music/MusicSync/{folder}` przez `MediaStore` — gotowych do odtwarzania offline w samochodzie przez Android Auto.
+Narzędzie self-hosted do użytku osobistego do pobierania muzyki ze Spotify na komputerze PC z Windows (`MusicSync.PcServer`) i automatycznego zapisywania gotowych plików MP3 na telefonie z Androidem (`MusicSync.AndroidApp`) do folderu `Music/MusicSync/{folder}` przez `MediaStore` — gotowych do odtwarzania offline w samochodzie przez Android Auto.
 
 ## Instalacja w 5 minut
 
@@ -154,6 +154,12 @@ Najważniejsze pola:
 | Ograniczenie tempa (rate limit) | Obsługiwane po stronie spotDL / yt-dlp | Wbudowany `RateLimiter`: pojedyncze utwory z losowym odstępem `MinDelaySeconds`–`MaxDelaySeconds` (domyślnie `3–8 s`, bez równoległego spamu) |
 | Dostępność w aplikacji | Zawsze dostępny w UI jako domyślny; stan zgłaszany przez `spotDlAvailable` w `GET /api/health` | Przełącznik **Spotify Direct zamiast spotDL** w aplikacji aktywuje się tylko wtedy, gdy `GET /api/health` zwróci `"spotifyDirectAvailable": true` |
 
+## Źródła muzyki i nota prawna
+
+- **Źródła muzyki:** Silnik 1 (`spotDl`, domyślny) pobiera metadane ze Spotify i wyszukuje pasujący dźwięk na **YouTube** (`yt-dlp` + `FFmpeg`), bez bezpośredniego pobierania strumienia ze Spotify. Silnik 2 (`spotifyDirect`, opcjonalny, np. Zotify / `librespot`) pobiera bezpośrednio z własnego konta Spotify użytkownika, czego regulamin Spotify może zabraniać i co grozi ograniczeniem lub blokadą konta.
+- **Przeznaczenie i brak powiązań:** MusicSync służy wyłącznie do użytku osobistego z muzyką, do której pobrania lub archiwizacji użytkownik ma prawo. MusicSync nie jest powiązany ze Spotify ani YouTube i nie jest przez nie wspierany ani zatwierdzony.
+- **Odpowiedzialność użytkownika:** Użytkownicy ponoszą odpowiedzialność za swoje działania i ich ewentualne konsekwencje prawne. Ten projekt nie wspiera nieuprawnionego pobierania materiałów chronionych prawem autorskim i nie ponosi odpowiedzialności za działania użytkowników.
+
 ## Testy i wydania CI
 
 Uruchomienie testów po stronie .NET (bez potrzeby budowania APK):
@@ -176,3 +182,9 @@ Aplikacja na telefonie sama sprawdza najnowsze wydanie (**Ustawienia → Aktuali
 - [`docs/SETUP_XIAOMI.pl.md`](docs/SETUP_XIAOMI.pl.md) — konfiguracja Xiaomi (Autostart, bateria **Bez ograniczeń**), sieć/Tailscale, bezpieczeństwo HTTP, playlisty `.m3u8` w odtwarzaczach (Poweramp, VLC, Musicolet), odtwarzanie w tle i Android Auto („Nieznane źródła”).
 - [`docs/TESTING_DEVICE.pl.md`](docs/TESTING_DEVICE.pl.md) — test na telefonie i w Android Auto: zapora Windows, Tailscale, checklisty (w tym aktualizacja playlist i wbudowany odtwarzacz) i tabele wyników.
 - [`THIRD_PARTY_NOTICES.pl.md`](THIRD_PARTY_NOTICES.pl.md) i [`LICENSE`](LICENSE) — licencje bibliotek oraz narzędzi zewnętrznych.
+- [`SECURITY.md`](SECURITY.md) — zgłaszanie podatności oraz model zagrożeń i bezpieczeństwa *(po angielsku)*.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — środowisko programistyczne, uruchamianie testów, konwencje językowe i pull requesty *(po angielsku)*.
+
+## Licencja
+
+Ten projekt jest udostępniany na licencji [MIT](LICENSE).
