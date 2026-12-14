@@ -276,6 +276,29 @@ Wyniki wpisz w tabelę H w części 6 (punkty H1–H5).
       „Brak połączenia z GitHubem: …”, oba w języku systemu. Bez awarii; po włączeniu sieci sprawdzanie
       znowu działa.
 
+### I. Instalacja od zera na PC i połączenie telefonu bez konsoli
+
+Ten test przechodzi ścieżkę „Instalacja w 5 minut” z README tak, jak zrobiłaby to osoba
+nietechniczna: bez konsoli i bez skryptów. Wyniki wpisz w tabelę I w części 6 (punkty I1–I7).
+
+- [ ] **I1. Pobranie.** Z GitHub Releases pobierz `MusicSync-Server-Setup.exe` na PC
+      i `MusicSync.apk` na telefon.
+- [ ] **I2. Instalacja na PC i SmartScreen.** Uruchom instalator. Jeśli pojawi się SmartScreen („System
+      Windows ochronił ten komputer”), wystarczy **Więcej informacji** → sprawdzenie nazwy pliku →
+      **Uruchom mimo to**; potwierdź UAC; autostart jest domyślnie zaznaczony, instalacja kończy się bez błędu.
+- [ ] **I3. Okno konfiguracji i narzędzia bez konsoli.** Po instalacji otwiera się okno konfiguracji (bez
+      czarnego okna konsoli), w zasobniku jest ikona **MusicSync Server**, klucz dostępu jest wygenerowany,
+      lista adresów dla telefonu pokazuje adres w sieci lokalnej, a spotDL, yt-dlp i FFmpeg pobierają się
+      same do `%LOCALAPPDATA%\MusicSync\tools` (na końcu stan „gotowy”).
+- [ ] **I4. Restart PC.** Uruchom komputer ponownie. Po zalogowaniu do Windows serwer startuje sam
+      w zasobniku (bez okna konsoli) i odpowiada telefonowi.
+- [ ] **I5. APK i Znajdź komputer.** Zainstaluj APK na telefonie w tej samej sieci Wi-Fi, Ustawienia →
+      **Znajdź komputer w sieci**, dotknij znalezionego komputera: adres wpisuje się sam.
+- [ ] **I6. Klucz i Testuj połączenie.** Zeskanuj kod QR z okna konfiguracji (albo przepisz klucz),
+      **Zapisz** → **Testuj połączenie**: połączenie z serwerem działa, spotDL jest dostępny.
+- [ ] **I7. Playlista bez konsoli.** W Spotify udostępnij krótką playlistę → **MusicSync**. Utwory
+      pobierają się do `Music/MusicSync/All` z plikiem `.m3u8`, a wbudowany odtwarzacz je odtwarza.
+
 ## 6. Wyniki testu
 
 Wypełnij po teście; zachowaj nagłówek i dopisuj własne wiersze poniżej przykładowego. W `Uwagi` wpisz numer punktu, który nie zadziałał, i treść błędu.
@@ -329,6 +352,16 @@ Telefon z przełączonym językiem systemu, aplikacja w zasobniku i instalator (
 |------|---------------------|------------------|-------|-------|-------|
 | 2026-12-14 | Telefon, HyperOS | 1.3.1 | angielski i polski | OK | Zakładki, powiadomienia i Android Auto; brak nieprzetłumaczonych lub uciętych tekstów |
 | 2026-12-14 | PC, Windows 11 | 1.3.1 | angielski i polski | OK | Aplikacja w zasobniku i instalator; brak nieprzetłumaczonych lub uciętych tekstów |
+
+### Wyniki I — instalacja od zera i połączenie telefonu
+
+Jeden wiersz na punkt. `Wynik`: OK / błąd / nie testowano (z powodem).
+
+| Data | PC / telefon | Wydanie | Punkt | Wynik | Uwagi |
+|------|--------------|---------|-------|-------|-------|
+| 2026-12-14 | PC, Windows 11 / telefon, HyperOS | 1.3.0–1.3.1 | I1–I3 pobranie, instalacja, konfiguracja i narzędzia | OK | Czysta konfiguracja: serwer czekał na klucz, po zapisaniu klucza w oknie narzędzia pobrały się same |
+| 2026-12-14 | PC, Windows 11 | 1.3.1 | I4 restart i autostart | nie testowano | Właściciel tego nie zgłosił |
+| 2026-12-14 | telefon, HyperOS | 1.3.1 | I5–I7 APK, połączenie, playlista | OK | Telefon się połączył, pobrała się playlista z 49 utworami |
 
 ## 7. Rozwiązywanie problemów
 

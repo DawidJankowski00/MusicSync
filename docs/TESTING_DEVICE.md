@@ -275,6 +275,29 @@ table H in section 6 (items H1–H5).
       "Could not reach GitHub: …", both in the system language. No crash; after turning the network back on,
       the check works again.
 
+### I. Fresh Install on the PC and Phone Connection Without a Console
+
+This test follows the "Install in 5 minutes" path of the README as a non-technical user would: no
+console and no scripts. Record the results in table I in section 6 (items I1–I7).
+
+- [ ] **I1. Download.** From GitHub Releases, download `MusicSync-Server-Setup.exe` on the PC and
+      `MusicSync.apk` on the phone.
+- [ ] **I2. PC install and SmartScreen.** Run the setup. If SmartScreen appears ("Windows protected
+      your PC"), **More info** → check the file name → **Run anyway** is enough; confirm UAC; autostart is
+      ticked by default and the install ends without an error.
+- [ ] **I3. Configuration window and tools without a console.** After the install the configuration
+      window opens (no black console window), the tray has the **MusicSync Server** icon, an access key
+      is generated, the phone address list shows a LAN address, and spotDL, yt-dlp and FFmpeg download
+      by themselves to `%LOCALAPPDATA%\MusicSync\tools` (status "ready" in the end).
+- [ ] **I4. PC restart.** Restart the PC. After signing in to Windows the server starts by itself in the
+      tray (no console window) and answers the phone.
+- [ ] **I5. APK and Find computer.** Install the APK on a phone in the same Wi-Fi, Settings → **Find computer on
+      the network**, tap the PC found: the address fills in by itself.
+- [ ] **I6. Key and Test connection.** Scan the QR code from the configuration window (or type the key),
+      **Save** → **Test connection**: the server connection works and spotDL is available.
+- [ ] **I7. Playlist without a console.** In Spotify, share a short playlist → **MusicSync**. The tracks
+      download to `Music/MusicSync/All` with a `.m3u8`, and the built-in player plays them.
+
 ## 6. Test Results
 
 Fill in after the test; keep the header and add your own rows below the example row. In `Notes`, write the number of the item that did not work and the error text.
@@ -328,6 +351,16 @@ Phone with the system language switched, the tray app and the installer (`/LANG=
 |------|-------------|-------------|----------|--------|-------|
 | 2026-12-14 | Phone, HyperOS | 1.3.1 | English and Polish | OK | Tabs, notifications and Android Auto; no untranslated or cut-off text reported |
 | 2026-12-14 | PC, Windows 11 | 1.3.1 | English and Polish | OK | Tray app and installer; no untranslated or cut-off text reported |
+
+### I Results — Fresh Install and Phone Connection
+
+One row per item. `Result`: OK / error / not tested (with the reason).
+
+| Date | PC / phone | Release | Item | Result | Notes |
+|------|------------|---------|------|--------|-------|
+| 2026-12-14 | PC, Windows 11 / phone, HyperOS | 1.3.0–1.3.1 | I1–I3 download, install, configuration and tools | OK | Fresh configuration: the server waited for a key, then the key was saved in the window and the tools downloaded by themselves |
+| 2026-12-14 | PC, Windows 11 | 1.3.1 | I4 restart and autostart | not tested | Not reported by the owner |
+| 2026-12-14 | phone, HyperOS | 1.3.1 | I5–I7 APK, connection, playlist | OK | The phone connected and a 49-track playlist downloaded |
 
 ## 7. Troubleshooting
 
