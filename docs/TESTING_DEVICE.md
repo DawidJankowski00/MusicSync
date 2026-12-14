@@ -311,7 +311,12 @@ One row per item and device. `Result`: OK / error / not tested (with the reason)
 | Date | Device / OS | From version | To version | Item | Result | Notes |
 |------|-------------|--------------|------------|------|--------|-------|
 | *(example)* 2026-01-15 | Example Phone, Android 14 | 1.2.0 | 1.3.0 | H1 phone update | OK | Settings and playlists unchanged |
-|      |             |              |            |      |        |       |
+| 2026-12-14 | Phone, HyperOS | 1.1.0 | 1.3.1 | H1 phone update | error | Downloaded and verified, then Android "App not installed". Probable cause: the installed app was signed with a different key (local build). |
+| 2026-12-14 | Phone, HyperOS | 1.3.x (GitHub APK) | 1.3.1 | H1 phone update | OK | After reinstalling from the GitHub APK, the in-app update installs |
+| 2026-12-14 | PC, Windows 11 | 1.3.0 | 1.3.1 | H2 PC offer | OK | |
+| 2026-12-14 | PC, Windows 11 | 1.3.0 | 1.3.1 | H3 PC install | OK | Updated and running 1.3.1 |
+| 2026-12-14 | PC, Windows 11 | — | — | H4 declined UAC | not tested | PC already on the newest version; covered by automated tests and a manual check with a local release server |
+| 2026-12-14 | Phone + PC | 1.3.1 | — | H5 no network | OK | Readable message in Polish on both, works again with the network |
 
 ## 7. Troubleshooting
 

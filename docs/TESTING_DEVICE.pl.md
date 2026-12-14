@@ -312,7 +312,12 @@ Jeden wiersz na punkt i urządzenie. `Wynik`: OK / błąd / nie testowano (z pow
 | Data | Urządzenie / system | Z wersji | Do wersji | Punkt | Wynik | Uwagi |
 |------|---------------------|----------|-----------|-------|-------|-------|
 | *(przykład)* 2026-01-15 | Przykładowy telefon, Android 14 | 1.2.0 | 1.3.0 | H1 aktualizacja telefonu | OK | Ustawienia i playlisty bez zmian |
-|      |                     |          |           |       |       |       |
+| 2026-12-14 | Telefon, HyperOS | 1.1.0 | 1.3.1 | H1 aktualizacja telefonu | błąd | Pobrano i sprawdzono, potem Android „Nie zainstalowano aplikacji”. Prawdopodobna przyczyna: zainstalowana aplikacja podpisana innym kluczem (kompilacja lokalna). |
+| 2026-12-14 | Telefon, HyperOS | 1.3.x (APK z GitHuba) | 1.3.1 | H1 aktualizacja telefonu | OK | Po ponownej instalacji z APK z GitHuba aktualizacja z aplikacji się instaluje |
+| 2026-12-14 | PC, Windows 11 | 1.3.0 | 1.3.1 | H2 oferta na PC | OK | |
+| 2026-12-14 | PC, Windows 11 | 1.3.0 | 1.3.1 | H3 instalacja na PC | OK | Zaktualizowano, działa 1.3.1 |
+| 2026-12-14 | PC, Windows 11 | — | — | H4 odrzucony UAC | nie testowano | PC ma już najnowszą wersję; pokryte testami automatycznymi i próbą ręczną z lokalnym serwerem wydań |
+| 2026-12-14 | Telefon + PC | 1.3.1 | — | H5 brak sieci | OK | Czytelny komunikat po polsku na obu, po włączeniu sieci działa |
 
 ## 7. Rozwiązywanie problemów
 
