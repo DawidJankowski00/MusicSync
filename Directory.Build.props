@@ -1,7 +1,7 @@
 <Project>
-  <!-- Wspólne ustawienia wszystkich projektów MusicSync. -->
+  <!-- Shared settings for all MusicSync projects. -->
   <PropertyGroup>
-    <!-- Jedna wersja .NET dla całego rozwiązania; aplikacja mobilna używa $(MusicSyncTargetFramework)-android. -->
+    <!-- Single .NET version for the whole solution; the mobile app uses $(MusicSyncTargetFramework)-android. -->
     <MusicSyncTargetFramework>net10.0</MusicSyncTargetFramework>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

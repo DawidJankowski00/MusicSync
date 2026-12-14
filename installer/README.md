@@ -54,5 +54,5 @@ Output: `installer\dist\MusicSync-Server-Setup.exe`. The script publishes `src/M
 5. Uninstall the program and check that the firewall rules and the autostart entry are gone, and that the
    question about user data works.
 
-The manual test is not run by a plain `dotnet test`; do not install the program in the owner's
+The manual test is not run by a plain `dotnet test`; do not install the program in your primary user
 profile just to check the installer. Use Windows Sandbox or a separate profile.

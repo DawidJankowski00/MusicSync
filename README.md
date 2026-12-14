@@ -2,7 +2,7 @@
 
 **English** | [Polski](README.pl.md)
 
-A private app for downloading music from Spotify on a Windows PC (`MusicSync.PcServer`) and automatically saving ready-to-play MP3 files to an Android phone (`MusicSync.AndroidApp`) under `Music/MusicSync/{folder}` via `MediaStore` — ready for offline playback in your car via Android Auto.
+A self-hosted personal tool for downloading music from Spotify on a Windows PC (`MusicSync.PcServer`) and automatically saving ready-to-play MP3 files to an Android phone (`MusicSync.AndroidApp`) under `Music/MusicSync/{folder}` via `MediaStore` — ready for offline playback in your car via Android Auto.
 
 ## 5-Minute Install
 
@@ -152,7 +152,13 @@ Key settings:
 | Audio source | Spotify metadata, audio from YouTube via `yt-dlp` + `FFmpeg` MP3 conversion (ID3 tagged) | Direct stream via a `librespot`-based client (e.g. Zotify) |
 | Required setup | `spotdl`, `yt-dlp`, `ffmpeg` in `tools/` or `PATH` | Valid `SpotifyDirect:ExecutablePath` and existing `SpotifyDirect:CredentialsPath` in `appsettings.Local.json` |
 | Rate limiting | Handled by spotDL / yt-dlp | Built-in `RateLimiter`: sequential downloads with randomized `MinDelaySeconds`–`MaxDelaySeconds` delay (default `3–8 s`) |
-| App availability | Always available in UI as default; reported via `spotDlAvailable` in `GET /api/health` | App toggle enabled only when `GET /api/health` returns `"spotifyDirectAvailable": true` |
+| Availability | Always available as default (`spotDlAvailable` in `GET /api/health`) | Toggle enabled when `GET /api/health` returns `"spotifyDirectAvailable": true` |
+
+## Music Sourcing and Legal Notice
+
+- **Music sourcing:** Engine 1 (`spotDl`, default) reads track metadata from Spotify and searches **YouTube** for matching audio (`yt-dlp` + `FFmpeg`), avoiding direct audio downloads from Spotify. Engine 2 (`spotifyDirect`, optional, e.g. Zotify / `librespot`) downloads directly from the user's own Spotify account, which Spotify's Terms of Service may forbid and which can result in account restrictions.
+- **Intended use and non-affiliation:** MusicSync is intended strictly for personal use with music you have the legal right to download or back up. MusicSync is not affiliated with, endorsed by, or sponsored by Spotify or YouTube.
+- **User responsibility:** Users are responsible for their actions and potential legal consequences. This project does not support unauthorized downloading of copyrighted material and takes no responsibility for user actions.
 
 ## Tests and CI Releases
 
@@ -176,3 +182,9 @@ The Android app checks GitHub Releases (in **Settings**, or optionally at most o
 - [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md) — Xiaomi setup (Autostart, **No restrictions** battery), LAN/Tailscale networking, HTTP security notes, external `.m3u8` players, background playback, and Android Auto setup.
 - [`docs/TESTING_DEVICE.md`](docs/TESTING_DEVICE.md) — physical phone & Android Auto test checklist, Windows Firewall, Tailscale, and test result tables.
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`LICENSE`](LICENSE) — third-party library notices and license.
+- [`SECURITY.md`](SECURITY.md) — private vulnerability reporting and security threat model.
+- [`CONTRIBUTING.md`](CONTRIBUTING.md) — development setup, running tests, language conventions, and pull requests.
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).

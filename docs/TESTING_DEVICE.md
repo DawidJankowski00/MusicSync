@@ -3,8 +3,8 @@
 **English** | [Polski](TESTING_DEVICE.pl.md)
 
 This document describes the one-time network setup (Windows Firewall, optionally Tailscale)
-and the test checklist on a physical Xiaomi phone and in a car with Android Auto. The owner
-runs the checklist and writes the results into the table at the end.
+and the test checklist on a physical Xiaomi phone and in a car with Android Auto. Run
+the checklist and write the results into the tables at the end.
 
 Goal: the phone on home Wi-Fi (or through Tailscale away from home) connects to the MusicSync
 server on the PC, downloads a playlist to `Music/MusicSync`, and the files play offline in VLC /
@@ -108,7 +108,7 @@ unencrypted — trust only your own network. Tailscale encrypts the traffic betw
 - [ ] Android Auto installed and set up (phone + car).
 - [ ] The phone and the PC on the same Wi-Fi (LAN test) or both in the tailnet (test away from home).
 
-## 5. Test Checklist (Run by the Owner)
+## 5. Test Checklist
 
 Record each item as OK or an error with a short description. The numbering is used in the results table.
 
@@ -135,7 +135,7 @@ Record each item as OK or an error with a short description. The numbering is us
 - [ ] PC: the server log shows spotDL progress; `spotDlAvailable` was `true`.
 - [ ] Phone: the files are in `Music/MusicSync/Test AA` (file manager or the player library),
       with title and artist.
-- [ ] While jobs are active, a progress notification is shown (ForegroundService, MS-16); after
+- [ ] While jobs are active, a progress notification is shown (ForegroundService); after
       the screen turns off or you switch to another app, the transfer continues.
 - [ ] Ordering the same playlist again: "Saved 0, already there N (of N)" (deduplication).
 
@@ -250,50 +250,32 @@ as the previous version). Record the results in table G in section 6 (items G1�
 
 ## 6. Test Results
 
-Fill in after the test; do not delete rows — add new ones. In `Notes`, write the number of the item that
-did not work and the error text.
+Fill in after the test; keep the header and add your own rows below the example row. In `Notes`, write the number of the item that did not work and the error text.
 
-| Date | Phone / HyperOS | Network | Car / Android Auto | Player | Result | Notes |
-|------|-----------------|---------|--------------------|--------|--------|-------|
-| 2026-12-02 | POCO X8 Pro Max, HyperOS 3 (Android 16) | LAN (Wi-Fi 192.168.1.x) | not tested | `musicplayer.playmusic.audioplayer` | OK: A, C, D | A: "Test connection" OK; `/api/health` from the phone (nc through adb) → 200, `spotDlAvailable: true`. The traffic went through the "Allow" rule Windows created for the exe path (the PC's Wi-Fi in the **Public** profile), not through the script's rule (Private profile) — see section 2. C: a 3-track playlist → `Music/MusicSync/tmp1`, correct title/artist/album/duration in MediaStore; the job folder on the PC deleted after the transfer; ordering again without duplicates (still 3 files). D: playback in airplane mode OK, cover visible. |
-|      |                 | LAN     |                    | VLC    |        |       |
-|      |                 | Tailscale |                  | VLC    |        |       |
-|      |                 | LAN     |                    | Auxio  |        |       |
+| Date | Phone / OS | Network | Car / Android Auto | Player | Result | Notes |
+|------|------------|---------|--------------------|--------|--------|-------|
+| *(example)* 2026-01-15 | Example Phone, Android 14 | LAN (`192.0.2.x`) | wired | VLC | OK | All items A–E passed offline and online |
+|      |            | LAN     |                    | VLC    |        |       |
+|      |            | Tailscale |                  | VLC    |        |       |
+|      |            | LAN     |                    | Auxio  |        |       |
 
 ### F Results — Playlist Updates
 
-One row per item and player. `Result`: OK / error / not tested. In `After update`
-(F8) write: by itself / after a refresh / after a new import.
+One row per item and player. `Result`: OK / error / not tested. In `After update` (F8) write: by itself / after a refresh / after a new import.
 
-| Date | Phone / HyperOS | Player (version) | Item | Result | After update | Android Auto | Notes |
-|------|-----------------|------------------|------|--------|--------------|--------------|-------|
-| 2026-12-05 | POCO X8 Pro Max, HyperOS 3 (Android 16), LAN | — | migration | OK | — | — | First start of the new version: 3 files from `tmp1` moved to `All` (same sizes), `tmp1.m3u8` with `All/…` paths, message "Moved … 3 tracks, .m3u8 playlists: 1, duplicates removed: 0". The empty `tmp1` folder stays. |
-| 2026-12-05 | POCO X8 Pro Max, HyperOS 3 (Android 16), LAN | — | F1 new playlist | OK | — | — | "Moja playlista nr 1" (3 tracks, the same as `tmp1`) shared to MusicSync: replaced the `tmp1` entry (`tmp1.m3u8` deleted), 0 downloads (files in `All` dated 02.12), `.m3u8` in Spotify order, `#EXTM3U` + `All/…`. The screen shows "new +3" although nothing was downloaded (it counts tracks added to the playlist). |
-| 2026-12-05 | POCO X8 Pro Max, HyperOS 3 (Android 16), LAN | — | F2 track on two playlists | OK | — | — | "Moja playlista nr 2" (5 tracks, shared "Call Me Baby"): 4 new files, the shared track without a second copy; both `.m3u8` point to `All/pinkinthecup - Call Me Baby - Luxons Remix.mp3`. "Updated 1/1 playlists: new files 4, removed from playlists 0." |
-| 2026-12-05 | POCO X8 Pro Max | Poweramp | F3 playback | not tested | — | — | Poweramp is not installed. |
-| 2026-12-05 | POCO X8 Pro Max | VLC | F3 playback | not tested | — | — | VLC is not installed. |
-| 2026-12-05 | POCO X8 Pro Max | Musicolet 6.14.1 | F3 playback | OK | — | not tested | Playlists → **External playlists** → system file picker in `Music/MusicSync` → `Moja playlista nr 1.m3u8`: "found a set of 3 … tracks from your library", **Play** → queue 1/3 in Spotify order, covers and tags OK. No import. Not checked offline (Wi-Fi on) nor `nr 2` in Musicolet. |
-| 2026-12-05 | POCO X8 Pro Max, HyperOS 3 (Android 16), LAN | — | F4 adding in Spotify | OK | — | — | Added "ORZ3U – Leele" to nr 1, **Update playlists**: 1 new file in `All`, appended at the end of `Moja playlista nr 1.m3u8`; `nr 2.m3u8` unchanged (dated 12:59). No crash (build with MS-34). |
-| 2026-12-05 | POCO X8 Pro Max | — | F5 removing in Spotify | not tested | — | — | The owner ended the test after F4 (decision 2026-12-05). Covered by the `PlaylistDiff` / `PlaylistUpdateService` unit tests. |
-| 2026-12-05 | POCO X8 Pro Max | — | F6 removing a shared track | not tested | — | — | As F5. |
-| 2026-12-05 | POCO X8 Pro Max | — | F7 no changes | not tested | — | — | As F5; the "no changes" path checked on the emulator in the MS-34 review (button pressed 10×, no crash). |
-| 2026-12-05 | POCO X8 Pro Max | Musicolet 6.14.1 | F8 / F9 after update | not tested | not tested | not tested | As F5; Android Auto needs a car. |
-| 2026-12-05 | POCO X8 Pro Max | — | F10 automatic update | not tested | — | — | As F5; the WorkManager job checked on the emulator (MS-29, MS-34). |
-| 2026-12-05 | POCO X8 Pro Max | — | F11 turning off | not tested | — | — | As F5; checked on the emulator (MS-29, scenario D). |
+| Date | Phone / OS | Player (version) | Item | Result | After update | Android Auto | Notes |
+|------|------------|------------------|------|--------|--------------|--------------|-------|
+| *(example)* 2026-01-15 | Example Phone, Android 14 | VLC 3.5 | F1 new playlist | OK | — | — | Sample Playlist (3 tracks) saved to `All/` and `Sample Playlist.m3u8` |
+|      |            |                  |      |        |              |              |       |
 
 ### G Results — Built-in Player and Android Auto
 
-One row per item. `Result`: OK / error / not tested (with the reason). Report an error as a separate
-task and write its number in `Notes`.
+One row per item. `Result`: OK / error / not tested (with the reason). Report an error as a GitHub issue and link it in `Notes`.
 
-| Date | Phone / HyperOS | App version | Item | Result | Output / car | Notes |
-|------|-----------------|-------------|------|--------|--------------|-------|
-| 2026-12-07 | POCO X8 Pro Max, HyperOS 4.0 (Android 17) | 6 (main `05d045e`, `adb install -r`) | installation | OK | — | Installation keeping the data: version 1 → 6, `library-index.json` identical before and after (SHA-256 `8353c323…`). |
-| 2026-12-07 | POCO X8 Pro Max, HyperOS 4.0 (Android 17) | 6 | G1 start on the Player | OK | speaker | Starts on the **Player** tab: tiles "All tracks", nr 1, nr 2 with covers; "Your playlists": nr 1 — 4 tracks, nr 2 — 5 tracks. No permission banner (music access already granted). logcat: 0 × FATAL. Bug: the tiles cut names to one line without an ellipsis ("Moja playlista" ×2, "Wszystkie") → **MS-53**. |
-| 2026-12-07 | POCO X8 Pro Max | 6 | G2–G5 playlist, recently played, search, full screen and queue | not tested | — | The owner ended the test after G1 (decision 2026-12-07). The logic is covered by unit tests (`PlayerHomeViewModel`, `LibrarySearch`, `NowPlayingViewModel`, `QueueViewModel`); the screens were checked on the emulator in the MS-43 and MS-44 reviews. |
-| 2026-12-07 | POCO X8 Pro Max | 6 | G6–G7 screen off, interruptions | not tested | — | As G2. On the emulator, playback with the media notification was checked in MS-42. |
-| 2026-12-07 | POCO X8 Pro Max | 6 | G8–G10 headphones, Bluetooth, choosing the output | not tested | — | As G2. On the emulator (MS-46) only the speaker: icon, name and the system output picker from the bar and the full screen; switching to headphones not checked on a device. |
-| 2026-12-07 | POCO X8 Pro Max | 6 | G11–G12 Android Auto | not tested | not tested | As G2; needs a car and "Unknown sources" turned on. The browse tree was checked only by the `BrowseTree` unit tests (MS-45; the Desktop Head Unit was not used). |
+| Date | Phone / OS | App version | Item | Result | Output / car | Notes |
+|------|------------|-------------|------|--------|--------------|-------|
+| *(example)* 2026-01-15 | Example Phone, Android 14 | 1.0.0 | G1 start on the Player | OK | speaker | Displays Sample Playlist with cover art |
+|      |            |             |      |        |              |       |
 
 ## 7. Troubleshooting
 
@@ -303,7 +285,7 @@ task and write its number in `Notes`.
 | LAN works, Tailscale does not | Tailscale active on both devices, the same account; the Tailscale adapter profile (section 2); `tailscale ip -4` matches the address in Settings. |
 | 401 / "invalid key" | The key from `Server:ApiKey` in `appsettings.Local.json` (no spaces); saved in Settings. |
 | `spotDlAvailable: false` | `spotdl`, `yt-dlp` or FFmpeg missing on the PC; "Update tools on the PC" in Settings or the server README. |
-| The phone stops the transfer in the background | Autostart and the "No restrictions" battery setting (section 4); notification permission (without it Android 13+ hides the service notification). An interrupted download resumes where it stopped (MS-15). |
+| The phone stops the transfer in the background | Autostart and the "No restrictions" battery setting (section 4); notification permission (without it Android 13+ hides the service notification). An interrupted download resumes where it stopped. |
 | The phone cannot connect although the rule exists | `Get-NetConnectionProfile`: Wi-Fi in the `Public` profile — set it to `Private` (section 2). |
 | Android Auto does not show MusicSync | "Unknown sources" in the Android Auto developer settings and MusicSync checked in "Customise launcher" ([SETUP_XIAOMI](SETUP_XIAOMI.md), section 4.4); then force stop Android Auto and connect the car again. |
 | The built-in player stops with the screen off | Autostart and the "No restrictions" battery setting, notifications on ([SETUP_XIAOMI](SETUP_XIAOMI.md), section 2). |
@@ -316,9 +298,9 @@ task and write its number in `Notes`.
 
 ## 8. Known Limitations (MVP)
 
-- A foreground service keeps the background transfer alive (MS-16), but HyperOS may still kill it without
+- A foreground service keeps the background transfer alive, but HyperOS may still kill it without
   Autostart and the "No restrictions" battery setting (section 4).
-- A file is retried up to 5 times (resume with `Range`, MS-15); a file that still does not
+- A file is retried up to 5 times (resume with `Range`); a file that still does not
   download stays on the PC, and the server cleans it up itself after 24 h (`JobCleanup`).
 - HTTP without TLS: the key is unencrypted on the LAN; Tailscale encrypts. Do not forward port `5222` on the router.
 - An external player in Android Auto shows what it reports as its own library — the folder

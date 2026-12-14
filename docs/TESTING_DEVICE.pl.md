@@ -3,8 +3,8 @@
 [English](TESTING_DEVICE.md) | **Polski**
 
 Ten dokument opisuje jednorazową konfigurację sieci (Windows Firewall, opcjonalnie Tailscale)
-oraz checklistę testu na fizycznym telefonie Xiaomi i w samochodzie z Android Auto. Checklistę
-wykonuje właściciel; wyniki wpisuje do tabeli na końcu.
+oraz checklistę testu na fizycznym telefonie Xiaomi i w samochodzie z Android Auto. Wykonaj
+checklistę i wpisz wyniki do tabel na końcu.
 
 Cel: telefon w domowym Wi-Fi (lub przez Tailscale poza domem) łączy się z serwerem MusicSync na
 PC, pobiera playlistę do `Music/MusicSync`, a pliki grają offline w VLC / Auxio / Musicolet —
@@ -107,7 +107,7 @@ jawnie — ufaj tylko własnej sieci. Tailscale szyfruje ruch między telefonem 
 - [ ] Android Auto zainstalowane i skonfigurowane (telefon + auto).
 - [ ] Telefon i PC w tym samym Wi-Fi (test LAN) albo oba w tailnecie (test poza domem).
 
-## 5. Checklista testu (wykonuje właściciel)
+## 5. Checklista testu
 
 Każdy punkt zapisz jako OK albo błąd z krótkim opisem. Numeracja przyda się w tabeli wyników.
 
@@ -134,7 +134,7 @@ Każdy punkt zapisz jako OK albo błąd z krótkim opisem. Numeracja przyda się
 - [ ] PC: w logu serwera widać postęp spotDL; `spotDlAvailable` było `true`.
 - [ ] Telefon: pliki są w `Music/MusicSync/Test AA` (menedżer plików lub biblioteka odtwarzacza),
       z tytułem i wykonawcą.
-- [ ] Przy aktywnych zadaniach widać powiadomienie o postępie (ForegroundService, MS-16); po
+- [ ] Przy aktywnych zadaniach widać powiadomienie o postępie (ForegroundService); po
       zgaszeniu ekranu lub przejściu do innej aplikacji transfer trwa dalej.
 - [ ] Drugie zlecenie tej samej playlisty: „Zapisano 0, już było N (z N)” (deduplikacja).
 
@@ -249,50 +249,32 @@ co poprzednia wersja). Wyniki zapisz w tabeli G w części 6 (numery G1–G12).
 
 ## 6. Wyniki testu
 
-Wypełnij po teście; nie usuwaj wierszy — dopisuj nowe. W `Uwagi` wpisz numer punktu, który
-nie zadziałał, i treść błędu.
+Wypełnij po teście; zachowaj nagłówek i dopisuj własne wiersze poniżej przykładowego. W `Uwagi` wpisz numer punktu, który nie zadziałał, i treść błędu.
 
-| Data | Telefon / HyperOS | Sieć | Auto / Android Auto | Odtwarzacz | Wynik | Uwagi |
-|------|-------------------|------|---------------------|------------|-------|-------|
-| 2026-12-02 | POCO X8 Pro Max, HyperOS 3 (Android 16) | LAN (Wi-Fi 192.168.1.x) | nie testowano | `musicplayer.playmusic.audioplayer` | OK: A, C, D | A: „Testuj połączenie” OK; `/api/health` z telefonu (nc przez adb) → 200, `spotDlAvailable: true`. Ruch przeszedł przez regułę „Zezwól” utworzoną przez Windows dla ścieżki exe (Wi-Fi PC w profilu **Publicznym**), nie przez regułę skryptu (profil Prywatny) — patrz część 2. C: playlista 3 utworów → `Music/MusicSync/tmp1`, w MediaStore poprawne tytuł/wykonawca/album/długość; katalog zadania na PC usunięty po przesłaniu; drugie zlecenie bez duplikatów (nadal 3 pliki). D: odtwarzanie w trybie samolotowym OK, okładka widoczna. |
-|      |                   | LAN  |                     | VLC        |       |       |
-|      |                   | Tailscale |                | VLC        |       |       |
-|      |                   | LAN  |                     | Auxio      |       |       |
+| Data | Telefon / system | Sieć | Auto / Android Auto | Odtwarzacz | Wynik | Uwagi |
+|------|------------------|------|---------------------|------------|-------|-------|
+| *(przykład)* 2026-01-15 | Przykładowy telefon, Android 14 | LAN (`192.0.2.x`) | przewodowo | VLC | OK | Wszystkie punkty A–E przeszły offline i online |
+|      |                  | LAN  |                     | VLC        |       |       |
+|      |                  | Tailscale |                | VLC        |       |       |
+|      |                  | LAN  |                     | Auxio      |       |       |
 
 ### Wyniki F — aktualizacja playlist
 
-Jeden wiersz na punkt i odtwarzacz. `Wynik`: OK / błąd / nie testowano. W `Po aktualizacji`
-(F8) wpisz: sam / po odświeżeniu / po ponownym imporcie.
+Jeden wiersz na punkt i odtwarzacz. `Wynik`: OK / błąd / nie testowano. W `Po aktualizacji` (F8) wpisz: sam / po odświeżeniu / po ponownym imporcie.
 
-| Data | Telefon / HyperOS | Odtwarzacz (wersja) | Punkt | Wynik | Po aktualizacji | Android Auto | Uwagi |
-|------|-------------------|---------------------|-------|-------|-----------------|--------------|-------|
-| 2026-12-05 | POCO X8 Pro Max, HyperOS 3 (Android 16), LAN | — | migracja | OK | — | — | Pierwsze uruchomienie nowej wersji: 3 pliki z `tmp1` przeniesione do `All` (te same rozmiary), `tmp1.m3u8` ze ścieżkami `All/…`, komunikat „Przeniesiono … 3 utworów, playlist .m3u8: 1, usuniętych duplikatów: 0”. Pusty folder `tmp1` zostaje. |
-| 2026-12-05 | POCO X8 Pro Max, HyperOS 3 (Android 16), LAN | — | F1 nowa playlista | OK | — | — | „Moja playlista nr 1” (3 utwory, te same co `tmp1`) udostępniona do MusicSync: zastąpiła wpis `tmp1` (`tmp1.m3u8` usunięty), 0 pobrań (pliki w `All` z datą 02.12), `.m3u8` w kolejności Spotify, `#EXTM3U` + `All/…`. Ekran pokazuje „nowe +3”, choć nic nie pobrano (liczy dodane do playlisty). |
-| 2026-12-05 | POCO X8 Pro Max, HyperOS 3 (Android 16), LAN | — | F2 utwór w dwóch playlistach | OK | — | — | „Moja playlista nr 2” (5 utworów, wspólny „Call Me Baby”): 4 nowe pliki, wspólny utwór bez drugiej kopii; oba `.m3u8` wskazują `All/pinkinthecup - Call Me Baby - Luxons Remix.mp3`. „Zaktualizowano 1/1 playlist: nowych plików 4, usuniętych z playlist 0.” |
-| 2026-12-05 | POCO X8 Pro Max | Poweramp | F3 odtwarzanie | nie testowano | — | — | Poweramp nie jest zainstalowany. |
-| 2026-12-05 | POCO X8 Pro Max | VLC | F3 odtwarzanie | nie testowano | — | — | VLC nie jest zainstalowany. |
-| 2026-12-05 | POCO X8 Pro Max | Musicolet 6.14.1 | F3 odtwarzanie | OK | — | nie testowano | Playlisty → **Zewnętrzne listy odtwarzania** → systemowy wybór pliku w `Music/MusicSync` → `Moja playlista nr 1.m3u8`: „znaleziono zbiór 3 … utworów z Twojej fonoteki”, **Odtwarzaj** → kolejka 1/3 w kolejności Spotify, okładki i tagi OK. Bez importu. Nie sprawdzono offline (Wi-Fi włączone) ani `nr 2` w Musicolet. |
-| 2026-12-05 | POCO X8 Pro Max, HyperOS 3 (Android 16), LAN | — | F4 dodanie w Spotify | OK | — | — | Dodany „ORZ3U – Leele” do nr 1, **Aktualizuj playlisty**: 1 nowy plik w `All`, dopisany na końcu `Moja playlista nr 1.m3u8`; `nr 2.m3u8` bez zmian (data 12:59). Bez awarii (build z MS-34). |
-| 2026-12-05 | POCO X8 Pro Max | — | F5 usunięcie w Spotify | nie testowano | — | — | Właściciel zakończył test po F4 (decyzja 2026-12-05). Pokryte testami jednostkowymi `PlaylistDiff` / `PlaylistUpdateService`. |
-| 2026-12-05 | POCO X8 Pro Max | — | F6 usunięcie utworu wspólnego | nie testowano | — | — | Jak F5. |
-| 2026-12-05 | POCO X8 Pro Max | — | F7 bez zmian | nie testowano | — | — | Jak F5; ścieżka „bez zmian” sprawdzona na emulatorze w przeglądzie MS-34 (10× przycisk, bez awarii). |
-| 2026-12-05 | POCO X8 Pro Max | Musicolet 6.14.1 | F8 / F9 po aktualizacji | nie testowano | nie testowano | nie testowano | Jak F5; Android Auto wymaga samochodu. |
-| 2026-12-05 | POCO X8 Pro Max | — | F10 automatyczna aktualizacja | nie testowano | — | — | Jak F5; zadanie WorkManager sprawdzone na emulatorze (MS-29, MS-34). |
-| 2026-12-05 | POCO X8 Pro Max | — | F11 wyłączenie | nie testowano | — | — | Jak F5; sprawdzone na emulatorze (MS-29, scenariusz D). |
+| Data | Telefon / system | Odtwarzacz (wersja) | Punkt | Wynik | Po aktualizacji | Android Auto | Uwagi |
+|------|------------------|---------------------|-------|-------|-----------------|--------------|-------|
+| *(przykład)* 2026-01-15 | Przykładowy telefon, Android 14 | VLC 3.5 | F1 nowa playlista | OK | — | — | Przykładowa playlista (3 utwory) zapisana do `All/` i `Przykładowa playlista.m3u8` |
+|      |                  |                     |       |       |                 |              |       |
 
 ### Wyniki G — wbudowany odtwarzacz i Android Auto
 
-Jeden wiersz na punkt. `Wynik`: OK / błąd / nie testowano (z powodem). Błąd zgłoś jako osobne
-zadanie i wpisz jego numer w `Uwagi`.
+Jeden wiersz na punkt. `Wynik`: OK / błąd / nie testowano (z powodem). Błąd zgłoś jako GitHub issue i wpisz link w `Uwagi`.
 
-| Data | Telefon / HyperOS | Wersja aplikacji | Punkt | Wynik | Wyjście / auto | Uwagi |
-|------|-------------------|------------------|-------|-------|----------------|-------|
-| 2026-12-07 | POCO X8 Pro Max, HyperOS 4.0 (Android 17) | 6 (main `05d045e`, `adb install -r`) | instalacja | OK | — | Instalacja z zachowaniem danych: wersja 1 → 6, `library-index.json` przed i po identyczny (SHA-256 `8353c323…`). |
-| 2026-12-07 | POCO X8 Pro Max, HyperOS 4.0 (Android 17) | 6 | G1 start na Odtwarzaczu | OK | głośnik | Start na zakładce **Odtwarzacz**: kafelki „Wszystkie utwory”, nr 1, nr 2 z okładkami; „Twoje playlisty”: nr 1 — 4 utwory, nr 2 — 5 utworów. Bez banera zgody (dostęp do muzyki już przyznany). logcat: 0 × FATAL. Błąd: kafelki obcinają nazwy do jednej linii bez wielokropka („Moja playlista” ×2, „Wszystkie”) → **MS-53**. |
-| 2026-12-07 | POCO X8 Pro Max | 6 | G2–G5 playlista, ostatnio odtwarzane, wyszukiwanie, pełny ekran i kolejka | nie testowano | — | Właściciel zakończył test po G1 (decyzja 2026-12-07). Logika pokryta testami jednostkowymi (`PlayerHomeViewModel`, `LibrarySearch`, `NowPlayingViewModel`, `QueueViewModel`); ekrany sprawdzone na emulatorze w przeglądach MS-43 i MS-44. |
-| 2026-12-07 | POCO X8 Pro Max | 6 | G6–G7 wygaszony ekran, przerwy | nie testowano | — | Jak G2. Na emulatorze odtwarzanie z powiadomieniem multimedialnym sprawdzone w MS-42. |
-| 2026-12-07 | POCO X8 Pro Max | 6 | G8–G10 słuchawki, Bluetooth, wybór wyjścia | nie testowano | — | Jak G2. Na emulatorze (MS-46) tylko głośnik: ikona, nazwa i systemowe okno wyboru wyjścia z paska i pełnego ekranu; przełączenie na słuchawki niesprawdzone na urządzeniu. |
-| 2026-12-07 | POCO X8 Pro Max | 6 | G11–G12 Android Auto | nie testowano | nie testowano | Jak G2; wymaga samochodu i włączenia „Nieznanych źródeł”. Drzewo przeglądania sprawdzone tylko testami jednostkowymi `BrowseTree` (MS-45; Desktop Head Unit nie był użyty). |
+| Data | Telefon / system | Wersja aplikacji | Punkt | Wynik | Wyjście / auto | Uwagi |
+|------|------------------|------------------|-------|-------|----------------|-------|
+| *(przykład)* 2026-01-15 | Przykładowy telefon, Android 14 | 1.0.0 | G1 start na Odtwarzaczu | OK | głośnik | Wyświetla Przykładową playlistę z okładką |
+|      |                  |                  |       |       |                |       |
 
 ## 7. Rozwiązywanie problemów
 
@@ -302,7 +284,7 @@ zadanie i wpisz jego numer w `Uwagi`.
 | Działa LAN, nie działa Tailscale | Tailscale aktywny na obu urządzeniach, to samo konto; profil adaptera Tailscale (część 2); `tailscale ip -4` zgodne z adresem w Ustawieniach. |
 | 401 / „klucz nieprawidłowy” | Klucz z `Server:ApiKey` w `appsettings.Local.json` (bez spacji); zapisany w Ustawieniach. |
 | `spotDlAvailable: false` | Brak `spotdl`, `yt-dlp` lub FFmpeg na PC; „Aktualizuj narzędzia na PC” w Ustawieniach albo README serwera. |
-| Telefon przerywa transfer w tle | Autostart i bateria „Bez ograniczeń” (część 4); zgoda na powiadomienia (bez niej Android 13+ ukrywa powiadomienie usługi). Przerwane pobieranie jest ponawiane od miejsca przerwania (MS-15). |
+| Telefon przerywa transfer w tle | Autostart i bateria „Bez ograniczeń” (część 4); zgoda na powiadomienia (bez niej Android 13+ ukrywa powiadomienie usługi). Przerwane pobieranie jest ponawiane od miejsca przerwania. |
 | Telefon nie łączy się, choć reguła istnieje | `Get-NetConnectionProfile`: Wi-Fi w profilu `Public` — ustaw `Private` (część 2). |
 | Android Auto nie pokazuje MusicSync | „Nieznane źródła” w ustawieniach programisty Android Auto i MusicSync zaznaczony w „Dostosuj menu aplikacji” ([SETUP_XIAOMI](SETUP_XIAOMI.pl.md), część 4.4); potem wymuś zatrzymanie Android Auto i podłącz auto ponownie. |
 | Wbudowany odtwarzacz cichnie przy wygaszonym ekranie | Autostart i bateria „Bez ograniczeń”, powiadomienia włączone ([SETUP_XIAOMI](SETUP_XIAOMI.pl.md), część 2). |
@@ -315,9 +297,9 @@ zadanie i wpisz jego numer w `Uwagi`.
 
 ## 8. Znane ograniczenia (MVP)
 
-- Transfer w tle trzyma usługa pierwszoplanowa (MS-16), ale HyperOS może ją mimo to ubić bez
+- Transfer w tle trzyma usługa pierwszoplanowa, ale HyperOS może ją mimo to ubić bez
   Autostartu i baterii „Bez ograniczeń” (część 4).
-- Plik jest ponawiany do 5 razy (wznowienie przez `Range`, MS-15); plik, który mimo to się nie
+- Plik jest ponawiany do 5 razy (wznowienie przez `Range`); plik, który mimo to się nie
   pobierze, zostaje na PC, a serwer sprząta go sam po 24 h (`JobCleanup`).
 - HTTP bez TLS: klucz jawnie w LAN; Tailscale szyfruje. Nie przekierowuj portu `5222` na routerze.
 - Zewnętrzny odtwarzacz w Android Auto pokazuje to, co sam zgłosi jako swoją bibliotekę — folder

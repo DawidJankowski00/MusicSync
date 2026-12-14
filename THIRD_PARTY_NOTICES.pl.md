@@ -28,7 +28,7 @@ Serwer nie dołącza binariów do repozytorium — pobiera je lub korzysta z ins
 | **yt-dlp** | Zależność Silnika 1: pobieranie strumieni audio | Unlicense | https://github.com/yt-dlp/yt-dlp |
 | **FFmpeg** | Konwersja audio (MP3/M4A) i osadzanie okładek — szczegóły i wymagania w sekcji 5 | **GPL v3+** (kompilacja „gpl” z BtbN: `--enable-gpl --enable-version3`, archiwum zawiera `COPYING.GPLv3`); wariant „lgpl” z BtbN to LGPL v3 | https://ffmpeg.org/ · kompilacje Windows: https://github.com/FFmpeg-Builds/FFmpeg-Builds |
 | **librespot** | Bazowy protokół open source używany przez narzędzia Silnika 2 | MIT | https://github.com/librespot-org/librespot |
-| **Zotify** | Silnik 2: pobieranie z konta Spotify przez CLI (integracja: MS-14) | Zlib | https://github.com/zotify-dev/zotify (oryginał) · https://github.com/Googolplexed0/zotify (aktywny fork) |
+| **Zotify** | Silnik 2: pobieranie z konta Spotify przez CLI | Zlib | https://github.com/zotify-dev/zotify (oryginał) · https://github.com/Googolplexed0/zotify (aktywny fork) |
 
 Zotify jest uruchamiane jako zewnętrzne CLI (domyślne narzędzie Silnika 2); nie jest dołączane do
 repozytorium ani paczki Release. Oryginalne repozytorium `zotify-dev/zotify` jest nieaktywne od lat,
@@ -84,11 +84,11 @@ Projekty testowe: `MusicSync.AndroidApp.Tests`, `MusicSync.PcServer.Tests`,
 
 ## 6. Uwagi
 
-- Projekt jest prywatny; narzędzia pobierające strumienie z serwisów streamingowych mogą naruszać
-  ich regulaminy — używaj zgodnie z prawem i na własną odpowiedzialność (plan, sekcja bezpieczeństwa).
+- Narzędzie służy do użytku osobistego (self-hosted); narzędzia pobierające strumienie z serwisów streamingowych mogą naruszać
+  ich regulaminy — używaj ich zgodnie z prawem, na własną odpowiedzialność i wyłącznie do muzyki, do której masz prawo (patrz [README.pl.md](README.pl.md#źródła-muzyki-i-nota-prawna)).
 - Linki do Zotify (oryginał i aktywny fork) oraz licencja Zlib zostały potwierdzone 2026-12-02 na
   podstawie plików `LICENSE` obu repozytoriów; jeśli któryś projekt zmieni adres lub licencję,
   zaktualizuj wpis w sekcji 2.
-- Adresy pobierania w `ToolBootstrapperOptions` (MS-04) używają starego adresu
+- Adresy pobierania w `ToolBootstrapperOptions` używają starego adresu
   `BtbN/FFmpeg-Builds`, który dziś przekierowuje na `FFmpeg-Builds/FFmpeg-Builds`. Działa, ale
   aktualizacja tych adresów w kodzie serwera to osobna zmiana poza zakresem tego dokumentu.

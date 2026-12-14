@@ -347,6 +347,88 @@ public sealed partial class DocumentationTests
         Assert.True(port.GetInt32() > 0);
     }
 
+    [Fact]
+    public void Readme_contains_the_legal_notice_in_english_and_polish()
+    {
+        var enReadme = ReadDoc("README.md");
+        Assert.DoesNotContain("A private app", enReadme, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("self-hosted personal tool", enReadme, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("## Music Sourcing and Legal Notice", enReadme, StringComparison.Ordinal);
+        Assert.Contains("YouTube", enReadme, StringComparison.Ordinal);
+        Assert.Contains("Terms of Service", enReadme, StringComparison.Ordinal);
+        Assert.Contains("not affiliated with", enReadme, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("does not support unauthorized downloading of copyrighted material", enReadme, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("## License", enReadme, StringComparison.Ordinal);
+        Assert.Contains("[MIT License](LICENSE)", enReadme, StringComparison.Ordinal);
+
+        var plReadme = ReadDoc("README.pl.md");
+        Assert.DoesNotContain("Prywatna aplikacja", plReadme, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("self-hosted", plReadme, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("## Źródła muzyki i nota prawna", plReadme, StringComparison.Ordinal);
+        Assert.Contains("YouTube", plReadme, StringComparison.Ordinal);
+        Assert.Contains("regulamin Spotify", plReadme, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("nie jest powiązany ze Spotify ani YouTube", plReadme, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("nie wspiera nieuprawnionego pobierania materiałów chronionych prawem autorskim", plReadme, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("## Licencja", plReadme, StringComparison.Ordinal);
+        Assert.Contains("[MIT](LICENSE)", plReadme, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Public_documentation_contains_no_internal_task_ids()
+    {
+        string[] publicDocs =
+        [
+            "README.md",
+            "README.pl.md",
+            "THIRD_PARTY_NOTICES.md",
+            "THIRD_PARTY_NOTICES.pl.md",
+            "docs/ARCHITECTURE.md",
+            "docs/ARCHITECTURE.pl.md",
+            "docs/SETUP_XIAOMI.md",
+            "docs/SETUP_XIAOMI.pl.md",
+            "docs/TESTING_DEVICE.md",
+            "docs/TESTING_DEVICE.pl.md",
+            "installer/README.md",
+            "installer/README.pl.md",
+            "SECURITY.md",
+            "CONTRIBUTING.md",
+        ];
+
+        var offenders = new List<string>();
+        foreach (var relativePath in publicDocs)
+        {
+            var text = ReadDoc(relativePath);
+            var lines = text.Split('\n');
+            for (var i = 0; i < lines.Length; i++)
+            {
+                foreach (Match match in InternalTaskIdRegex().Matches(lines[i]))
+                {
+                    offenders.Add($"{relativePath}:{i + 1}: {match.Value}");
+                }
+            }
+        }
+
+        Assert.Empty(offenders);
+    }
+
+    [Fact]
+    public void Security_and_contributing_guides_exist_and_are_linked_from_readme()
+    {
+        var security = ReadDoc("SECURITY.md");
+        Assert.Contains("Private Vulnerability Reporting", security, StringComparison.Ordinal);
+        Assert.Contains("X-Api-Key", security, StringComparison.Ordinal);
+
+        var contributing = ReadDoc("CONTRIBUTING.md");
+        Assert.Contains("dotnet test", contributing, StringComparison.Ordinal);
+
+        foreach (var readmePath in new[] { "README.md", "README.pl.md" })
+        {
+            var readme = ReadDoc(readmePath);
+            Assert.Contains("](SECURITY.md)", readme, StringComparison.Ordinal);
+            Assert.Contains("](CONTRIBUTING.md)", readme, StringComparison.Ordinal);
+        }
+    }
+
     private static string ReadDoc(string relativePath)
     {
         var fullPath = Path.Combine(RepositoryRoot, relativePath);
@@ -439,4 +521,7 @@ public sealed partial class DocumentationTests
 
     [GeneratedRegex(@"\]\((?<file>(?![a-z]+:)[^)\s#]+\.md)(?:#[^)\s]*)?\)", RegexOptions.CultureInvariant)]
     private static partial Regex LocalMarkdownLinkRegex();
+
+    [GeneratedRegex(@"\bMS-\d+\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex InternalTaskIdRegex();
 }

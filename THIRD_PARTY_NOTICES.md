@@ -28,7 +28,7 @@ The server does not ship binaries in the repository — it downloads them or use
 | **yt-dlp** | Engine 1 dependency: downloading audio streams | Unlicense | https://github.com/yt-dlp/yt-dlp |
 | **FFmpeg** | Audio conversion (MP3/M4A) and embedding covers — details and requirements in section 5 | **GPL v3+** (BtbN "gpl" build: `--enable-gpl --enable-version3`, the archive contains `COPYING.GPLv3`); the BtbN "lgpl" variant is LGPL v3 | https://ffmpeg.org/ · Windows builds: https://github.com/FFmpeg-Builds/FFmpeg-Builds |
 | **librespot** | Open source base protocol used by the Engine 2 tools | MIT | https://github.com/librespot-org/librespot |
-| **Zotify** | Engine 2: downloading from a Spotify account through a CLI (integration: MS-14) | Zlib | https://github.com/zotify-dev/zotify (original) · https://github.com/Googolplexed0/zotify (active fork) |
+| **Zotify** | Engine 2: downloading from a Spotify account through a CLI | Zlib | https://github.com/zotify-dev/zotify (original) · https://github.com/Googolplexed0/zotify (active fork) |
 
 Zotify runs as an external CLI (the default Engine 2 tool); it is not included in the
 repository or in the Release package. The original `zotify-dev/zotify` repository has been inactive for years,
@@ -84,11 +84,11 @@ Test projects: `MusicSync.AndroidApp.Tests`, `MusicSync.PcServer.Tests`,
 
 ## 6. Notes
 
-- The project is private; tools that download streams from streaming services may break
-  their terms of service — use them lawfully and at your own risk (plan, security section).
+- This is a self-hosted personal tool; external tools that download streams from streaming services may break
+  their terms of service — use them lawfully, at your own risk, and only with music you have the right to download (see [README.md](README.md#music-sourcing-and-legal-notice)).
 - The Zotify links (original and active fork) and the Zlib license were confirmed on 2026-12-02 from
   the `LICENSE` files of both repositories; if either project changes its address or license,
   update the entry in section 2.
-- The download addresses in `ToolBootstrapperOptions` (MS-04) use the old
+- The download addresses in `ToolBootstrapperOptions` use the old
   `BtbN/FFmpeg-Builds` address, which now redirects to `FFmpeg-Builds/FFmpeg-Builds`. It works, but
   updating those addresses in the server code is a separate change outside this document's scope.
