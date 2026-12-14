@@ -289,4 +289,109 @@
   <data name="Vm_ToolUpdateUnknownError" xml:space="preserve">
     <value>unknown error.</value>
   </data>
+  <data name="TrayMenu_UpdateTo" xml:space="preserve">
+    <value>Update to {0}</value>
+  </data>
+  <data name="TrayUpdateAvailableTitle" xml:space="preserve">
+    <value>MusicSync Server {0} is available</value>
+  </data>
+  <data name="TrayUpdateAvailableText" xml:space="preserve">
+    <value>Click here or choose "Update to {0}" in the tray menu. Your settings stay as they are.</value>
+  </data>
+  <data name="TrayUpdatedTitle" xml:space="preserve">
+    <value>MusicSync Server updated</value>
+  </data>
+  <data name="TrayUpdatedText" xml:space="preserve">
+    <value>Now running version {0}.</value>
+  </data>
+  <data name="TrayUpdateFailedTitle" xml:space="preserve">
+    <value>Update failed</value>
+  </data>
+  <data name="Update_GroupTitle" xml:space="preserve">
+    <value>Updates</value>
+  </data>
+  <data name="Update_Version" xml:space="preserve">
+    <value>Version {0}</value>
+  </data>
+  <data name="Update_VersionDevelopment" xml:space="preserve">
+    <value>Development build (0.0.0)</value>
+  </data>
+  <data name="Update_AutoCheck" xml:space="preserve">
+    <value>Check for updates automatically (once a day)</value>
+  </data>
+  <data name="Update_AutoCheckSaveError" xml:space="preserve">
+    <value>Could not save the setting: {0}</value>
+  </data>
+  <data name="Update_CheckButton" xml:space="preserve">
+    <value>Check for updates</value>
+  </data>
+  <data name="Update_InstallButton" xml:space="preserve">
+    <value>Install update</value>
+  </data>
+  <data name="Update_InstallButtonVersion" xml:space="preserve">
+    <value>Install update {0}</value>
+  </data>
+  <data name="Update_NotChecked" xml:space="preserve">
+    <value>Not checked yet.</value>
+  </data>
+  <data name="Update_Checking" xml:space="preserve">
+    <value>Checking for updates…</value>
+  </data>
+  <data name="Update_Available" xml:space="preserve">
+    <value>Version {0} is available.</value>
+  </data>
+  <data name="Update_UpToDate" xml:space="preserve">
+    <value>You have the latest version.</value>
+  </data>
+  <data name="Update_DevelopmentBuild" xml:space="preserve">
+    <value>Development build: updates are not checked.</value>
+  </data>
+  <data name="Update_NoStableRelease" xml:space="preserve">
+    <value>No stable release has been published yet.</value>
+  </data>
+  <data name="Update_NotFound" xml:space="preserve">
+    <value>No release was found (the repository may not be public yet).</value>
+  </data>
+  <data name="Update_RateLimited" xml:space="preserve">
+    <value>GitHub has limited checks for now. Try again later.</value>
+  </data>
+  <data name="Update_NetworkError" xml:space="preserve">
+    <value>Could not reach GitHub: {0}</value>
+  </data>
+  <data name="Update_InvalidRelease" xml:space="preserve">
+    <value>The latest release is incomplete: {0}</value>
+  </data>
+  <data name="Update_Downloading" xml:space="preserve">
+    <value>Downloading version {0}…</value>
+  </data>
+  <data name="Update_StartingInstaller" xml:space="preserve">
+    <value>Starting the installer…</value>
+  </data>
+  <data name="Update_DownloadHostNotAllowed" xml:space="preserve">
+    <value>The download was refused: it does not come from GitHub. Nothing was installed.</value>
+  </data>
+  <data name="Update_DownloadMissingChecksum" xml:space="preserve">
+    <value>The release has no checksum for the installer. Nothing was installed.</value>
+  </data>
+  <data name="Update_DownloadSizeMismatch" xml:space="preserve">
+    <value>The downloaded installer has the wrong size and was deleted. Nothing was installed.</value>
+  </data>
+  <data name="Update_DownloadChecksumMismatch" xml:space="preserve">
+    <value>The downloaded installer does not match its checksum and was deleted. Nothing was installed.</value>
+  </data>
+  <data name="Update_DownloadNetworkError" xml:space="preserve">
+    <value>Download failed: {0}</value>
+  </data>
+  <data name="Update_DownloadStorageError" xml:space="preserve">
+    <value>Could not save the installer: {0}</value>
+  </data>
+  <data name="Update_InstallCancelled" xml:space="preserve">
+    <value>The update was cancelled in the administrator prompt.</value>
+  </data>
+  <data name="Update_InstallFailed" xml:space="preserve">
+    <value>Could not start the installer: {0}</value>
+  </data>
+  <data name="Update_UnknownError" xml:space="preserve">
+    <value>unknown error</value>
+  </data>
 </root>

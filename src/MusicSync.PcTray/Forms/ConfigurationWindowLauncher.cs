@@ -1,28 +1,32 @@
 using Microsoft.Extensions.Logging;
 using MusicSync.PcServer.Configuration;
 using MusicSync.PcTray.Hosting;
+using MusicSync.PcTray.Updates;
 using MusicSync.PcTray.ViewModels;
 
 namespace MusicSync.PcTray.Forms;
 
-/// <summary>Otwiera modalne okno „MusicSync — konfiguracja” po kliknięciu w zasobniku lub przy braku klucza.</summary>
+/// <summary>Opens the modal configuration window from the tray, or when the access key is missing.</summary>
 internal sealed class ConfigurationWindowLauncher : IConfigurationLauncher
 {
     private readonly ServerHostController _controller;
     private readonly AutostartManager _autostart;
     private readonly ILogger _logger;
     private readonly string? _userConfigDirectory;
+    private readonly UpdateCoordinator? _updates;
 
     public ConfigurationWindowLauncher(
         ServerHostController controller,
         AutostartManager autostart,
         ILogger logger,
-        string? userConfigDirectory = null)
+        string? userConfigDirectory = null,
+        UpdateCoordinator? updates = null)
     {
         _controller = controller ?? throw new ArgumentNullException(nameof(controller));
         _autostart = autostart ?? throw new ArgumentNullException(nameof(autostart));
         _logger = logger ?? throw new ArgumentNullException(nameof(logger));
         _userConfigDirectory = userConfigDirectory;
+        _updates = updates;
     }
 
     public bool Show(IWin32Window? owner)
@@ -39,12 +43,12 @@ internal sealed class ConfigurationWindowLauncher : IConfigurationLauncher
             diagnosticsClient,
             localOverrideFilePath: overrideFile);
 
-        using var form = new ConfigurationForm(viewModel);
+        using var form = new ConfigurationForm(viewModel, _updates);
         var dialogResult = form.ShowDialog(owner);
         var restart = dialogResult == DialogResult.OK && form.NeedsServerRestart;
         if (restart)
         {
-            _logger.LogInformation("Zapisano nową konfigurację serwera w oknie ustawień.");
+            _logger.LogInformation("New server configuration saved in the configuration window.");
         }
 
         return restart;

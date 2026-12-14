@@ -289,4 +289,109 @@
   <data name="Vm_ToolUpdateUnknownError" xml:space="preserve">
     <value>nieznany błąd.</value>
   </data>
+  <data name="TrayMenu_UpdateTo" xml:space="preserve">
+    <value>Aktualizuj do {0}</value>
+  </data>
+  <data name="TrayUpdateAvailableTitle" xml:space="preserve">
+    <value>Dostępny MusicSync Server {0}</value>
+  </data>
+  <data name="TrayUpdateAvailableText" xml:space="preserve">
+    <value>Kliknij tutaj albo wybierz „Aktualizuj do {0}” w menu ikony. Ustawienia zostaną bez zmian.</value>
+  </data>
+  <data name="TrayUpdatedTitle" xml:space="preserve">
+    <value>MusicSync Server zaktualizowany</value>
+  </data>
+  <data name="TrayUpdatedText" xml:space="preserve">
+    <value>Działa teraz wersja {0}.</value>
+  </data>
+  <data name="TrayUpdateFailedTitle" xml:space="preserve">
+    <value>Aktualizacja nie powiodła się</value>
+  </data>
+  <data name="Update_GroupTitle" xml:space="preserve">
+    <value>Aktualizacje</value>
+  </data>
+  <data name="Update_Version" xml:space="preserve">
+    <value>Wersja {0}</value>
+  </data>
+  <data name="Update_VersionDevelopment" xml:space="preserve">
+    <value>Wersja deweloperska (0.0.0)</value>
+  </data>
+  <data name="Update_AutoCheck" xml:space="preserve">
+    <value>Sprawdzaj aktualizacje automatycznie (raz dziennie)</value>
+  </data>
+  <data name="Update_AutoCheckSaveError" xml:space="preserve">
+    <value>Nie udało się zapisać ustawienia: {0}</value>
+  </data>
+  <data name="Update_CheckButton" xml:space="preserve">
+    <value>Sprawdź aktualizacje</value>
+  </data>
+  <data name="Update_InstallButton" xml:space="preserve">
+    <value>Zainstaluj aktualizację</value>
+  </data>
+  <data name="Update_InstallButtonVersion" xml:space="preserve">
+    <value>Zainstaluj aktualizację {0}</value>
+  </data>
+  <data name="Update_NotChecked" xml:space="preserve">
+    <value>Jeszcze nie sprawdzano.</value>
+  </data>
+  <data name="Update_Checking" xml:space="preserve">
+    <value>Sprawdzanie aktualizacji…</value>
+  </data>
+  <data name="Update_Available" xml:space="preserve">
+    <value>Dostępna jest wersja {0}.</value>
+  </data>
+  <data name="Update_UpToDate" xml:space="preserve">
+    <value>Masz najnowszą wersję.</value>
+  </data>
+  <data name="Update_DevelopmentBuild" xml:space="preserve">
+    <value>Wersja deweloperska: aktualizacje nie są sprawdzane.</value>
+  </data>
+  <data name="Update_NoStableRelease" xml:space="preserve">
+    <value>Nie opublikowano jeszcze stabilnego wydania.</value>
+  </data>
+  <data name="Update_NotFound" xml:space="preserve">
+    <value>Nie znaleziono wydania (repozytorium może nie być jeszcze publiczne).</value>
+  </data>
+  <data name="Update_RateLimited" xml:space="preserve">
+    <value>GitHub chwilowo ograniczył sprawdzanie. Spróbuj później.</value>
+  </data>
+  <data name="Update_NetworkError" xml:space="preserve">
+    <value>Brak połączenia z GitHubem: {0}</value>
+  </data>
+  <data name="Update_InvalidRelease" xml:space="preserve">
+    <value>Najnowsze wydanie jest niekompletne: {0}</value>
+  </data>
+  <data name="Update_Downloading" xml:space="preserve">
+    <value>Pobieranie wersji {0}…</value>
+  </data>
+  <data name="Update_StartingInstaller" xml:space="preserve">
+    <value>Uruchamianie instalatora…</value>
+  </data>
+  <data name="Update_DownloadHostNotAllowed" xml:space="preserve">
+    <value>Odrzucono pobieranie: plik nie pochodzi z GitHuba. Nic nie zainstalowano.</value>
+  </data>
+  <data name="Update_DownloadMissingChecksum" xml:space="preserve">
+    <value>Wydanie nie ma sumy kontrolnej instalatora. Nic nie zainstalowano.</value>
+  </data>
+  <data name="Update_DownloadSizeMismatch" xml:space="preserve">
+    <value>Pobrany instalator ma zły rozmiar i został usunięty. Nic nie zainstalowano.</value>
+  </data>
+  <data name="Update_DownloadChecksumMismatch" xml:space="preserve">
+    <value>Pobrany instalator nie zgadza się z sumą kontrolną i został usunięty. Nic nie zainstalowano.</value>
+  </data>
+  <data name="Update_DownloadNetworkError" xml:space="preserve">
+    <value>Pobieranie nie powiodło się: {0}</value>
+  </data>
+  <data name="Update_DownloadStorageError" xml:space="preserve">
+    <value>Nie udało się zapisać instalatora: {0}</value>
+  </data>
+  <data name="Update_InstallCancelled" xml:space="preserve">
+    <value>Aktualizację anulowano w oknie uprawnień administratora.</value>
+  </data>
+  <data name="Update_InstallFailed" xml:space="preserve">
+    <value>Nie udało się uruchomić instalatora: {0}</value>
+  </data>
+  <data name="Update_UnknownError" xml:space="preserve">
+    <value>nieznany błąd</value>
+  </data>
 </root>

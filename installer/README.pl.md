@@ -22,6 +22,31 @@ samodzielnym środowiskiem .NET, więc na komputerze nie trzeba instalować .NET
 
 Instalator jest po angielsku, a na polskim Windows po polsku.
 
+## Aktualizacje
+
+Aplikacja w zasobniku sprawdza najnowsze stabilne wydanie tego repozytorium na GitHubie przy starcie, a potem raz
+dziennie (anonimowo, bez konta). Wersje testowe i szkice nie są proponowane, a lokalny build (wersja 0.0.0) nigdy nie
+sprawdza. Ustawienie „Sprawdzaj aktualizacje automatycznie” w oknie konfiguracji wyłącza codzienne sprawdzanie;
+przycisk „Sprawdź aktualizacje” sprawdza od razu.
+
+Gdy jest nowsza wersja, zasobnik pokazuje powiadomienie i pozycję menu „Aktualizuj do X.Y.Z”, a okno konfiguracji
+przycisk „Zainstaluj aktualizację X.Y.Z”. Jedno kliknięcie:
+
+1. pobiera `MusicSync-Server-Setup.exe` z wydania do `%LOCALAPPDATA%\MusicSync\updates`; plik zostaje tylko wtedy,
+   gdy pochodzi z GitHuba przez HTTPS, a jego rozmiar i SHA-256 zgadzają się z `SHA256SUMS.txt` wydania,
+2. uruchamia go z `/SILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1` (Windows pyta o uprawnienia administratora, jak przy
+   zwykłej instalacji) i zamyka aplikację,
+3. instalator podmienia pliki programu, odnawia reguły zapory, zostawia bez zmian wybór autostartu, konfigurację
+   w `%APPDATA%\MusicSync` i narzędzia w `%LOCALAPPDATA%\MusicSync`, po czym uruchamia aplikację ponownie;
+   powiadomienie pokazuje nową wersję.
+
+Jeśli pobrany plik się nie zgadza albo okno uprawnień zostanie odrzucone, nic nie jest instalowane, a aplikacja
+działa dalej; powód widać w zasobniku i w oknie konfiguracji. Dziennik instalatora z aktualizacji to
+`%LOCALAPPDATA%\MusicSync\logs\update-setup.log`.
+
+Do ręcznego testu z udawanym serwerem wydań na tym komputerze ustaw przed uruchomieniem aplikacji zmienną środowiskową
+`MUSICSYNC_UPDATE_TEST_API` na jego adres (np. `http://127.0.0.1:8765`); adresy spoza tego komputera są pomijane.
+
 ## Budowanie lokalne
 
 Wymagania: .NET SDK 10 oraz Inno Setup 6 (`ISCC.exe` w PATH albo w domyślnym katalogu instalacji).

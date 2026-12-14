@@ -8,6 +8,11 @@
 ; and launches Configuration after setup finishes.
 ;
 ; Version can be supplied via ISCC /DAppVersion=x.y.z (defaults to 0.0.0 for local builds).
+;
+; In-app update: the tray app runs this setup with /SILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1 and exits.
+; In that mode the autostart entry is left exactly as the user set it (also when changed in the tray menu), the
+; firewall rules are replaced as in every upgrade, the configuration in %APPDATA% and the tools in %LOCALAPPDATA%
+; are not touched, and the app is started again with --updated when setup is done.
 
 #ifndef AppVersion
   #define AppVersion "0.0.0"
@@ -100,11 +105,19 @@ Name: "{autodesktop}\MusicSync Server"; Filename: "{app}\{#MyAppExeName}"; Worki
 ; profiles, restricted to LocalSubnet (same local network, never open to the public internet).
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""MusicSync Server (TCP 5222)"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=private,public protocol=TCP localport=5222 remoteip=LocalSubnet description=""{cm:FirewallTcpDescription}"""; Flags: runhidden; StatusMsg: "{cm:StatusFirewallTcp}"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""MusicSync Server (UDP 5223)"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=private,public protocol=UDP localport=5223 remoteip=LocalSubnet description=""{cm:FirewallUdpDescription}"""; Flags: runhidden; StatusMsg: "{cm:StatusFirewallUdp}"
+; After an in-app update (/UPDATE=1) start the app again for the user who ran it, quietly like at sign-in.
+Filename: "{app}\{#MyAppExeName}"; Parameters: "--updated"; WorkingDir: "{app}"; Flags: nowait runasoriginaluser; Check: IsUpdateFromApp
 
 [Code]
 const
   RunValueName = 'MusicSyncServer';
   AutostartArgument = '--autostart';
+
+// True when the tray app started this setup for an in-app update (/UPDATE=1).
+function IsUpdateFromApp(): Boolean;
+begin
+  Result := ExpandConstant('{param:UPDATE|0}') = '1';
+end;
 
 procedure RunAndIgnore(const Filename, Params: String);
 var
@@ -147,6 +160,10 @@ begin
   else
     Launch := '1';
 
+  // An in-app update keeps the user's current autostart choice; the [Run] entry starts the app again.
+  if IsUpdateFromApp then
+    Launch := '0';
+
   Params :=
     '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
     ExpandConstant('{app}\MusicSyncServer.FirstRun.ps1') + '"' +
@@ -156,6 +173,9 @@ begin
     ' -AutostartArgument ' + AutostartArgument +
     ' -Launch ' + Launch +
     ' -Language ' + ActiveLanguage;
+
+  if IsUpdateFromApp then
+    Params := Params + ' -SkipAutostart';
 
   try
     Result := ExecAsOriginalUser(
