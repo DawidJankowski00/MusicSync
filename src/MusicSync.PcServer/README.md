@@ -80,3 +80,18 @@ dotnet test tests/MusicSync.PcServer.Tests --filter "FullyQualifiedName~SpotDlRe
 
 Pliki testu trafiają do folderu tymczasowego i są usuwane po teście. spotDL może utworzyć własną pamięć
 podręczną w profilu użytkownika (`.spotdl`).
+
+## Web configuration (/admin)
+
+The server has a web configuration page at `http://<server>:<port>/admin`, protected by an owner password
+that is separate from the phone API keys (a phone key never opens `/admin`, the admin cookie never opens `/api`).
+
+- **First use:** while no password is set, the server prints a one-time setup code in its log
+  (`One-time setup code: …`). Open `/admin`, enter the code and choose a password (at least 10 characters).
+  The password is stored as a salted PBKDF2-SHA256 hash in `admin.json` next to `appsettings.Local.json`.
+- **Lockout:** 5 failed attempts from one address (or 20 from all addresses together) within 15 minutes
+  lock the login for 15 minutes.
+- **Forgotten password:** create an empty file `reset-admin-password` in the config folder (next to
+  `appsettings.Local.json`) and restart the server; the file is deleted and a new setup code is printed.
+  Alternatively start the server once with the environment variable `MUSICSYNC_ADMIN_RESET=1` and remove the
+  variable afterwards (while it is set, every start clears the password). A reset signs out every browser.

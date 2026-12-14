@@ -165,4 +165,64 @@
   <data name="SpotDlUpdated" xml:space="preserve">
     <value>Zaktualizowano spotDL z {0} do {1}.</value>
   </data>
+  <data name="AdminTitle" xml:space="preserve">
+    <value>Konfiguracja MusicSync w przeglądarce</value>
+  </data>
+  <data name="AdminSetupTitle" xml:space="preserve">
+    <value>Ustaw hasło właściciela</value>
+  </data>
+  <data name="AdminSetupIntro" xml:space="preserve">
+    <value>Wpisz jednorazowy kod konfiguracji z dziennika serwera i wybierz hasło do tej strony.</value>
+  </data>
+  <data name="AdminSetupCodeLabel" xml:space="preserve">
+    <value>Kod konfiguracji</value>
+  </data>
+  <data name="AdminNewPasswordLabel" xml:space="preserve">
+    <value>Nowe hasło (co najmniej {0} znaków)</value>
+  </data>
+  <data name="AdminConfirmPasswordLabel" xml:space="preserve">
+    <value>Powtórz hasło</value>
+  </data>
+  <data name="AdminSetupButton" xml:space="preserve">
+    <value>Ustaw hasło</value>
+  </data>
+  <data name="AdminLoginTitle" xml:space="preserve">
+    <value>Zaloguj się do konfiguracji</value>
+  </data>
+  <data name="AdminPasswordLabel" xml:space="preserve">
+    <value>Hasło</value>
+  </data>
+  <data name="AdminLoginButton" xml:space="preserve">
+    <value>Zaloguj</value>
+  </data>
+  <data name="AdminLogoutButton" xml:space="preserve">
+    <value>Wyloguj</value>
+  </data>
+  <data name="AdminSignedIn" xml:space="preserve">
+    <value>Jesteś zalogowany.</value>
+  </data>
+  <data name="AdminWrongCode" xml:space="preserve">
+    <value>Zły kod konfiguracji. Sprawdź dziennik serwera.</value>
+  </data>
+  <data name="AdminWrongPassword" xml:space="preserve">
+    <value>Złe hasło.</value>
+  </data>
+  <data name="AdminPasswordTooShort" xml:space="preserve">
+    <value>Hasło musi mieć co najmniej {0} znaków.</value>
+  </data>
+  <data name="AdminPasswordTooLong" xml:space="preserve">
+    <value>Hasło jest za długie.</value>
+  </data>
+  <data name="AdminPasswordsDiffer" xml:space="preserve">
+    <value>Hasła się różnią.</value>
+  </data>
+  <data name="AdminLockedOut" xml:space="preserve">
+    <value>Za dużo nieudanych prób. Spróbuj ponownie za {0} min.</value>
+  </data>
+  <data name="AdminFormExpired" xml:space="preserve">
+    <value>Formularz wygasł. Spróbuj ponownie.</value>
+  </data>
+  <data name="AdminAlreadySet" xml:space="preserve">
+    <value>Hasło jest już ustawione. Zaloguj się.</value>
+  </data>
 </root>
