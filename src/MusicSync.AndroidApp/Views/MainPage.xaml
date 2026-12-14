@@ -81,19 +81,33 @@
                                 StrokeShape="RoundRectangle 10"
                                 Padding="12,10"
                                 Margin="0,2">
-                            <VerticalStackLayout Spacing="2">
-                                <Label Text="{Binding Name}"
-                                       FontAttributes="Bold"
-                                       LineBreakMode="TailTruncation" />
-                                <Label Text="{Binding Details}"
-                                       TextColor="{StaticResource TextSecondary}"
-                                       FontSize="12" />
-                                <Label Text="{Binding Problem}"
-                                       FontSize="12"
-                                       TextColor="{StaticResource ErrorText}"
-                                       IsVisible="{Binding HasProblem}"
-                                       LineBreakMode="WordWrap" />
-                            </VerticalStackLayout>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <VerticalStackLayout Spacing="2">
+                                    <Label Text="{Binding Name}"
+                                           FontAttributes="Bold"
+                                           LineBreakMode="TailTruncation" />
+                                    <Label Text="{Binding Details}"
+                                           TextColor="{StaticResource TextSecondary}"
+                                           FontSize="12" />
+                                    <Label Text="{Binding Problem}"
+                                           FontSize="12"
+                                           TextColor="{StaticResource ErrorText}"
+                                           IsVisible="{Binding HasProblem}"
+                                           LineBreakMode="WordWrap" />
+                                </VerticalStackLayout>
+                                <Button Grid.Column="1"
+                                        Text="{x:Static strings:Sync.PlaylistDeleteAction}"
+                                        Clicked="OnDeletePlaylistClicked"
+                                        VerticalOptions="Center"
+                                        FontSize="13"
+                                        Padding="10,4"
+                                        MinimumHeightRequest="40"
+                                        BackgroundColor="Transparent"
+                                        TextColor="{StaticResource ErrorText}"
+                                        BorderColor="{StaticResource SurfaceBorder}"
+                                        BorderWidth="1"
+                                        SemanticProperties.Hint="{x:Static strings:Sync.PlaylistDeleteActionHint}" />
+                            </Grid>
                         </Border>
                     </DataTemplate>
                 </BindableLayout.ItemTemplate>

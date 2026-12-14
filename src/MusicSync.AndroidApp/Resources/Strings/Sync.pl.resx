@@ -318,4 +318,43 @@
   <data name="MigrationDeleteDuplicateError" xml:space="preserve">
     <value>Nie udało się usunąć duplikatu '{0}/{1}': {2}</value>
   </data>
+  <data name="PlaylistDeleteAction" xml:space="preserve">
+    <value>Usuń</value>
+  </data>
+  <data name="PlaylistDeleteActionHint" xml:space="preserve">
+    <value>Usuwa tę playlistę z telefonu</value>
+  </data>
+  <data name="PlaylistDeleteTitle" xml:space="preserve">
+    <value>Usunąć playlistę „{0}”?</value>
+  </data>
+  <data name="PlaylistDeleteKeepTracks" xml:space="preserve">
+    <value>Usuń playlistę, utwory zostają w All</value>
+  </data>
+  <data name="PlaylistDeleteWithTracks" xml:space="preserve">
+    <value>Usuń też utwory, których nie ma na innych playlistach ({0})</value>
+  </data>
+  <data name="PlaylistDeleted" xml:space="preserve">
+    <value>Usunięto playlistę „{0}”. Jej utwory zostają w Music/MusicSync/All.</value>
+  </data>
+  <data name="PlaylistDeletedWithTracks" xml:space="preserve">
+    <value>Usunięto playlistę „{0}”. Usunięte utwory: {1}.</value>
+  </data>
+  <data name="PlaylistDeleteKeptPlaying" xml:space="preserve">
+    <value>Zostawione, bo są w kolejce odtwarzania: {0}.</value>
+  </data>
+  <data name="PlaylistDeleteTracksNotDeleted" xml:space="preserve">
+    <value>Nieusunięte pliki: {0} (pliki wcześniejszej instalacji wymagają Twojej zgody); możesz je usunąć w menedżerze plików.</value>
+  </data>
+  <data name="PlaylistDeleteNotFound" xml:space="preserve">
+    <value>Playlista „{0}” jest już usunięta.</value>
+  </data>
+  <data name="PlaylistDeleteBusy" xml:space="preserve">
+    <value>Trwa aktualizacja playlist. Usuń playlistę po jej zakończeniu.</value>
+  </data>
+  <data name="PlaylistDeleteFailed" xml:space="preserve">
+    <value>Nie udało się usunąć playlisty „{0}”: {1}</value>
+  </data>
+  <data name="PlaylistDeleteClose" xml:space="preserve">
+    <value>OK</value>
+  </data>
 </root>

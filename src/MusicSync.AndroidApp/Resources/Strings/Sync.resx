@@ -318,4 +318,43 @@
   <data name="MigrationDeleteDuplicateError" xml:space="preserve">
     <value>Could not delete duplicate '{0}/{1}': {2}</value>
   </data>
+  <data name="PlaylistDeleteAction" xml:space="preserve">
+    <value>Delete</value>
+  </data>
+  <data name="PlaylistDeleteActionHint" xml:space="preserve">
+    <value>Deletes this playlist from the phone</value>
+  </data>
+  <data name="PlaylistDeleteTitle" xml:space="preserve">
+    <value>Delete playlist “{0}”?</value>
+  </data>
+  <data name="PlaylistDeleteKeepTracks" xml:space="preserve">
+    <value>Delete playlist, keep tracks in All</value>
+  </data>
+  <data name="PlaylistDeleteWithTracks" xml:space="preserve">
+    <value>Also delete tracks that are in no other playlist ({0})</value>
+  </data>
+  <data name="PlaylistDeleted" xml:space="preserve">
+    <value>Playlist “{0}” deleted. Its tracks stay in Music/MusicSync/All.</value>
+  </data>
+  <data name="PlaylistDeletedWithTracks" xml:space="preserve">
+    <value>Playlist “{0}” deleted. Tracks deleted: {1}.</value>
+  </data>
+  <data name="PlaylistDeleteKeptPlaying" xml:space="preserve">
+    <value>Kept because they are in the playing queue: {0}.</value>
+  </data>
+  <data name="PlaylistDeleteTracksNotDeleted" xml:space="preserve">
+    <value>Files not deleted: {0} (files of an earlier installation need your permission); you can delete them in a file manager.</value>
+  </data>
+  <data name="PlaylistDeleteNotFound" xml:space="preserve">
+    <value>Playlist “{0}” is already deleted.</value>
+  </data>
+  <data name="PlaylistDeleteBusy" xml:space="preserve">
+    <value>Playlists are being updated. Delete the playlist when the update ends.</value>
+  </data>
+  <data name="PlaylistDeleteFailed" xml:space="preserve">
+    <value>Could not delete playlist “{0}”: {1}</value>
+  </data>
+  <data name="PlaylistDeleteClose" xml:space="preserve">
+    <value>OK</value>
+  </data>
 </root>
