@@ -123,6 +123,30 @@
   <data name="InstallerOpenFailed" xml:space="preserve">
     <value>Nie udało się otworzyć instalatora: {0}</value>
   </data>
+  <data name="SignatureMismatch" xml:space="preserve">
+    <value>Nie można zainstalować tej aktualizacji, ponieważ zainstalowana aplikacja pochodzi z innej kompilacji (inny klucz podpisu). Odinstaluj MusicSync i zainstaluj MusicSync.apk z GitHub Releases; muzyka w Music/MusicSync zostanie zachowana.</value>
+  </data>
+  <data name="InstallCancelled" xml:space="preserve">
+    <value>Instalacja została anulowana.</value>
+  </data>
+  <data name="InstallFailedStorage" xml:space="preserve">
+    <value>Android nie mógł zainstalować aktualizacji: brak wolnego miejsca w pamięci telefonu.</value>
+  </data>
+  <data name="InstallFailedIncompatible" xml:space="preserve">
+    <value>Android odrzucił aktualizację, ponieważ ten plik APK nie jest zgodny z telefonem.</value>
+  </data>
+  <data name="InstallFailedInvalid" xml:space="preserve">
+    <value>Android odrzucił pobrany plik APK, ponieważ pakiet jest nieprawidłowy. Spróbuj pobrać ponownie.</value>
+  </data>
+  <data name="InstallFailedBlocked" xml:space="preserve">
+    <value>Android zablokował instalację aktualizacji. Sprawdź ograniczenia instalacji na urządzeniu i spróbuj ponownie.</value>
+  </data>
+  <data name="InstallFailedGeneric" xml:space="preserve">
+    <value>Android nie mógł zainstalować aktualizacji. Spróbuj pobrać MusicSync.apk z GitHub Releases.</value>
+  </data>
+  <data name="InstallFailedDetail" xml:space="preserve">
+    <value>Android nie mógł zainstalować aktualizacji ({0}). Spróbuj pobrać MusicSync.apk z GitHub Releases.</value>
+  </data>
   <data name="NotificationChannelName" xml:space="preserve">
     <value>Aktualizacja aplikacji</value>
   </data>

@@ -24,9 +24,11 @@ public enum AppInstallStart
     PermissionRequired
 }
 
-/// <summary>Hands the verified APK to the system installer (on Android: FileProvider + intent).</summary>
+/// <summary>Hands the verified APK to the system installer (on Android: PackageInstaller session).</summary>
 public interface IAppUpdateInstaller
 {
+    event Action<AppInstallSessionOutcome>? InstallCompleted;
+
     AppInstallStart Install(string apkPath);
 }
 
@@ -52,6 +54,7 @@ public enum AppUpdateInstallOutcome
 {
     InstallerOpened,
     PermissionRequired,
+    SignatureMismatch,
     VerificationFailed,
     DownloadFailed,
     InstallFailed
@@ -75,6 +78,7 @@ public sealed class AppUpdateService
     private readonly IAppUpdateInstaller _installer;
     private readonly IAppUpdateStateStore _store;
     private readonly IAppUpdateNotifier _notifier;
+    private readonly IAppSignatureReader? _signatureReader;
     private readonly string _installedVersion;
 
     public AppUpdateService(
@@ -83,7 +87,8 @@ public sealed class AppUpdateService
         IAppUpdateInstaller installer,
         IAppUpdateStateStore store,
         IAppUpdateNotifier notifier,
-        string installedVersion)
+        string installedVersion,
+        IAppSignatureReader? signatureReader = null)
     {
         _releases = releases ?? throw new ArgumentNullException(nameof(releases));
         _downloader = downloader ?? throw new ArgumentNullException(nameof(downloader));
@@ -91,7 +96,12 @@ public sealed class AppUpdateService
         _store = store ?? throw new ArgumentNullException(nameof(store));
         _notifier = notifier ?? throw new ArgumentNullException(nameof(notifier));
         _installedVersion = installedVersion ?? string.Empty;
+        _signatureReader = signatureReader;
+        _installer.InstallCompleted += OnInstallerCompleted;
     }
+
+    /// <summary>Fires when the system installer session reports a failure, conflict, or cancellation.</summary>
+    public event Action<string>? InstallOutcomeReported;
 
     /// <summary>Installed version as MAJOR.MINOR.PATCH (or the package text when it is unusual).</summary>
     public string InstalledVersionText =>
@@ -164,6 +174,14 @@ public sealed class AppUpdateService
             return new AppUpdateInstallResult(AppUpdateInstallOutcome.InstallFailed, SettingsUpdate.FileMissing);
         }
 
+        if (_signatureReader is not null &&
+            AppSignatureVerifier.Verify(_signatureReader, apkPath) == ApkSignatureMatch.Mismatch)
+        {
+            return new AppUpdateInstallResult(
+                AppUpdateInstallOutcome.SignatureMismatch,
+                SettingsUpdate.SignatureMismatch) { ApkPath = apkPath };
+        }
+
         try
         {
             return _installer.Install(apkPath) switch
@@ -179,6 +197,33 @@ public sealed class AppUpdateService
         catch (Exception ex)
         {
             return new AppUpdateInstallResult(AppUpdateInstallOutcome.InstallFailed, Text.Format(SettingsUpdate.InstallerOpenFailed, ex.Message));
+        }
+    }
+
+    /// <summary>Maps an async system installer outcome to a localized user message, or null on success.</summary>
+    public static string? DescribeInstallOutcome(AppInstallSessionOutcome outcome)
+    {
+        ArgumentNullException.ThrowIfNull(outcome);
+        return outcome.Status switch
+        {
+            AppInstallSessionStatus.Success => null,
+            AppInstallSessionStatus.Aborted => SettingsUpdate.InstallCancelled,
+            AppInstallSessionStatus.Conflict => SettingsUpdate.SignatureMismatch,
+            AppInstallSessionStatus.Storage => SettingsUpdate.InstallFailedStorage,
+            AppInstallSessionStatus.Incompatible => SettingsUpdate.InstallFailedIncompatible,
+            AppInstallSessionStatus.Invalid => SettingsUpdate.InstallFailedInvalid,
+            AppInstallSessionStatus.Blocked => SettingsUpdate.InstallFailedBlocked,
+            _ => string.IsNullOrWhiteSpace(outcome.Detail)
+                ? SettingsUpdate.InstallFailedGeneric
+                : Text.Format(SettingsUpdate.InstallFailedDetail, outcome.Detail.Trim())
+        };
+    }
+
+    private void OnInstallerCompleted(AppInstallSessionOutcome outcome)
+    {
+        if (DescribeInstallOutcome(outcome) is { } message)
+        {
+            InstallOutcomeReported?.Invoke(message);
         }
     }
 

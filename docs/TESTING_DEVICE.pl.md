@@ -99,9 +99,10 @@ jawnie — ufaj tylko własnej sieci. Tailscale szyfruje ruch między telefonem 
 
 ## 4. Telefon Xiaomi / HyperOS — przed testem
 
-- [ ] Zainstalowana aplikacja MusicSync (APK) i odtwarzacz: VLC / Auxio / Musicolet.
-      APK do testu zbudujesz w repo: `dotnet build src/MusicSync.AndroidApp -f net10.0-android -c Debug -p:EmbedAssembliesIntoApk=true`
-      (plik `*-Signed.apk` w `src/MusicSync.AndroidApp/bin/Debug/net10.0-android/`).
+- [ ] Zainstalowana aplikacja MusicSync (`MusicSync.apk`) i odtwarzacz: VLC / Auxio / Musicolet.
+      Na telefonie, który ma dostawać aktualizacje w aplikacji, zainstaluj podpisany release `MusicSync.apk` z GitHub Releases
+      (nie instaluj lokalnej kompilacji `Debug`: ma inny klucz podpisu, więc Android odrzuci aktualizację z aplikacji; przejście z lokalnego `Debug` wymaga wcześniejszego odinstalowania, muzyka w `Music/MusicSync` zostaje).
+      Gdy budujesz APK lokalnie bez testu aktualizacji w aplikacji: `dotnet build src/MusicSync.AndroidApp -f net10.0-android -c Release -p:AndroidPackageFormat=apk`.
 - [ ] Autostart: Ustawienia → Aplikacje → MusicSync → Autostart (HyperOS/MIUI).
 - [ ] Bateria: Ustawienia → Aplikacje → MusicSync → Oszczędzanie baterii → **Bez ograniczeń**.
 - [ ] Android Auto zainstalowane i skonfigurowane (telefon + auto).
@@ -204,10 +205,9 @@ w części 6 (numery F1–F11).
 ### G. Wbudowany odtwarzacz, wyjście dźwięku i Android Auto
 
 Potrzebne: na telefonie co najmniej dwie playlisty MusicSync (np. z części F), słuchawki
-przewodowe lub USB‑C (jeśli są), słuchawki Bluetooth i auto z Android Auto. Instalacja nowej wersji
-**z zachowaniem danych** (z PC, telefon w trybie debugowania USB):
-`adb install -r <ścieżka>\com.musicsync.app-Signed.apk` (APK zbudowany jak w części 4; ten sam klucz
-co poprzednia wersja). Wyniki zapisz w tabeli G w części 6 (numery G1–G12).
+przewodowe lub USB‑C (jeśli są), słuchawki Bluetooth i auto z Android Auto. Zainstaluj podpisany release
+`MusicSync.apk` z GitHub Releases (albo zaktualizuj z Ustawienia → **Aktualizacja aplikacji**, z zachowaniem danych;
+tylko przy przejściu ze starszej lokalnej kompilacji Debug najpierw ją odinstaluj). Wyniki zapisz w tabeli G w części 6 (numery G1–G12).
 
 - [ ] **G1. Start na Odtwarzaczu.** Uruchom MusicSync: otwiera się zakładka **Odtwarzacz** (nie
       „Dodaj playlistę”), widać kafelki playlist i „Wszystkie utwory”, okładki. Jeśli pojawi się

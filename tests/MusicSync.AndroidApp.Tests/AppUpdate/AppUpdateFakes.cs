@@ -107,11 +107,29 @@ internal sealed class FakeInstaller : IAppUpdateInstaller
     public List<string> Installed { get; } = [];
     public AppInstallStart Result { get; set; } = AppInstallStart.InstallerOpened;
 
+    public event Action<AppInstallSessionOutcome>? InstallCompleted;
+
     public AppInstallStart Install(string apkPath)
     {
         Installed.Add(apkPath);
         return Result;
     }
+
+    public void RaiseInstallCompleted(AppInstallSessionOutcome outcome) =>
+        InstallCompleted?.Invoke(outcome);
+}
+
+internal sealed class FakeSignatureReader : IAppSignatureReader
+{
+    public IReadOnlyList<string> InstalledDigests { get; set; } = ["aabbccdd"];
+    public IReadOnlyList<string> ApkDigests { get; set; } = ["aabbccdd"];
+    public bool ThrowOnRead { get; set; }
+
+    public IReadOnlyList<string> GetInstalledSignerDigests() =>
+        ThrowOnRead ? throw new InvalidOperationException("Cannot read installed signers.") : InstalledDigests;
+
+    public IReadOnlyList<string> GetApkSignerDigests(string apkPath) =>
+        ThrowOnRead ? throw new InvalidOperationException("Cannot read APK signers.") : ApkDigests;
 }
 
 internal sealed class FakeNotifier : IAppUpdateNotifier
@@ -165,12 +183,14 @@ internal sealed class AppUpdateHarness : IDisposable
             Installer,
             Store,
             Notifier,
-            installedVersion);
+            installedVersion,
+            SignatureReader);
     }
 
     public FakeRelease Release { get; } = new();
     public FakeHttpHandler Handler { get; private set; }
     public FakeInstaller Installer { get; } = new();
+    public FakeSignatureReader SignatureReader { get; } = new();
     public FakeNotifier Notifier { get; } = new();
     public MemoryStateStore Store { get; } = new();
     public TempDirectory Directory { get; } = new();
