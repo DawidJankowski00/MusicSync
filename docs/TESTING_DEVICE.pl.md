@@ -247,6 +247,35 @@ co poprzednia wersja). Wyniki zapisz w tabeli G w części 6 (numery G1–G12).
       Działa bez zasięgu (tryb samolotowy wyłącza też Bluetooth/Wi-Fi auta — wtedy wystarczy, że
       utwory grają bez danych mobilnych). Po odłączeniu auta telefon nie gra dalej z głośnika.
 
+### H. Aktualizacje aplikacji (z GitHub Releases)
+
+Potrzebne: telefon i PC na poprzednim wydaniu oraz nowsze wydanie opublikowane na GitHubie
+(tag `vX.Y.Z` uruchamia workflow wydania, który publikuje instalator, APK i `SHA256SUMS.txt`).
+Aplikacja na PC sprawdza aktualizacje od wersji 1.3.0; żeby przetestować aktualizację PC, zainstaluj
+najpierw instalator 1.3.0 i poczekaj na kolejne wydanie. Aplikacja na telefonie sprawdza od wersji 1.2.0.
+Wyniki wpisz w tabelę H w części 6 (punkty H1–H5).
+
+- [ ] **H1. Aktualizacja telefonu.** Telefon na starszej wersji: Ustawienia → **Aktualizacja aplikacji** →
+      **Sprawdź aktualizacje**: pojawia się „Pobierz i zainstaluj X.Y.Z”. Dotknij: widać postęp pobierania,
+      potem systemowe okno instalacji Androida (jeśli prosi, zezwól raz na instalowanie z MusicSync).
+      Po instalacji: Ustawienia pokazują „Zainstalowana wersja: X.Y.Z”; adres PC, klucz, playlisty
+      i biblioteka bez zmian.
+- [ ] **H2. Aktualizacja PC — oferta.** Aplikacja na PC na starszej wersji (zaraz po starcie albo zasobnik →
+      **Konfiguracja…** → **Aktualizacje** → **Sprawdź aktualizacje**): dymek „Dostępny MusicSync
+      Server X.Y.Z”, pozycja menu **Aktualizuj do X.Y.Z** i przycisk **Zainstaluj aktualizację X.Y.Z** w oknie
+      konfiguracji.
+- [ ] **H3. Aktualizacja PC — instalacja.** Kliknij **Aktualizuj do X.Y.Z** (albo dymek): Windows prosi
+      o uprawnienia administratora (UAC) — potwierdź. Ikona w zasobniku znika, instalator działa bez okien,
+      a po chwili aplikacja startuje ponownie z dymkiem „Działa teraz wersja X.Y.Z”. Okno konfiguracji
+      pokazuje ten sam port i klucz; telefon nadal się łączy (Ustawienia → **Testuj połączenie**). Wybór
+      autostartu w menu zasobnika bez zmian.
+- [ ] **H4. Odrzucony UAC.** Powtórz H3 przy otwartej ofercie (albo na innym PC) i wybierz **Nie** w oknie
+      UAC: nic się nie instaluje, aplikacja działa dalej i pokazuje „Aktualizację anulowano w oknie uprawnień administratora.”.
+- [ ] **H5. Brak sieci.** Wyłącz Wi-Fi / odłącz kabel sieciowy i sprawdź aktualizacje na obu urządzeniach:
+      telefon pokazuje „Nie udało się sprawdzić aktualizacji: brak połączenia z GitHub.”, PC pokazuje
+      „Brak połączenia z GitHubem: …”, oba w języku systemu. Bez awarii; po włączeniu sieci sprawdzanie
+      znowu działa.
+
 ## 6. Wyniki testu
 
 Wypełnij po teście; zachowaj nagłówek i dopisuj własne wiersze poniżej przykładowego. W `Uwagi` wpisz numer punktu, który nie zadziałał, i treść błędu.
@@ -275,6 +304,20 @@ Jeden wiersz na punkt. `Wynik`: OK / błąd / nie testowano (z powodem). Błąd 
 |------|------------------|------------------|-------|-------|----------------|-------|
 | *(przykład)* 2026-01-15 | Przykładowy telefon, Android 14 | 1.0.0 | G1 start na Odtwarzaczu | OK | głośnik | Wyświetla Przykładową playlistę z okładką |
 |      |                  |                  |       |       |                |       |
+
+### Wyniki H — aktualizacje aplikacji
+
+Jeden wiersz na punkt i urządzenie. `Wynik`: OK / błąd / nie testowano (z powodem).
+
+| Data | Urządzenie / system | Z wersji | Do wersji | Punkt | Wynik | Uwagi |
+|------|---------------------|----------|-----------|-------|-------|-------|
+| *(przykład)* 2026-01-15 | Przykładowy telefon, Android 14 | 1.2.0 | 1.3.0 | H1 aktualizacja telefonu | OK | Ustawienia i playlisty bez zmian |
+| 2026-12-14 | Telefon, HyperOS | 1.1.0 | 1.3.1 | H1 aktualizacja telefonu | błąd | Pobrano i sprawdzono, potem Android „Nie zainstalowano aplikacji”. Prawdopodobna przyczyna: zainstalowana aplikacja podpisana innym kluczem (kompilacja lokalna). |
+| 2026-12-14 | Telefon, HyperOS | 1.3.x (APK z GitHuba) | 1.3.1 | H1 aktualizacja telefonu | OK | Po ponownej instalacji z APK z GitHuba aktualizacja z aplikacji się instaluje |
+| 2026-12-14 | PC, Windows 11 | 1.3.0 | 1.3.1 | H2 oferta na PC | OK | |
+| 2026-12-14 | PC, Windows 11 | 1.3.0 | 1.3.1 | H3 instalacja na PC | OK | Zaktualizowano, działa 1.3.1 |
+| 2026-12-14 | PC, Windows 11 | — | — | H4 odrzucony UAC | nie testowano | PC ma już najnowszą wersję; pokryte testami automatycznymi i próbą ręczną z lokalnym serwerem wydań |
+| 2026-12-14 | Telefon + PC | 1.3.1 | — | H5 brak sieci | OK | Czytelny komunikat po polsku na obu, po włączeniu sieci działa |
 
 ## 7. Rozwiązywanie problemów
 

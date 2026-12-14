@@ -248,6 +248,33 @@ as the previous version). Record the results in table G in section 6 (items G1�
       Works without coverage (airplane mode also turns off the car's Bluetooth/Wi-Fi — then it is enough that
       the tracks play without mobile data). After disconnecting the car, the phone does not keep playing from the speaker.
 
+### H. App Updates (from GitHub Releases)
+
+Needed: the phone and the PC on the previous release, and a newer release published on GitHub
+(a `vX.Y.Z` tag starts the release workflow, which publishes the setup, the APK and `SHA256SUMS.txt`).
+The PC app checks for updates from version 1.3.0 on; to test the PC update, install the 1.3.0 setup
+first and wait for the next release. The phone app checks from version 1.2.0 on. Record the results in
+table H in section 6 (items H1–H5).
+
+- [ ] **H1. Phone update.** Phone on the older version: Settings → **App update** → **Check for updates**:
+      "Download and install X.Y.Z" appears. Tap it: the download progress shows, then the Android install
+      prompt (allow installing from MusicSync once if asked). After installing: Settings shows
+      "Installed version: X.Y.Z"; the PC address, the key, the playlists and the library are unchanged.
+- [ ] **H2. PC update — offer.** PC app on the older version (right after start, or tray → **Configuration…**
+      → **Updates** → **Check for updates**): a balloon "MusicSync Server X.Y.Z is available", the tray menu item
+      **Update to X.Y.Z** and the button **Install update X.Y.Z** in the configuration window.
+- [ ] **H3. PC update — install.** Click **Update to X.Y.Z** (or the balloon): Windows asks for administrator
+      rights (UAC) — confirm. The tray icon disappears, the installer runs without windows, and after a short
+      while the app starts again with the balloon "Now running version X.Y.Z". The configuration window
+      shows the same port and key; the phone still connects (Settings → **Test connection**). The autostart
+      choice in the tray menu is unchanged.
+- [ ] **H4. Declined UAC.** Repeat H3 with an offer still open (or on another PC) and choose **No** in the UAC
+      prompt: nothing is installed, the app keeps running and shows "The update was cancelled in the administrator prompt.".
+- [ ] **H5. No network.** Turn off Wi-Fi / unplug the network cable and check for updates on both devices:
+      the phone shows "Could not check for updates: no connection to GitHub.", the PC shows
+      "Could not reach GitHub: …", both in the system language. No crash; after turning the network back on,
+      the check works again.
+
 ## 6. Test Results
 
 Fill in after the test; keep the header and add your own rows below the example row. In `Notes`, write the number of the item that did not work and the error text.
@@ -276,6 +303,20 @@ One row per item. `Result`: OK / error / not tested (with the reason). Report an
 |------|------------|-------------|------|--------|--------------|-------|
 | *(example)* 2026-01-15 | Example Phone, Android 14 | 1.0.0 | G1 start on the Player | OK | speaker | Displays Sample Playlist with cover art |
 |      |            |             |      |        |              |       |
+
+### H Results — App Updates
+
+One row per item and device. `Result`: OK / error / not tested (with the reason).
+
+| Date | Device / OS | From version | To version | Item | Result | Notes |
+|------|-------------|--------------|------------|------|--------|-------|
+| *(example)* 2026-01-15 | Example Phone, Android 14 | 1.2.0 | 1.3.0 | H1 phone update | OK | Settings and playlists unchanged |
+| 2026-12-14 | Phone, HyperOS | 1.1.0 | 1.3.1 | H1 phone update | error | Downloaded and verified, then Android "App not installed". Probable cause: the installed app was signed with a different key (local build). |
+| 2026-12-14 | Phone, HyperOS | 1.3.x (GitHub APK) | 1.3.1 | H1 phone update | OK | After reinstalling from the GitHub APK, the in-app update installs |
+| 2026-12-14 | PC, Windows 11 | 1.3.0 | 1.3.1 | H2 PC offer | OK | |
+| 2026-12-14 | PC, Windows 11 | 1.3.0 | 1.3.1 | H3 PC install | OK | Updated and running 1.3.1 |
+| 2026-12-14 | PC, Windows 11 | — | — | H4 declined UAC | not tested | PC already on the newest version; covered by automated tests and a manual check with a local release server |
+| 2026-12-14 | Phone + PC | 1.3.1 | — | H5 no network | OK | Readable message in Polish on both, works again with the network |
 
 ## 7. Troubleshooting
 
