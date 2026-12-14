@@ -161,6 +161,29 @@ internal sealed class RecordingTrackLibrary : IPlaylistTrackLibrary
         Files[stored] = text;
         return stored;
     }
+
+    /// <summary>Track files that, like files of an earlier installation, the user did not allow deleting.</summary>
+    public HashSet<string> UndeletableFileNames { get; } = new(StringComparer.OrdinalIgnoreCase);
+
+    public List<string> DeleteRequests { get; } = [];
+
+    public Task<IReadOnlyCollection<string>> DeleteTracksAsync(IReadOnlyCollection<string> fileNames, CancellationToken cancellationToken = default)
+    {
+        var gone = new List<string>();
+        foreach (var fileName in fileNames)
+        {
+            DeleteRequests.Add(fileName);
+            if (UndeletableFileNames.Contains(fileName))
+            {
+                continue;
+            }
+
+            Files.TryRemove(fileName, out _);
+            gone.Add(fileName);
+        }
+
+        return Task.FromResult<IReadOnlyCollection<string>>(gone);
+    }
 }
 
 /// <summary>Udawane pliki .m3u8 w Music/MusicSync.</summary>
@@ -199,8 +222,16 @@ internal sealed class RecordingPlaylistFiles : IPlaylistFileStore
         return Task.FromResult(stored);
     }
 
+    /// <summary>Playlist files whose deletion fails (MediaStore error).</summary>
+    public HashSet<string> FailingDeletes { get; } = new(StringComparer.OrdinalIgnoreCase);
+
     public Task DeleteAsync(string fileName, CancellationToken cancellationToken = default)
     {
+        if (FailingDeletes.Contains(fileName))
+        {
+            return Task.FromException(new IOException("cannot delete " + fileName));
+        }
+
         lock (Deletes)
         {
             Deletes.Add(fileName);

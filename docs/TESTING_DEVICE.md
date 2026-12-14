@@ -161,7 +161,7 @@ Record each item as OK or an error with a short description. The numbering is us
 Needed: two of **your own** Spotify playlists (editable), for example `Test A` (3–4 tracks) and `Test B`
 (2–3 tracks), where **one track is on both** (for example track X). The playlists must be public or
 "shared by link" — the PC cannot read a private one (`502`). Record the results in table F
-in section 6 (items F1–F11).
+in section 6 (items F1–F12).
 
 - [ ] **F1. New playlist.** Share `Test A` to MusicSync. On the phone: files in
       `Music/MusicSync/All`, the file `Music/MusicSync/Test A.m3u8`; on the **Add playlist** tab, `Test A`
@@ -198,10 +198,14 @@ in section 6 (items F1–F11).
       if the job is not due yet, WorkManager skips it — then you have to wait.
 - [ ] **F11. Turning it off.** Turn the switch off: the message "Automatic update turned off…";
       after a change in Spotify there is no notification for a day. Turn it back on.
-- [ ] Clean-up (optional): the app has no button to remove a playlist from the list yet.
-      To start from scratch: phone Settings → Apps → MusicSync → Storage → **Clear data**
-      (also deletes the PC address and the key), then delete `Test A.m3u8`, `Test B.m3u8` and the test files from `All`
-      with a file manager. Without this, the test playlists simply stay on the list.
+- [ ] **F12. Deleting a playlist.** On the **Add playlist** tab tap **Delete** on `Test B` and choose
+      "Delete playlist, keep tracks in All": `Test B` disappears from the list and from the Player tab,
+      `Test B.m3u8` is gone, its tracks stay in `All`, `Test A` still plays, and **Update playlists** no longer
+      updates `Test B`. Share `Test B` again, then delete it from its view on the **Player** tab (**Delete** at the
+      top) with "Also delete tracks that are in no other playlist (N)": the message says how many tracks were
+      deleted; track X (also on `Test A`) stays in `All` and `Test A` still plays it. A track that is playing
+      right now is kept, and the message says so.
+- [ ] Clean-up (optional): delete the test playlists with **Delete** (F12), choosing to delete their tracks too.
 
 ### G. Built-in Player, Audio Output and Android Auto
 

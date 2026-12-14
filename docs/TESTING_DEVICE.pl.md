@@ -160,7 +160,7 @@ Każdy punkt zapisz jako OK albo błąd z krótkim opisem. Numeracja przyda się
 Potrzebne: dwie **Twoje** playlisty w Spotify (do edycji), np. `Test A` (3–4 utwory) i `Test B`
 (2–3 utwory), gdzie **jeden utwór jest na obu** (np. utwór X). Playlisty publiczne albo
 „udostępnione linkiem” — prywatnej PC nie odczyta (`502`). Wyniki zapisz w tabeli F
-w części 6 (numery F1–F11).
+w części 6 (numery F1–F12).
 
 - [ ] **F1. Nowa playlista.** Udostępnij `Test A` do MusicSync. Na telefonie: pliki w
       `Music/MusicSync/All`, plik `Music/MusicSync/Test A.m3u8`; na zakładce **Dodaj playlistę** `Test A`
@@ -197,10 +197,14 @@ w części 6 (numery F1–F11).
       jeśli zadanie jeszcze nie jest należne, WorkManager je pominie — wtedy zostaje czekanie.
 - [ ] **F11. Wyłączenie.** Wyłącz włącznik: komunikat „Automatyczna aktualizacja wyłączona…”;
       po zmianie w Spotify przez dobę nie ma powiadomienia. Włącz z powrotem.
-- [ ] Sprzątanie (opcjonalnie): aplikacja nie ma jeszcze przycisku usunięcia playlisty z listy.
-      Żeby zacząć od zera: Ustawienia telefonu → Aplikacje → MusicSync → Pamięć → **Wyczyść dane**
-      (kasuje też adres PC i klucz), potem usuń `Test A.m3u8`, `Test B.m3u8` i pliki testowe z `All`
-      menedżerem plików. Bez tego playlisty testowe po prostu zostają na liście.
+- [ ] **F12. Usuwanie playlisty.** Na karcie **Dodaj playlistę** stuknij **Usuń** przy `Test B` i wybierz
+      „Usuń playlistę, utwory zostają w All”: `Test B` znika z listy i z karty Odtwarzacz, nie ma
+      `Test B.m3u8`, jej utwory zostają w `All`, `Test A` nadal gra, a **Aktualizuj playlisty** już nie
+      aktualizuje `Test B`. Udostępnij `Test B` ponownie, potem usuń ją z jej widoku na karcie **Odtwarzacz**
+      (**Usuń** u góry) opcją „Usuń też utwory, których nie ma na innych playlistach (N)”: komunikat podaje,
+      ile utworów usunięto; utwór X (jest też na `Test A`) zostaje w `All`, a `Test A` nadal go gra. Utwór,
+      który właśnie gra, zostaje, a komunikat o tym mówi.
+- [ ] Sprzątanie (opcjonalnie): usuń playlisty testowe przyciskiem **Usuń** (F12), wybierając usunięcie także ich utworów.
 
 ### G. Wbudowany odtwarzacz, wyjście dźwięku i Android Auto
 

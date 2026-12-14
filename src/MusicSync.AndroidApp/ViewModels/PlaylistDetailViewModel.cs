@@ -75,6 +75,12 @@ public sealed class PlaylistDetailViewModel : PlayerObservable
 
     public bool CanPlay => _playlist is { PlayableTrackCount: > 0 };
 
+    /// <summary>Synced playlist shown (not "All tracks"), so it can be deleted.</summary>
+    public bool CanDelete => _playlist is { IsAllTracks: false };
+
+    /// <summary>Index URL of the shown playlist (its id), used to delete it.</summary>
+    public string? PlaylistUrl => _playlist?.Url;
+
     public string StatusMessage
     {
         get => _statusMessage;
@@ -174,6 +180,7 @@ public sealed class PlaylistDetailViewModel : PlayerObservable
             IsFound = false;
             Raise(nameof(IsNotFound));
             Raise(nameof(CanPlay));
+            Raise(nameof(CanDelete));
             return;
         }
 
@@ -190,6 +197,7 @@ public sealed class PlaylistDetailViewModel : PlayerObservable
         IsFound = true;
         Raise(nameof(IsNotFound));
         Raise(nameof(CanPlay));
+        Raise(nameof(CanDelete));
         MarkCurrent(_controller.Status);
     }
 

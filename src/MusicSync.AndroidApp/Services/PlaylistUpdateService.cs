@@ -13,6 +13,12 @@ public interface IPlaylistTrackLibrary
     /// deduplication) — this name goes into the library index and <c>.m3u8</c> playlists.
     /// </summary>
     Task<string> SaveTrackAsync(Stream content, string fileName, string mimeType, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Deletes track files from the library and returns the names that are gone afterwards (a file that was
+    /// already missing counts as gone). Files Android does not let the app delete are left out of the result.
+    /// </summary>
+    Task<IReadOnlyCollection<string>> DeleteTracksAsync(IReadOnlyCollection<string> fileNames, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Playlist <c>.m3u8</c> files in <c>Music/MusicSync</c> (MediaStore on Android).</summary>
@@ -218,6 +224,164 @@ public sealed class PlaylistUpdateService
         return results.Count > 0
             ? results[0]
             : new PlaylistUpdateResult(normalized, normalized, PlaylistUpdateOutcome.Failed, Error: StatusMessage);
+    }
+
+    /// <summary>What deleting the playlist would delete (for the confirmation dialog); null when it is not indexed.</summary>
+    public async Task<PlaylistDeletionPlan?> PreviewDeletionAsync(
+        string playlistUrl,
+        IReadOnlyCollection<string>? playingTrackIds = null,
+        CancellationToken cancellationToken = default)
+    {
+        var index = await _store.LoadAsync(cancellationToken).ConfigureAwait(false);
+        return PlaylistDeletion.Plan(index, playlistUrl, deleteTracks: true, playingTrackIds);
+    }
+
+    /// <summary>
+    /// The "Delete" action: asks the user with the plan (null = cancel, false = keep tracks, true = also delete the
+    /// tracks in no other playlist) and deletes. Returns null when the user cancelled.
+    /// </summary>
+    public async Task<PlaylistDeletionResult?> DeleteWithConfirmationAsync(
+        string playlistUrl,
+        Func<PlaylistDeletionPlan, Task<bool?>> askDeleteTracks,
+        IReadOnlyCollection<string>? playingTrackIds = null,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(askDeleteTracks);
+        var plan = await PreviewDeletionAsync(playlistUrl, playingTrackIds, cancellationToken).ConfigureAwait(false);
+        if (plan is null)
+        {
+            var missing = new PlaylistDeletionResult(PlaylistDeletionOutcome.NotFound, playlistUrl ?? string.Empty);
+            SetStatus(PlaylistDeletion.Describe(missing));
+            return missing;
+        }
+
+        var choice = await askDeleteTracks(plan).ConfigureAwait(false);
+        return choice is { } deleteTracks
+            ? await DeletePlaylistAsync(playlistUrl!, deleteTracks, playingTrackIds, cancellationToken).ConfigureAwait(false)
+            : null;
+    }
+
+    /// <summary>
+    /// Deletes a playlist: its <c>.m3u8</c> file and its index entry (so no manual or background update touches it
+    /// again). With <paramref name="deleteTracks"/> also the tracks no other playlist uses and that are not in
+    /// <paramref name="playingTrackIds"/>. Refused while a playlist update runs, so the two never write the index together.
+    /// </summary>
+    public async Task<PlaylistDeletionResult> DeletePlaylistAsync(
+        string playlistUrl,
+        bool deleteTracks,
+        IReadOnlyCollection<string>? playingTrackIds = null,
+        CancellationToken cancellationToken = default)
+    {
+        var fallbackName = playlistUrl ?? string.Empty;
+        if (!await _runGate.WaitAsync(TimeSpan.Zero, cancellationToken).ConfigureAwait(false))
+        {
+            return Finish(new PlaylistDeletionResult(PlaylistDeletionOutcome.Busy, fallbackName));
+        }
+
+        try
+        {
+            LibraryIndex index;
+            try
+            {
+                index = await _store.LoadAsync(cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return Finish(new PlaylistDeletionResult(PlaylistDeletionOutcome.Failed, fallbackName, Error: ex.Message));
+            }
+
+            var plan = PlaylistDeletion.Plan(index, playlistUrl, deleteTracks, playingTrackIds);
+            if (plan is null)
+            {
+                Publish(index);
+                return Finish(new PlaylistDeletionResult(PlaylistDeletionOutcome.NotFound, fallbackName));
+            }
+
+            var name = string.IsNullOrWhiteSpace(plan.Playlist.Name) ? plan.Playlist.Url : plan.Playlist.Name;
+            try
+            {
+                // The .m3u8 first: if it cannot be deleted the index still lists the playlist and the user can retry.
+                if (!string.IsNullOrWhiteSpace(plan.Playlist.FileName))
+                {
+                    await _playlistFiles.DeleteAsync(plan.Playlist.FileName, cancellationToken).ConfigureAwait(false);
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return Finish(new PlaylistDeletionResult(PlaylistDeletionOutcome.Failed, name, Error: ex.Message));
+            }
+
+            var deletedCount = 0;
+            var notDeleted = 0;
+            if (plan.TracksToDelete.Count > 0)
+            {
+                IReadOnlyCollection<string> gone;
+                try
+                {
+                    gone = await _library.DeleteTracksAsync(
+                        plan.TracksToDelete.Select(t => t.FileName).ToList(),
+                        cancellationToken).ConfigureAwait(false);
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Playlist delete, tracks: {ex.Message}");
+                    gone = [];
+                }
+
+                var goneNames = new HashSet<string>(gone, StringComparer.OrdinalIgnoreCase);
+                foreach (var track in plan.TracksToDelete)
+                {
+                    if (goneNames.Contains(track.FileName))
+                    {
+                        index.RemoveTrack(track.TrackId);
+                        deletedCount++;
+                    }
+                    else
+                    {
+                        notDeleted++;
+                    }
+                }
+            }
+
+            index.RemovePlaylist(plan.Playlist.Url);
+            try
+            {
+                await _store.SaveAsync(index, cancellationToken).ConfigureAwait(false);
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                return Finish(new PlaylistDeletionResult(PlaylistDeletionOutcome.Failed, name, Error: ex.Message));
+            }
+
+            lock (_stateLock)
+            {
+                _lastResults = _lastResults
+                    .Where(r => !string.Equals(
+                        LibraryIndex.NormalizePlaylistUrl(r.Url),
+                        LibraryIndex.NormalizePlaylistUrl(plan.Playlist.Url),
+                        StringComparison.Ordinal))
+                    .ToList();
+            }
+
+            Publish(index);
+            return Finish(new PlaylistDeletionResult(
+                PlaylistDeletionOutcome.Deleted,
+                name,
+                deletedCount,
+                notDeleted,
+                plan.KeptInOtherPlaylists,
+                plan.KeptBecausePlaying));
+        }
+        finally
+        {
+            _runGate.Release();
+        }
+
+        PlaylistDeletionResult Finish(PlaylistDeletionResult result)
+        {
+            SetStatus(PlaylistDeletion.Describe(result));
+            return result;
+        }
     }
 
     private async Task<IReadOnlyList<PlaylistUpdateResult>> RunAsync(
