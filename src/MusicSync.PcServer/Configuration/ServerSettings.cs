@@ -1,11 +1,17 @@
 namespace MusicSync.PcServer.Configuration;
 
-/// <summary>Ustawienia odpowiadania w sieci lokalnej (UDP discovery) edytowalne z GUI.</summary>
+/// <summary>Local network answering settings (UDP discovery), editable from the GUI.</summary>
 public sealed record ServerDiscoverySettings(
     bool Enabled = true,
     int Port = ServerPaths.DefaultDiscoveryPort);
 
-/// <summary>Ustawienia serwera zapisywane przez <see cref="ServerSettingsStore"/> w <c>appsettings.Local.json</c>.</summary>
+/// <summary>
+/// App update settings (<c>Server:Updates</c>), read and written separately from <see cref="ServerSettings"/>
+/// so that saving the configuration window never resets them.
+/// </summary>
+public sealed record ServerUpdateSettings(bool AutoCheck = true);
+
+/// <summary>Server settings saved by <see cref="ServerSettingsStore"/> in <c>appsettings.Local.json</c>.</summary>
 public sealed record ServerSettings(
     string ApiKey = "",
     int Port = ServerPaths.DefaultPort,
