@@ -44,6 +44,14 @@ public sealed class ToolBootstrapperOptions
     public bool DownloadMissingOnStartup { get; set; } = true;
 
     /// <summary>
+    /// Whether a missing yt-dlp or FFmpeg is downloaded from <see cref="YtDlpDownloadUrl"/> / <see cref="FfmpegDownloadUrl"/>.
+    /// Only on Windows by default, because those downloads are Windows builds. On Linux (home server, container) the
+    /// tools come from the system (<c>apt install ffmpeg</c>, <c>pip install spotdl yt-dlp</c>) or the image, and a
+    /// missing one is only reported (log and <c>GET /api/health</c>).
+    /// </summary>
+    public bool DownloadMissingBinaries { get; set; } = OperatingSystem.IsWindows();
+
+    /// <summary>
     /// Czy brakujący spotDL pobierać jako samodzielny plik exe z wydań spotDL (bez Pythona i pip).
     /// Domyślnie tylko na Windows, bo wydania zawierają exe tylko dla tego systemu.
     /// spotDL znaleziony w PATH (instalacja przez pip) dalej jest aktualizowany przez pip.
