@@ -52,6 +52,12 @@ public partial class Program
         }
 
         builder.Services.AddMusicSyncServerOptions(builder.Configuration);
+        // Paired phones, each with its own key (devices.json next to appsettings.Local.json; MS-89).
+        builder.Services.AddSingleton(sp => new DeviceRegistry(
+            sp.GetRequiredService<IOptions<ServerOptions>>().Value.ApiKey,
+            new JsonDeviceStore(builder.Configuration[$"{ServerOptions.SectionName}:DevicesFile"] is { Length: > 0 } devicesFile
+                ? devicesFile
+                : Path.Combine(effectiveUserConfigDir, JsonDeviceStore.FileName))));
         builder.Services.PostConfigure<ServerOptions>(opts =>
         {
             if (string.IsNullOrWhiteSpace(builder.Configuration[$"{ServerOptions.SectionName}:{nameof(ServerOptions.WorkDirectory)}"]))

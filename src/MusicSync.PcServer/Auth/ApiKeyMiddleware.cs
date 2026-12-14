@@ -1,33 +1,42 @@
-using System.Security.Cryptography;
-using System.Text;
 using Microsoft.Extensions.Options;
 
 namespace MusicSync.PcServer.Auth;
 
 /// <summary>
-/// Wymaga poprawnego nagłówka <c>X-Api-Key</c> na każdym żądaniu poza <c>GET /api/health</c>.
-/// Porównanie kluczy jest stałoczasowe, żeby nie dało się odgadnąć klucza przez pomiar czasu odpowiedzi.
+/// Requires the <c>X-Api-Key</c> header of a paired device (<see cref="DeviceRegistry"/>) on every request except
+/// <c>GET /api/health</c>. Keys are compared in constant time, so the response time does not reveal a key.
+/// The matched device is put in <see cref="HttpContext.Items"/> under <see cref="DeviceItemKey"/>.
 /// </summary>
 public sealed class ApiKeyMiddleware
 {
     public const string HeaderName = "X-Api-Key";
     public const string HealthPath = "/api/health";
+    public const string DeviceItemKey = "MusicSync.Device";
 
     private readonly RequestDelegate _next;
-    private readonly ServerOptions _options;
+    private readonly DeviceRegistry _devices;
 
-    public ApiKeyMiddleware(RequestDelegate next, IOptions<ServerOptions> options)
+    public ApiKeyMiddleware(RequestDelegate next, IOptions<ServerOptions> options, DeviceRegistry? devices = null)
     {
         _next = next ?? throw new ArgumentNullException(nameof(next));
-        _options = options?.Value ?? throw new ArgumentNullException(nameof(options));
+        var serverOptions = options?.Value ?? throw new ArgumentNullException(nameof(options));
+        // Without a registered registry (unit tests) only the configured key is accepted, as before.
+        _devices = devices ?? new DeviceRegistry(serverOptions.ApiKey);
     }
 
     public Task InvokeAsync(HttpContext context)
     {
         ArgumentNullException.ThrowIfNull(context);
 
-        if (IsHealthRequest(context.Request) || IsAuthorized(context.Request, _options.ApiKey))
+        if (IsHealthRequest(context.Request))
         {
+            return _next(context);
+        }
+
+        var providedApiKey = context.Request.Headers[HeaderName].ToString();
+        if (_devices.Authenticate(providedApiKey) is { } device)
+        {
+            context.Items[DeviceItemKey] = device;
             return _next(context);
         }
 
@@ -38,23 +47,4 @@ public sealed class ApiKeyMiddleware
     private static bool IsHealthRequest(HttpRequest request) =>
         HttpMethods.IsGet(request.Method) &&
         request.Path.Equals(HealthPath, StringComparison.OrdinalIgnoreCase);
-
-    private static bool IsAuthorized(HttpRequest request, string expectedApiKey)
-    {
-        if (string.IsNullOrWhiteSpace(expectedApiKey))
-        {
-            // Bez skonfigurowanego klucza serwer nie ma czego porównywać - odmawiamy zamiast wpuszczać wszystkich.
-            return false;
-        }
-
-        var providedApiKey = request.Headers[HeaderName].ToString();
-        if (providedApiKey.Length == 0)
-        {
-            return false;
-        }
-
-        return CryptographicOperations.FixedTimeEquals(
-            Encoding.UTF8.GetBytes(providedApiKey),
-            Encoding.UTF8.GetBytes(expectedApiKey));
-    }
 }
