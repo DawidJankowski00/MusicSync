@@ -117,6 +117,67 @@ public sealed class ServerSettingsStore
         SetPropertyIgnoreCase(discovery, "Enabled", JsonValue.Create(settings.Discovery.Enabled));
         SetPropertyIgnoreCase(discovery, "Port", JsonValue.Create(settings.Discovery.Port));
 
+        WriteAtomically(root);
+    }
+
+    /// <summary>
+    /// <c>Server:Updates</c>; a missing file, section or value gives the defaults (automatic checks on).
+    /// </summary>
+    public ServerUpdateSettings LoadUpdateSettings()
+    {
+        if (!File.Exists(FilePath))
+        {
+            return new ServerUpdateSettings();
+        }
+
+        var json = File.ReadAllText(FilePath, Encoding.UTF8);
+        if (string.IsNullOrWhiteSpace(json))
+        {
+            return new ServerUpdateSettings();
+        }
+
+        JsonDocument doc;
+        try
+        {
+            doc = JsonDocument.Parse(json, ParseDocumentOptions);
+        }
+        catch (JsonException ex)
+        {
+            throw new InvalidDataException($"Settings file '{FilePath}' contains invalid JSON.", ex);
+        }
+
+        using (doc)
+        {
+            if (doc.RootElement.ValueKind == JsonValueKind.Object
+                && TryGetPropertyIgnoreCase(doc.RootElement, "Server", out var server)
+                && server.ValueKind == JsonValueKind.Object
+                && TryGetPropertyIgnoreCase(server, "Updates", out var updates)
+                && updates.ValueKind == JsonValueKind.Object
+                && TryGetPropertyIgnoreCase(updates, "AutoCheck", out var autoCheck)
+                && autoCheck.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                return new ServerUpdateSettings(autoCheck.GetBoolean());
+            }
+
+            return new ServerUpdateSettings();
+        }
+    }
+
+    /// <summary>Writes only <c>Server:Updates</c>; every other section and field stays as it is.</summary>
+    public void SaveUpdateSettings(ServerUpdateSettings settings)
+    {
+        ArgumentNullException.ThrowIfNull(settings);
+
+        var root = LoadExistingRootForUpdate();
+        var server = GetOrCreateChildObjectIgnoreCase(root, "Server");
+        var updates = GetOrCreateChildObjectIgnoreCase(server, "Updates");
+        SetPropertyIgnoreCase(updates, "AutoCheck", JsonValue.Create(settings.AutoCheck));
+
+        WriteAtomically(root);
+    }
+
+    private void WriteAtomically(JsonObject root)
+    {
         var directory = Path.GetDirectoryName(FilePath)!;
         Directory.CreateDirectory(directory);
 
