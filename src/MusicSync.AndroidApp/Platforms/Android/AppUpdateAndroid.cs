@@ -1,7 +1,9 @@
 using System.Globalization;
 using System.Reflection;
+using System.Security.Cryptography;
 using Android.App;
 using Android.Content;
+using Android.Content.PM;
 using Android.OS;
 using MusicSync.AndroidApp.Services;
 using AndroidUri = Android.Net.Uri;
@@ -23,35 +25,261 @@ public sealed class AppUpdateFileProvider : AndroidX.Core.Content.FileProvider
 }
 
 /// <summary>
-/// Opens the system install window for a verified APK. Without the "Install unknown apps" permission it
-/// opens that permission screen for MusicSync; it never installs anything without the user's confirmation.
+/// Reads SHA-256 signing certificate digests for the running app and a downloaded APK via
+/// PackageManager GET_SIGNING_CERTIFICATES.
 /// </summary>
-public sealed class AndroidAppUpdateInstaller(Context context) : IAppUpdateInstaller
+public sealed class AndroidAppSignatureReader(Context context) : IAppSignatureReader
 {
-    private const string ApkMimeType = "application/vnd.android.package-archive";
+    public IReadOnlyList<string> GetInstalledSignerDigests()
+    {
+        try
+        {
+            var packageManager = context.PackageManager;
+            var packageName = context.PackageName;
+            if (packageManager is null || string.IsNullOrEmpty(packageName))
+            {
+                return [];
+            }
+
+            var info = GetPackageInfoWithSigners(packageManager, packageName);
+            return ExtractDigests(info);
+        }
+        catch (Exception)
+        {
+            return [];
+        }
+    }
+
+    public IReadOnlyList<string> GetApkSignerDigests(string apkPath)
+    {
+        if (string.IsNullOrWhiteSpace(apkPath) || !File.Exists(apkPath))
+        {
+            return [];
+        }
+
+        try
+        {
+            var packageManager = context.PackageManager;
+            if (packageManager is null)
+            {
+                return [];
+            }
+
+            var info = GetArchiveInfoWithSigners(packageManager, apkPath);
+            return ExtractDigests(info);
+        }
+        catch (Exception)
+        {
+            return [];
+        }
+    }
+
+    private static PackageInfo? GetPackageInfoWithSigners(PackageManager packageManager, string packageName)
+    {
+        if (OperatingSystem.IsAndroidVersionAtLeast(33))
+        {
+            return packageManager.GetPackageInfo(
+                packageName,
+                PackageManager.PackageInfoFlags.Of((long)PackageInfoFlags.SigningCertificates));
+        }
+
+#pragma warning disable CA1422
+        return packageManager.GetPackageInfo(packageName, PackageInfoFlags.SigningCertificates);
+#pragma warning restore CA1422
+    }
+
+    private static PackageInfo? GetArchiveInfoWithSigners(PackageManager packageManager, string apkPath)
+    {
+        if (OperatingSystem.IsAndroidVersionAtLeast(33))
+        {
+            return packageManager.GetPackageArchiveInfo(
+                apkPath,
+                PackageManager.PackageInfoFlags.Of((long)PackageInfoFlags.SigningCertificates));
+        }
+
+#pragma warning disable CA1422
+        return packageManager.GetPackageArchiveInfo(apkPath, PackageInfoFlags.SigningCertificates);
+#pragma warning restore CA1422
+    }
+
+    private static IReadOnlyList<string> ExtractDigests(PackageInfo? info)
+    {
+        var signingInfo = info?.SigningInfo;
+        if (signingInfo is null)
+        {
+            return [];
+        }
+
+        var signatures = signingInfo.HasMultipleSigners
+            ? signingInfo.GetApkContentsSigners()
+            : signingInfo.GetSigningCertificateHistory() ?? signingInfo.GetApkContentsSigners();
+        if (signatures is null || signatures.Length == 0)
+        {
+            return [];
+        }
+
+        var digests = new List<string>(signatures.Length);
+        foreach (var signature in signatures)
+        {
+            var bytes = signature?.ToByteArray();
+            if (bytes is { Length: > 0 })
+            {
+                digests.Add(Convert.ToHexStringLower(SHA256.HashData(bytes)));
+            }
+        }
+
+        return digests;
+    }
+}
+
+internal static class AppUpdateInstallResults
+{
+    public static event Action<AppInstallSessionOutcome>? OutcomeReceived;
+
+    public static void Publish(AppInstallSessionOutcome outcome) => OutcomeReceived?.Invoke(outcome);
+}
+
+/// <summary>Receives PackageInstaller session status callbacks and launches the user confirmation prompt.</summary>
+[BroadcastReceiver(Enabled = true, Exported = false)]
+public sealed class AppUpdateInstallReceiver : BroadcastReceiver
+{
+    public const string ActionInstallResult = "com.musicsync.app.action.APP_UPDATE_INSTALL_RESULT";
+
+    public override void OnReceive(Context? context, Intent? intent)
+    {
+        if (context is null || intent is null)
+        {
+            return;
+        }
+
+        var statusCode = intent.GetIntExtra(PackageInstaller.ExtraStatus, (int)PackageInstallStatus.Failure);
+        var status = (PackageInstallStatus)statusCode;
+        if (status == PackageInstallStatus.PendingUserAction)
+        {
+            var confirmIntent = ReadConfirmIntent(intent);
+            if (confirmIntent is not null)
+            {
+                confirmIntent.AddFlags(ActivityFlags.NewTask);
+                context.StartActivity(confirmIntent);
+            }
+
+            return;
+        }
+
+        var detail = intent.GetStringExtra(PackageInstaller.ExtraStatusMessage);
+        var normalized = status switch
+        {
+            PackageInstallStatus.Success => AppInstallSessionStatus.Success,
+            PackageInstallStatus.FailureAborted => AppInstallSessionStatus.Aborted,
+            PackageInstallStatus.FailureConflict => AppInstallSessionStatus.Conflict,
+            PackageInstallStatus.FailureIncompatible => AppInstallSessionStatus.Incompatible,
+            PackageInstallStatus.FailureStorage => AppInstallSessionStatus.Storage,
+            PackageInstallStatus.FailureInvalid => AppInstallSessionStatus.Invalid,
+            PackageInstallStatus.FailureBlocked => AppInstallSessionStatus.Blocked,
+            _ => AppInstallSessionStatus.Failed
+        };
+
+        AppUpdateInstallResults.Publish(new AppInstallSessionOutcome(normalized, detail));
+    }
+
+    private static Intent? ReadConfirmIntent(Intent intent)
+    {
+        if (OperatingSystem.IsAndroidVersionAtLeast(33))
+        {
+            return intent.GetParcelableExtra(Intent.ExtraIntent, Java.Lang.Class.FromType(typeof(Intent))) as Intent;
+        }
+
+#pragma warning disable CA1422
+        return intent.GetParcelableExtra(Intent.ExtraIntent) as Intent;
+#pragma warning restore CA1422
+    }
+}
+
+/// <summary>
+/// Opens a PackageInstaller session for a verified APK and reports terminal failure/conflict results.
+/// Without the "Install unknown apps" permission it opens that permission screen for MusicSync;
+/// it never installs anything without the user's confirmation.
+/// </summary>
+public sealed class AndroidAppUpdateInstaller : IAppUpdateInstaller
+{
+    private readonly Context _context;
+
+    public AndroidAppUpdateInstaller(Context context)
+    {
+        _context = context ?? throw new ArgumentNullException(nameof(context));
+        AppUpdateInstallResults.OutcomeReceived += outcome => InstallCompleted?.Invoke(outcome);
+    }
+
+    public event Action<AppInstallSessionOutcome>? InstallCompleted;
 
     public AppInstallStart Install(string apkPath)
     {
-        var packageManager = context.PackageManager ?? throw new InvalidOperationException("PackageManager is not available.");
+        var packageManager = _context.PackageManager ?? throw new InvalidOperationException("PackageManager is not available.");
         if (!packageManager.CanRequestPackageInstalls())
         {
             var settings = new Intent(
                     Android.Provider.Settings.ActionManageUnknownAppSources,
-                    AndroidUri.Parse("package:" + context.PackageName))
+                    AndroidUri.Parse("package:" + _context.PackageName))
                 .AddFlags(ActivityFlags.NewTask);
-            context.StartActivity(settings);
+            _context.StartActivity(settings);
             return AppInstallStart.PermissionRequired;
         }
 
-        var uri = AndroidX.Core.Content.FileProvider.GetUriForFile(
-            context,
-            AppUpdateFileProvider.Authority,
-            new Java.IO.File(apkPath));
-        var install = new Intent(Intent.ActionView)
-            .SetDataAndType(uri, ApkMimeType)
-            .AddFlags(ActivityFlags.GrantReadUriPermission | ActivityFlags.NewTask);
-        context.StartActivity(install);
-        return AppInstallStart.InstallerOpened;
+        var fileInfo = new FileInfo(apkPath);
+        if (!fileInfo.Exists || fileInfo.Length <= 0)
+        {
+            throw new FileNotFoundException("Verified update APK is missing.", apkPath);
+        }
+
+        var packageInstaller = packageManager.PackageInstaller;
+        var sessionParams = new PackageInstaller.SessionParams(PackageInstallMode.FullInstall);
+        if (!string.IsNullOrEmpty(_context.PackageName))
+        {
+            sessionParams.SetAppPackageName(_context.PackageName);
+        }
+
+        sessionParams.SetSize(fileInfo.Length);
+        var sessionId = packageInstaller.CreateSession(sessionParams);
+        PackageInstaller.Session? session = null;
+        try
+        {
+            session = packageInstaller.OpenSession(sessionId);
+            using (var input = File.OpenRead(apkPath))
+            using (var output = session.OpenWrite("musicsync-update.apk", 0, fileInfo.Length))
+            {
+                input.CopyTo(output);
+                session.Fsync(output);
+            }
+
+            var callbackIntent = new Intent(_context, typeof(AppUpdateInstallReceiver))
+                .SetAction(AppUpdateInstallReceiver.ActionInstallResult);
+            var flags = PendingIntentFlags.UpdateCurrent;
+            if (OperatingSystem.IsAndroidVersionAtLeast(31))
+            {
+                flags |= PendingIntentFlags.Mutable;
+            }
+
+            var statusReceiver = PendingIntent.GetBroadcast(_context, sessionId, callbackIntent, flags);
+            session.Commit(statusReceiver!.IntentSender);
+            return AppInstallStart.InstallerOpened;
+        }
+        catch
+        {
+            try
+            {
+                session?.Abandon();
+                packageInstaller.AbandonSession(sessionId);
+            }
+            catch (Exception)
+            {
+            }
+
+            throw;
+        }
+        finally
+        {
+            session?.Dispose();
+        }
     }
 }
 
@@ -148,7 +376,8 @@ public static class AppUpdateComposition
             new AndroidAppUpdateInstaller(appContext),
             new PreferencesAppUpdateStateStore(),
             new AndroidAppUpdateNotifier(appContext),
-            AppInfo.Current.VersionString);
+            AppInfo.Current.VersionString,
+            new AndroidAppSignatureReader(appContext));
     }
 
     /// <summary>Background check at the first activity start in the process (the service itself keeps it to once a day).</summary>

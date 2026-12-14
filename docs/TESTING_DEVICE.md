@@ -100,9 +100,10 @@ unencrypted — trust only your own network. Tailscale encrypts the traffic betw
 
 ## 4. Xiaomi Phone / HyperOS — Before the Test
 
-- [ ] The MusicSync app (APK) and a player are installed: VLC / Auxio / Musicolet.
-      You can build a test APK in the repository: `dotnet build src/MusicSync.AndroidApp -f net10.0-android -c Debug -p:EmbedAssembliesIntoApk=true`
-      (the `*-Signed.apk` file in `src/MusicSync.AndroidApp/bin/Debug/net10.0-android/`).
+- [ ] The MusicSync app (`MusicSync.apk`) and a player are installed: VLC / Auxio / Musicolet.
+      For phones that should receive in-app updates, install the signed release `MusicSync.apk` from GitHub Releases
+      (do not use a local `Debug` build: it uses a different signing key, so Android refuses in-app updates; switching from a local `Debug` build requires uninstalling first, while music in `Music/MusicSync` stays).
+      If you test a local build on a phone without in-app updates: `dotnet build src/MusicSync.AndroidApp -f net10.0-android -c Release -p:AndroidPackageFormat=apk`.
 - [ ] Autostart: Settings → Apps → MusicSync → Autostart (HyperOS/MIUI).
 - [ ] Battery: Settings → Apps → MusicSync → Battery saver → **No restrictions**.
 - [ ] Android Auto installed and set up (phone + car).
@@ -205,10 +206,9 @@ in section 6 (items F1–F11).
 ### G. Built-in Player, Audio Output and Android Auto
 
 Needed: at least two MusicSync playlists on the phone (for example from section F), wired
-or USB‑C headphones (if you have them), Bluetooth headphones and a car with Android Auto. Install the new version
-**keeping the data** (from the PC, phone in USB debugging mode):
-`adb install -r <path>\com.musicsync.app-Signed.apk` (APK built as in section 4; the same key
-as the previous version). Record the results in table G in section 6 (items G1–G12).
+or USB‑C headphones (if you have them), Bluetooth headphones and a car with Android Auto. Install the release
+`MusicSync.apk` from GitHub Releases (or update from Settings → **App update**, keeping the data;
+only when switching from an older local Debug build uninstall it first). Record the results in table G in section 6 (items G1–G12).
 
 - [ ] **G1. Start on the Player.** Start MusicSync: the **Player** tab opens (not
       "Add playlist"), playlist tiles and "All tracks" with covers are visible. If a

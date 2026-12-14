@@ -26,6 +26,7 @@ public sealed class AppUpdateSettingsViewModel : INotifyPropertyChanged
     {
         _service = service ?? throw new ArgumentNullException(nameof(service));
         _dispatch = dispatch ?? (action => action());
+        _service.InstallOutcomeReported += message => _dispatch(() => StatusMessage = message);
     }
 
     public event PropertyChangedEventHandler? PropertyChanged;
@@ -160,7 +161,7 @@ public sealed class AppUpdateSettingsViewModel : INotifyPropertyChanged
             if (_verifiedApkPath is { } path && File.Exists(path))
             {
                 // The file is already verified (for example the user came back after granting the install permission).
-                result = _service.InstallVerified(path, release.Version);
+                result = await Task.Run(() => _service.InstallVerified(path, release.Version), cancellationToken).ConfigureAwait(false);
             }
             else
             {

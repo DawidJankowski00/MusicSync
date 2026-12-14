@@ -1,4 +1,6 @@
+using System.Globalization;
 using System.Net;
+using MusicSync.AndroidApp.Localization;
 using MusicSync.AndroidApp.Services;
 
 namespace MusicSync.AndroidApp.Tests.AppUpdate;
@@ -382,6 +384,8 @@ public sealed class AppUpdateServiceTests
 
     private sealed class ThrowingInstaller : IAppUpdateInstaller
     {
+        public event Action<AppInstallSessionOutcome>? InstallCompleted { add { } remove { } }
+
         public AppInstallStart Install(string apkPath) => throw new InvalidOperationException("No installer activity.");
     }
 }
@@ -583,5 +587,128 @@ public sealed class AppUpdateSettingsViewModelTests
         viewModel.CheckOnStartup = false;
 
         Assert.False(harness.Store.State.CheckOnStartup);
+    }
+
+    [Fact]
+    public async Task Different_apk_signature_explains_rebuild_mismatch_and_does_not_open_installer()
+    {
+        using var harness = new AppUpdateHarness();
+        harness.SignatureReader.InstalledDigests = ["debug-key-sha256"];
+        harness.SignatureReader.ApkDigests = ["release-key-sha256"];
+        var viewModel = new AppUpdateSettingsViewModel(harness.Service);
+        await viewModel.CheckAsync();
+
+        await viewModel.InstallAsync();
+
+        Assert.Empty(harness.Installer.Installed);
+        Assert.Contains("another build", viewModel.StatusMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("Uninstall", viewModel.StatusMessage, StringComparison.OrdinalIgnoreCase);
+        Assert.Contains("GitHub Releases", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("Music/MusicSync", viewModel.StatusMessage, StringComparison.Ordinal);
+    }
+
+    [Theory]
+    [InlineData(AppInstallSessionStatus.Conflict, null, "another build")]
+    [InlineData(AppInstallSessionStatus.Aborted, null, "cancelled")]
+    [InlineData(AppInstallSessionStatus.Storage, null, "storage")]
+    [InlineData(AppInstallSessionStatus.Incompatible, null, "compatible")]
+    [InlineData(AppInstallSessionStatus.Invalid, null, "invalid")]
+    [InlineData(AppInstallSessionStatus.Blocked, null, "blocked")]
+    [InlineData(AppInstallSessionStatus.Failed, "INSTALL_PARSE_FAILED", "INSTALL_PARSE_FAILED")]
+    [InlineData(AppInstallSessionStatus.Failed, null, "GitHub Releases")]
+    public void Installer_session_outcome_reports_readable_message_in_viewmodel(
+        AppInstallSessionStatus status,
+        string? detail,
+        string expectedSubstring)
+    {
+        using var harness = new AppUpdateHarness();
+        var dispatched = false;
+        var viewModel = new AppUpdateSettingsViewModel(
+            harness.Service,
+            action =>
+            {
+                dispatched = true;
+                action();
+            });
+
+        harness.Installer.RaiseInstallCompleted(new AppInstallSessionOutcome(status, detail));
+
+        Assert.True(dispatched);
+        Assert.Contains(expectedSubstring, viewModel.StatusMessage, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void Successful_installer_session_does_not_overwrite_status_with_error()
+    {
+        using var harness = new AppUpdateHarness();
+        var viewModel = new AppUpdateSettingsViewModel(harness.Service);
+
+        harness.Installer.RaiseInstallCompleted(new AppInstallSessionOutcome(AppInstallSessionStatus.Success));
+
+        Assert.Equal(string.Empty, viewModel.StatusMessage);
+    }
+}
+
+public sealed class AppSignatureVerificationTests
+{
+    [Theory]
+    [InlineData(new[] { "AABBCC" }, new[] { "aabbcc" }, ApkSignatureMatch.Matches)]
+    [InlineData(new[] { "key-1", "key-2" }, new[] { "KEY-2" }, ApkSignatureMatch.Matches)]
+    [InlineData(new[] { "debug-key" }, new[] { "release-key" }, ApkSignatureMatch.Mismatch)]
+    [InlineData(new string[0], new[] { "release-key" }, ApkSignatureMatch.Unreadable)]
+    [InlineData(new[] { "debug-key" }, new string[0], ApkSignatureMatch.Unreadable)]
+    public void Compare_distinguishes_same_different_and_unreadable_signers(
+        string[] installed,
+        string[] apk,
+        ApkSignatureMatch expected)
+    {
+        Assert.Equal(expected, AppSignatureVerifier.Compare(installed, apk));
+    }
+
+    [Fact]
+    public void Verify_returns_unreadable_when_signature_reader_throws()
+    {
+        var reader = new FakeSignatureReader { ThrowOnRead = true };
+
+        Assert.Equal(ApkSignatureMatch.Unreadable, AppSignatureVerifier.Verify(reader, "C:\\temp\\update.apk"));
+    }
+
+    [Fact]
+    public async Task Matching_signature_opens_installer_and_unreadable_signature_falls_back_to_installer()
+    {
+        using var harness = new AppUpdateHarness();
+        harness.SignatureReader.InstalledDigests = ["same-cert"];
+        harness.SignatureReader.ApkDigests = ["SAME-CERT"];
+        var matched = await harness.Service.DownloadAndInstallAsync(harness.Release.ToRelease());
+        Assert.Equal(AppUpdateInstallOutcome.InstallerOpened, matched.Outcome);
+
+        harness.SignatureReader.ThrowOnRead = true;
+        var unreadable = await harness.Service.DownloadAndInstallAsync(harness.Release.ToRelease());
+        Assert.Equal(AppUpdateInstallOutcome.InstallerOpened, unreadable.Outcome);
+        Assert.Equal(2, harness.Installer.Installed.Count);
+    }
+
+    [Fact]
+    public async Task Mismatched_signature_returns_polish_and_english_guidance_without_starting_installer()
+    {
+        var previous = CultureInfo.CurrentUICulture;
+        try
+        {
+            using var harness = new AppUpdateHarness();
+            harness.SignatureReader.InstalledDigests = ["local-debug"];
+            harness.SignatureReader.ApkDigests = ["github-release"];
+
+            CultureInfo.CurrentUICulture = AppCulture.Polish;
+            var plResult = await harness.Service.DownloadAndInstallAsync(harness.Release.ToRelease());
+
+            Assert.Equal(AppUpdateInstallOutcome.SignatureMismatch, plResult.Outcome);
+            Assert.Contains("innej kompilacji", plResult.Message, StringComparison.Ordinal);
+            Assert.Contains("Music/MusicSync", plResult.Message, StringComparison.Ordinal);
+            Assert.Empty(harness.Installer.Installed);
+        }
+        finally
+        {
+            CultureInfo.CurrentUICulture = previous;
+        }
     }
 }
