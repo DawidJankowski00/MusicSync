@@ -4,13 +4,14 @@ using MusicSync.AndroidApp.ViewModels;
 namespace MusicSync.AndroidApp.Views;
 
 /// <summary>
-/// Pasek bieżącego utworu (okładka, tytuł, wykonawcy, wyjście dźwięku, pauza/wznów, cienki pasek postępu).
-/// Dotknięcie otwiera pełny ekran odtwarzacza. Ukryty, gdy nic nie jest w kolejce.
+/// Current track bar (cover art, title, artists, audio output, play/pause, thin progress bar).
+/// Tapping opens the full-screen player; hidden when the queue is empty.
 /// </summary>
 public partial class MiniPlayerView : ContentView
 {
     private readonly MiniPlayerViewModel? _viewModel;
     private readonly IAudioOutputController? _audioOutput;
+    private bool _isOpening;
 
     public MiniPlayerView()
     {
@@ -48,9 +49,19 @@ public partial class MiniPlayerView : ContentView
 
     private async void OnOpenTapped(object? sender, TappedEventArgs e)
     {
-        if (_viewModel is not null)
+        if (_viewModel is null || _isOpening)
+        {
+            return;
+        }
+
+        _isOpening = true;
+        try
         {
             await _viewModel.OpenAsync();
+        }
+        finally
+        {
+            _isOpening = false;
         }
     }
 

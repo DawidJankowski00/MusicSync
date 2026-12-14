@@ -45,7 +45,9 @@
     <!-- Aktualizacja aplikacji z GitHub Releases (MS-38): logika bez MAUI; część Androida jest w Platforms\Android. -->
     <Compile Include="..\..\src\MusicSync.AndroidApp\Services\AppUpdate*.cs" Link="Services\%(Filename)%(Extension)" />
     <None Include="..\..\src\MusicSync.AndroidApp\Platforms\Android\Resources\xml\app_update_paths.xml" Link="app_update_paths.xml" CopyToOutputDirectory="PreserveNewest" />
-    <!-- View-modele odtwarzacza (MS-43) są bez MAUI, więc testują się w net10.0. -->
+    <!-- Player navigation and motion policy (MS-84), compiled without MAUI via IPlayerNavigationHost. -->
+    <Compile Include="..\..\src\MusicSync.AndroidApp\Views\ShellPlayerNavigator.cs" Link="Views\ShellPlayerNavigator.cs" />
+    <!-- Player view models (MS-43) have no MAUI dependencies so they run under net10.0. -->
     <Compile Include="..\..\src\MusicSync.AndroidApp\ViewModels\Player*.cs" Link="ViewModels\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\MusicSync.AndroidApp\ViewModels\PlaylistDetail*.cs" Link="ViewModels\%(Filename)%(Extension)" />
     <Compile Include="..\..\src\MusicSync.AndroidApp\ViewModels\Search*.cs" Link="ViewModels\%(Filename)%(Extension)" />
