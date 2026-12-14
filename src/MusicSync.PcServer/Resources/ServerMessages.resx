@@ -165,4 +165,64 @@
   <data name="SpotDlUpdated" xml:space="preserve">
     <value>Updated spotDL from {0} to {1}.</value>
   </data>
+  <data name="AdminTitle" xml:space="preserve">
+    <value>MusicSync web configuration</value>
+  </data>
+  <data name="AdminSetupTitle" xml:space="preserve">
+    <value>Set the owner password</value>
+  </data>
+  <data name="AdminSetupIntro" xml:space="preserve">
+    <value>Enter the one-time setup code from the server log and choose the password for this page.</value>
+  </data>
+  <data name="AdminSetupCodeLabel" xml:space="preserve">
+    <value>Setup code</value>
+  </data>
+  <data name="AdminNewPasswordLabel" xml:space="preserve">
+    <value>New password (at least {0} characters)</value>
+  </data>
+  <data name="AdminConfirmPasswordLabel" xml:space="preserve">
+    <value>Repeat the password</value>
+  </data>
+  <data name="AdminSetupButton" xml:space="preserve">
+    <value>Set password</value>
+  </data>
+  <data name="AdminLoginTitle" xml:space="preserve">
+    <value>Sign in to the web configuration</value>
+  </data>
+  <data name="AdminPasswordLabel" xml:space="preserve">
+    <value>Password</value>
+  </data>
+  <data name="AdminLoginButton" xml:space="preserve">
+    <value>Sign in</value>
+  </data>
+  <data name="AdminLogoutButton" xml:space="preserve">
+    <value>Sign out</value>
+  </data>
+  <data name="AdminSignedIn" xml:space="preserve">
+    <value>You are signed in.</value>
+  </data>
+  <data name="AdminWrongCode" xml:space="preserve">
+    <value>Wrong setup code. Check the server log.</value>
+  </data>
+  <data name="AdminWrongPassword" xml:space="preserve">
+    <value>Wrong password.</value>
+  </data>
+  <data name="AdminPasswordTooShort" xml:space="preserve">
+    <value>The password must have at least {0} characters.</value>
+  </data>
+  <data name="AdminPasswordTooLong" xml:space="preserve">
+    <value>The password is too long.</value>
+  </data>
+  <data name="AdminPasswordsDiffer" xml:space="preserve">
+    <value>The passwords are different.</value>
+  </data>
+  <data name="AdminLockedOut" xml:space="preserve">
+    <value>Too many failed attempts. Try again in {0} min.</value>
+  </data>
+  <data name="AdminFormExpired" xml:space="preserve">
+    <value>The form has expired. Try again.</value>
+  </data>
+  <data name="AdminAlreadySet" xml:space="preserve">
+    <value>The password is already set. Sign in.</value>
+  </data>
 </root>

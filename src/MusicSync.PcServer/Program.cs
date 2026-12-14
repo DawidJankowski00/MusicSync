@@ -2,6 +2,7 @@ using Microsoft.Extensions.Options;
 using MusicSync.PcServer.Auth;
 using MusicSync.PcServer.Configuration;
 using MusicSync.PcServer.Endpoints;
+using MusicSync.PcServer.Endpoints.Admin;
 using MusicSync.PcServer.Endpoints.Health;
 using MusicSync.PcServer.Localization;
 using MusicSync.PcServer.Providers;
@@ -58,6 +59,8 @@ public partial class Program
             new JsonDeviceStore(builder.Configuration[$"{ServerOptions.SectionName}:DevicesFile"] is { Length: > 0 } devicesFile
                 ? devicesFile
                 : Path.Combine(effectiveUserConfigDir, JsonDeviceStore.FileName))));
+        // Owner login of the web configuration under /admin (separate from the phone API keys).
+        builder.Services.AddMusicSyncAdmin(builder.Configuration, effectiveUserConfigDir);
         builder.Services.PostConfigure<ServerOptions>(opts =>
         {
             if (string.IsNullOrWhiteSpace(builder.Configuration[$"{ServerOptions.SectionName}:{nameof(ServerOptions.WorkDirectory)}"]))
@@ -178,11 +181,13 @@ public partial class Program
 
         // Texts for the phone follow its Accept-Language header (English by default, Polish for pl).
         app.UseRequestLocalization(ServerCulture.CreateRequestLocalizationOptions());
-        app.UseMiddleware<ApiKeyMiddleware>();
+        // Phone API keys guard everything except /admin, which has its own owner login.
+        app.UseWhen(context => !AdminAuth.IsAdminPath(context.Request.Path), api => api.UseMiddleware<ApiKeyMiddleware>());
         app.MapHealthEndpoints();
         app.MapJobsEndpoints();
         app.MapToolsEndpoints();
         app.MapPlaylistsEndpoints();
+        app.MapAdminLoginEndpoints();
 
         return app;
     }
