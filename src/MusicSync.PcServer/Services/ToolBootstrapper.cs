@@ -100,14 +100,27 @@ public sealed partial class ToolBootstrapper : IToolUpdateRunner
         var ffmpeg = detected.Ffmpeg;
         var spotDl = detected.SpotDl;
 
-        if (!ytDlp.IsAvailable)
+        if (!ytDlp.IsAvailable && _options.DownloadMissingBinaries)
         {
             ytDlp = await DownloadYtDlpAsync(cancellationToken).ConfigureAwait(false);
         }
 
-        if (!ffmpeg.IsAvailable)
+        if (!ffmpeg.IsAvailable && _options.DownloadMissingBinaries)
         {
             ffmpeg = await DownloadFfmpegAsync(cancellationToken).ConfigureAwait(false);
+        }
+
+        if (!_options.DownloadMissingBinaries)
+        {
+            foreach (var missing in new[] { ytDlp, ffmpeg }.Where(t => !t.IsAvailable))
+            {
+                _logger.LogWarning(
+                    "{Tool} was not found in {ToolsDirectory} or on PATH and is not downloaded on this system " +
+                    "(Tools:DownloadMissingBinaries = false). Install it in the system or the image, e.g. {Hint}.",
+                    missing.Name,
+                    _options.ToolsDirectory,
+                    missing.Name == "ffmpeg" ? "apt install ffmpeg" : "pip install yt-dlp");
+            }
         }
 
         if (!spotDl.IsAvailable && _options.SpotDlStandaloneDownload)

@@ -11,8 +11,12 @@ public sealed class ToolAutoUpdateOptions
 {
     public const string SectionName = "Tools:AutoUpdate";
 
-    /// <summary>Whether the server updates yt-dlp and spotDL by itself. A manual <c>POST /api/tools/update</c> always works.</summary>
-    public bool Enabled { get; set; } = true;
+    /// <summary>
+    /// Whether the server updates yt-dlp and spotDL by itself. A manual <c>POST /api/tools/update</c> always works.
+    /// On by default only on Windows; on Linux the tools belong to the system or the container image, which is
+    /// updated instead.
+    /// </summary>
+    public bool Enabled { get; set; } = OperatingSystem.IsWindows();
 
     /// <summary>Gap between automatic update attempts (1440 minutes = 24 h by default).</summary>
     public double IntervalMinutes { get; set; } = 24 * 60;

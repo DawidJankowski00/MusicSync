@@ -25,13 +25,17 @@ public partial class Program
         string? userConfigDirectory = null,
         string? exeDirectory = null,
         string? localAppDataDirectory = null,
-        Func<string, bool>? isDirectoryWritable = null)
+        Func<string, bool>? isDirectoryWritable = null,
+        Func<string, string?>? environment = null)
     {
+        // MUSICSYNC_DATA_DIR / _PORT / _URLS (home server, container); tests pass their own environment.
+        environment ??= Environment.GetEnvironmentVariable;
+        var dataDirectory = ServerPaths.GetDataDirectory(environment);
         var builder = options is null
             ? WebApplication.CreateBuilder(args)
             : WebApplication.CreateBuilder(options);
 
-        var effectiveUserConfigDir = ServerPaths.GetConfigDirectory(userConfigDirectory);
+        var effectiveUserConfigDir = ServerPaths.GetConfigDirectory(userConfigDirectory, environment);
         var effectiveExeDir = !string.IsNullOrWhiteSpace(exeDirectory)
             ? exeDirectory
             : !string.IsNullOrWhiteSpace(options?.ContentRootPath)
@@ -43,10 +47,15 @@ public partial class Program
 
         // Order: appsettings.json -> %APPDATA%\MusicSync\appsettings.Local.json -> file next to the exe / working folder.
         builder.Configuration.AddLocalMusicSyncSettings(null, effectiveUserConfigDir, extraExeSettingsDir);
+        builder.Configuration.AddInMemoryCollection(ServerPaths.GetEnvironmentOverrides(environment));
         configure?.Invoke(builder);
 
         var serverOptions = builder.Configuration.GetSection(ServerOptions.SectionName).Get<ServerOptions>() ?? new ServerOptions();
-        if (serverOptions.Port is > 0)
+        if (ServerPaths.GetUrlsOverride(environment) is { } urls)
+        {
+            builder.WebHost.UseUrls(urls);
+        }
+        else if (serverOptions.Port is > 0)
         {
             // The phone connects over the LAN, so the server listens on all interfaces.
             builder.WebHost.UseUrls($"http://0.0.0.0:{serverOptions.Port.Value}");
@@ -65,7 +74,7 @@ public partial class Program
         {
             if (string.IsNullOrWhiteSpace(builder.Configuration[$"{ServerOptions.SectionName}:{nameof(ServerOptions.WorkDirectory)}"]))
             {
-                opts.WorkDirectory = ServerPaths.ResolveDefaultWorkDirectory(effectiveExeDir, localAppDataDirectory, isDirectoryWritable);
+                opts.WorkDirectory = ServerPaths.ResolveDefaultWorkDirectory(effectiveExeDir, localAppDataDirectory, isDirectoryWritable, dataDirectory);
             }
         });
 
@@ -79,7 +88,8 @@ public partial class Program
                     opts.ToolsDirectory = ServerPaths.ResolveDefaultToolsDirectory(
                         effectiveExeDir,
                         localAppDataDirectory,
-                        isDirectoryWritable);
+                        isDirectoryWritable,
+                        dataDirectory);
                 }
             });
 

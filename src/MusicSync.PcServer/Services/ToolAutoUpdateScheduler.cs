@@ -57,7 +57,11 @@ public sealed class ToolAutoUpdateScheduler : BackgroundService
         {
             NextRunAtUtc = null;
             _updates.SetNextAutomaticRun(null);
-            _logger.LogInformation("Automatic tools update is turned off (Tools:AutoUpdate:Enabled = false).");
+            _logger.LogInformation(
+                OperatingSystem.IsWindows()
+                    ? "Automatic tools update is turned off (Tools:AutoUpdate:Enabled = false)."
+                    : "Automatic tools update is off on this system: yt-dlp, spotDL and FFmpeg come from the system or " +
+                      "the container image, so update those instead (Tools:AutoUpdate:Enabled = true turns it on).");
             return;
         }
 
