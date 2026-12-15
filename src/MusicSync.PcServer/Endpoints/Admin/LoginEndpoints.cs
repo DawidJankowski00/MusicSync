@@ -121,7 +121,7 @@ public static class LoginEndpoints
     }
 
     /// <summary>The posted form when its anti-forgery token is valid, else null.</summary>
-    private static async Task<IFormCollection?> FormAsync(HttpContext context, IAntiforgery antiforgery)
+    internal static async Task<IFormCollection?> FormAsync(HttpContext context, IAntiforgery antiforgery)
     {
         if (!context.Request.HasFormContentType)
         {
@@ -184,6 +184,7 @@ public static class LoginEndpoints
     private static string SignedInBody() =>
         $"""
         <h1>{E(ServerMessages.AdminTitle)}</h1>
+        <p><a href="{StatusEndpoints.Path}">{E(AdminSettingsTexts.Get("StatusLink"))}</a> · <a href="{SettingsEndpoints.Path}">{E(AdminSettingsTexts.Get("SettingsLink"))}</a></p>
         <p>{E(ServerMessages.AdminSignedIn)}</p>
         <form method="post" action="{AdminAuth.PathPrefix}/logout">
           %%CSRF%%
@@ -191,10 +192,10 @@ public static class LoginEndpoints
         </form>
         """;
 
-    private static string Message(string? message) =>
+    internal static string Message(string? message) =>
         message is null ? string.Empty : $"""<p class="error" role="alert">{E(message)}</p>""";
 
-    private static IResult Page(HttpContext context, IAntiforgery antiforgery, string body, int status)
+    internal static IResult Page(HttpContext context, IAntiforgery antiforgery, string body, int status)
     {
         var tokens = antiforgery.GetAndStoreTokens(context);
         var csrf = $"""<input type="hidden" name="{E(tokens.FormFieldName)}" value="{E(tokens.RequestToken ?? string.Empty)}">""";
@@ -226,5 +227,5 @@ public static class LoginEndpoints
         return Results.Content(html, "text/html; charset=utf-8", Encoding.UTF8, status);
     }
 
-    private static string E(string value) => WebUtility.HtmlEncode(value);
+    internal static string E(string value) => WebUtility.HtmlEncode(value);
 }

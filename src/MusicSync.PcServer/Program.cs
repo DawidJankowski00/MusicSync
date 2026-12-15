@@ -70,6 +70,8 @@ public partial class Program
                 : Path.Combine(effectiveUserConfigDir, JsonDeviceStore.FileName))));
         // Owner login of the web configuration under /admin (separate from the phone API keys).
         builder.Services.AddMusicSyncAdmin(builder.Configuration, effectiveUserConfigDir);
+        // The same settings file the Windows tray app edits, for the web settings page (MS-92).
+        builder.Services.AddAdminSettings(builder.Configuration, effectiveUserConfigDir);
         builder.Services.PostConfigure<ServerOptions>(opts =>
         {
             if (string.IsNullOrWhiteSpace(builder.Configuration[$"{ServerOptions.SectionName}:{nameof(ServerOptions.WorkDirectory)}"]))
@@ -197,6 +199,7 @@ public partial class Program
         app.MapJobsEndpoints();
         app.MapToolsEndpoints();
         app.MapPlaylistsEndpoints();
+        app.MapAdminStatusAndSettingsEndpoints();
         app.MapAdminLoginEndpoints();
 
         return app;

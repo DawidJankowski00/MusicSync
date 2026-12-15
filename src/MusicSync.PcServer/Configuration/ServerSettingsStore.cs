@@ -176,6 +176,36 @@ public sealed class ServerSettingsStore
         WriteAtomically(root);
     }
 
+    /// <summary><c>Tools:AutoUpdate:Enabled</c> from the file, or null when it is not set there (the default applies).</summary>
+    public bool? LoadToolsAutoUpdate()
+    {
+        if (!File.Exists(FilePath))
+        {
+            return null;
+        }
+
+        var root = LoadExistingRootForUpdate();
+        return TryFindKeyIgnoreCase(root, "Tools", out var toolsKey)
+            && root[toolsKey] is JsonObject tools
+            && TryFindKeyIgnoreCase(tools, "AutoUpdate", out var autoKey)
+            && tools[autoKey] is JsonObject auto
+            && TryFindKeyIgnoreCase(auto, "Enabled", out var enabledKey)
+            && auto[enabledKey] is JsonValue value
+            && value.TryGetValue<bool>(out var enabled)
+                ? enabled
+                : null;
+    }
+
+    /// <summary>Writes only <c>Tools:AutoUpdate:Enabled</c>; every other section and field stays as it is.</summary>
+    public void SaveToolsAutoUpdate(bool enabled)
+    {
+        var root = LoadExistingRootForUpdate();
+        var tools = GetOrCreateChildObjectIgnoreCase(root, "Tools");
+        var auto = GetOrCreateChildObjectIgnoreCase(tools, "AutoUpdate");
+        SetPropertyIgnoreCase(auto, "Enabled", JsonValue.Create(enabled));
+        WriteAtomically(root);
+    }
+
     private void WriteAtomically(JsonObject root)
     {
         var directory = Path.GetDirectoryName(FilePath)!;
