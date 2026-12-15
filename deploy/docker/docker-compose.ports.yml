@@ -1,0 +1,26 @@
+# MusicSync home server — published port (Docker Desktop, or when host networking is not wanted).
+# LAN discovery does not reach the container this way: enter the server address on the phone or scan the
+# QR code from the web configuration (/admin/devices), which uses the address the page was opened with.
+#
+#   docker compose -f deploy/docker/docker-compose.ports.yml up -d --build
+#
+# MUSICSYNC_HOST_PORT picks another port on this machine when 5222 is taken (e.g. by the Windows app):
+#   MUSICSYNC_HOST_PORT=5232 docker compose -f deploy/docker/docker-compose.ports.yml up -d --build
+
+services:
+  musicsync:
+    build:
+      context: ../..
+    image: musicsync-server
+    container_name: musicsync
+    restart: unless-stopped
+    ports:
+      - "${MUSICSYNC_HOST_PORT:-5222}:5222/tcp"
+    environment:
+      MUSICSYNC_PORT: "5222"
+      TZ: "Europe/Warsaw"
+    volumes:
+      - musicsync-data:/data
+
+volumes:
+  musicsync-data:

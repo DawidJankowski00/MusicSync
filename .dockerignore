@@ -1,0 +1,18 @@
+# Only the server sources go into the image build (see Dockerfile).
+**/bin/
+**/obj/
+**/.vs/
+**/*.user
+.git/
+.coop/
+.github/
+.claude/
+docs/
+installer/
+scripts/
+tests/
+src/MusicSync.AndroidApp/
+src/MusicSync.PcTray/
+**/downloads/
+**/appsettings.Local.json
+**/node_modules/
