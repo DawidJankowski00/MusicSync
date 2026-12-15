@@ -1,0 +1,25 @@
+# MusicSync home server — host network (recommended on a Linux host).
+# Phones on the same Wi-Fi find the server by LAN discovery (UDP 5223) and connect to port 5222.
+#
+#   docker compose -f deploy/docker/docker-compose.yml up -d --build
+#   docker compose -f deploy/docker/docker-compose.yml logs musicsync   # the one-time setup code for /admin
+#
+# Then open http://<this machine's LAN address>:5222/admin, set the owner password and pair the phones.
+# Docker Desktop (Windows, macOS) cannot share the host network with phones: use docker-compose.ports.yml.
+
+services:
+  musicsync:
+    build:
+      context: ../..
+    image: musicsync-server
+    container_name: musicsync
+    restart: unless-stopped
+    network_mode: host
+    environment:
+      MUSICSYNC_PORT: "5222"
+      TZ: "Europe/Warsaw"
+    volumes:
+      - musicsync-data:/data
+
+volumes:
+  musicsync-data:
