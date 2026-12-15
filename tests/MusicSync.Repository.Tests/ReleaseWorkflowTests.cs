@@ -125,10 +125,43 @@ public sealed partial class ReleaseWorkflowTests
     public void Release_publishes_both_packages_and_checksums()
     {
         var release = JobBlock("release");
-        Assert.Contains("needs: [version, server, android]", release);
+        Assert.Contains("needs: [version, server, android, container-publish]", release);
         Assert.Contains("sha256sum MusicSync-Server-Setup.exe PcServer-win-x64.zip MusicSync.apk > SHA256SUMS.txt", release);
         Assert.Contains("dist/MusicSync-Server-Setup.exe dist/PcServer-win-x64.zip dist/MusicSync.apk dist/SHA256SUMS.txt", release);
         Assert.Contains("--verify-tag", release);
+    }
+
+    [Fact]
+    public void Container_image_is_built_from_the_tag_and_smoke_tested()
+    {
+        var container = JobBlock("container");
+        Assert.Contains("needs: version", container);
+        Assert.Contains("--build-arg VERSION=\"$VERSION\"", container);
+        Assert.Contains("org.opencontainers.image.source", container);
+        Assert.Contains("sh deploy/docker/smoke-test.sh musicsync-server:ci", container);
+        Assert.Contains("jq -r .serverVersion", container);
+        Assert.DoesNotContain("docker push", container);
+        Assert.DoesNotContain("packages: write", container);
+    }
+
+    [Fact]
+    public void Container_image_is_pushed_only_after_every_build_and_pre_releases_keep_latest()
+    {
+        var publish = JobBlock("container-publish");
+        Assert.Contains("needs: [version, server, android, container]", publish);
+        Assert.Contains("packages: write", publish);
+        Assert.Contains("--password-stdin", publish);
+        Assert.Contains("ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/musicsync-server", publish);
+        Assert.Matches(LatestOnlyForStableRegex(), publish);
+
+        // Any packages permission is granted to this one job only, never to the whole workflow.
+        var packageGrants = Lines.Where(line => line.TrimStart().StartsWith("packages:", StringComparison.Ordinal)).ToList();
+        Assert.Single(packageGrants);
+        Assert.Equal("contents: read", Block("permissions:").Trim());
+
+        var release = JobBlock("release");
+        Assert.Contains("IMAGE: ${{ needs.container-publish.outputs.image }}", release);
+        Assert.Contains("docker pull $IMAGE", release);
     }
 
     /// <summary>Tekst od wiersza <paramref name="header"/> (kolumna 0) do następnego klucza na kolumnie 0.</summary>
@@ -224,6 +257,9 @@ public sealed partial class ReleaseWorkflowTests
 
     [GeneratedRegex(@"^  ([\w-]+):\s*$")]
     private static partial Regex JobHeaderRegex();
+
+    [GeneratedRegex(@"if \[\[ ""\$PRERELEASE"" != ""true"" \]\]; then\s+docker tag musicsync-server:ci ""\$image:latest""\s+docker push ""\$image:latest""")]
+    private static partial Regex LatestOnlyForStableRegex();
 
     [GeneratedRegex(@"^(\s*)(?:- )?run: (.*)$")]
     private static partial Regex RunKeyRegex();
