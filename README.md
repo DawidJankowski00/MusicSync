@@ -48,13 +48,13 @@ The rest of this file is for advanced users: portable ZIP installation, building
 ## Requirements
 
 ### PC Server (`MusicSync.PcServer`)
-- **OS:** Windows (the release `PcServer-win-x64.zip` package is self-contained and requires no separate .NET Runtime).
+- **OS:** Windows (the release `PcServer-win-x64.zip` package is self-contained and requires no separate .NET Runtime), or an always-on Linux computer with Docker as a home server for the whole family — see [`docs/HOME_SERVER.md`](docs/HOME_SERVER.md).
 - **Building from source:** .NET SDK matching [`global.json`](global.json) (`10.0.401`).
 - **Engine 1 (`spotDl`, default):**
   - [`spotdl`](https://github.com/spotDL/spotify-downloader), `yt-dlp`, and `FFmpeg`. On Windows the server automatically downloads missing tools on startup (`Tools:DownloadMissingOnStartup`, standalone `spotdl.exe` without Python) into `tools/` next to the executable or `%LOCALAPPDATA%\MusicSync\tools` when the program directory is read-only (e.g. `Program Files`),
   - alternatively, provide your own Python 3.10+ (`pip install spotdl`) plus `yt-dlp` and `FFmpeg` in `PATH` (or `tools/yt-dlp.exe` and `tools/ffmpeg/bin/ffmpeg.exe`).
   - `GET /api/health` reports `spotDlAvailable: true` only when all three tools (`yt-dlp`, `ffmpeg`, `spotdl`) are available.
-  - The server runs `yt-dlp -U` and `pip install -U spotdl` once every 24 hours (`Tools:AutoUpdate`, default 24 h, first attempt 5 min after startup), waiting for active downloads; status is logged and exposed via `GET /api/tools/update/status`.
+  - On Windows the server runs `yt-dlp -U` and `pip install -U spotdl` once every 24 hours (`Tools:AutoUpdate`, default 24 h, first attempt 5 min after startup), waiting for active downloads; status is logged and exposed via `GET /api/tools/update/status`.
 - **Engine 2 (`spotifyDirect`, optional):**
   - a local `librespot`-based client such as Zotify (`SpotifyDirect:ExecutablePath`) and a credentials file (`SpotifyDirect:CredentialsPath`).
 
@@ -180,7 +180,8 @@ The Android app checks GitHub Releases (in **Settings**, or optionally at most o
 
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — system architecture, data flow, REST API contracts & JSON examples, live `.m3u8` + `All` library sync, Media3 player & Android Auto, adding another `IDownloadProvider`.
 - [`docs/SETUP_XIAOMI.md`](docs/SETUP_XIAOMI.md) — Xiaomi setup (Autostart, **No restrictions** battery), LAN/Tailscale networking, HTTP security notes, external `.m3u8` players, background playback, and Android Auto setup.
-- [`docs/TESTING_DEVICE.md`](docs/TESTING_DEVICE.md) — physical phone & Android Auto test checklist, Windows Firewall, Tailscale, and test result tables.
+- [`docs/HOME_SERVER.md`](docs/HOME_SERVER.md) — home server in Docker: install, owner password, pairing several phones, updating, backup of `/data`, password reset.
+- [`docs/TESTING_DEVICE.md`](docs/TESTING_DEVICE.md) — physical phone & Android Auto test checklist (including the home server with two phones), Windows Firewall, Tailscale, and test result tables.
 - [`THIRD_PARTY_NOTICES.md`](THIRD_PARTY_NOTICES.md) and [`LICENSE`](LICENSE) — third-party library notices and license.
 - [`SECURITY.md`](SECURITY.md) — private vulnerability reporting and security threat model.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — development setup, running tests, language conventions, and pull requests.

@@ -303,6 +303,30 @@ nietechniczna: bez konsoli i bez skryptów. Wyniki wpisz w tabelę I w części 
 - [ ] **I7. Playlista bez konsoli.** W Spotify udostępnij krótką playlistę → **MusicSync**. Utwory
       pobierają się do `Music/MusicSync/All` z plikiem `.m3u8`, a wbudowany odtwarzacz je odtwarza.
 
+### J. Serwer domowy w Dockerze i dwa telefony
+
+Ten test przechodzi [HOME_SERVER.pl.md](HOME_SERVER.pl.md) na stale włączonym komputerze z Dockerem i dwóch
+telefonach (J1–J8). Wyniki wpisz w tabelę J w części 6.
+
+- [ ] **J1. Start.** `docker compose -f deploy/docker/docker-compose.yml up -d --build` kończy się bez
+      błędu, a `docker compose -f deploy/docker/docker-compose.yml ps` pokazuje `healthy`.
+- [ ] **J2. Hasło właściciela.** Kod konfiguracji z dziennika otwiera **Ustaw hasło właściciela** pod
+      `http://<adres komputera>:5222/admin`; po **Ustaw hasło** strona pokazuje **Sparowane telefony**,
+      **Stan serwera** i **Ustawienia**. **Stan serwera** wymienia spotDL, yt-dlp i FFmpeg.
+- [ ] **J3. Dwa telefony.** Dodaj telefon 1 i telefon 2 w **Sparowane telefony**; każdy skanuje swój kod QR
+      (**Ustawienia** → **Skanuj kod QR**), a **Testuj połączenie** przechodzi na obu.
+- [ ] **J4. Pobieranie na obu.** Każdy telefon udostępnia krótką playlistę → **MusicSync**; utwory trafiają
+      na oba telefony i grają we wbudowanym odtwarzaczu.
+- [ ] **J5. Usunięcie jednego.** **Usuń** telefon 2: jego **Testuj połączenie** od razu kończy się błędem,
+      telefon 1 działa dalej. Dodaj telefon 2 ponownie z nowym kodem QR: znowu działa.
+- [ ] **J6. Restart i aktualizacja.** Ponownie `docker compose -f deploy/docker/docker-compose.yml up -d --build`
+      (albo restart komputera): oba telefony działają bez parowania, hasło dalej loguje.
+- [ ] **J7. Kopia i przywrócenie.** Zrób kopię z części 7 przewodnika, usuń wolumen
+      (`docker compose -f deploy/docker/docker-compose.yml down -v`), uruchom ponownie i przywróć kopię: oba
+      telefony i hasło działają.
+- [ ] **J8. Zapomniane hasło.** Reset z części 9 przewodnika wypisuje nowy kod konfiguracji; można ustawić
+      nowe hasło, a oba telefony działają dalej.
+
 ## 6. Wyniki testu
 
 Wypełnij po teście; zachowaj nagłówek i dopisuj własne wiersze poniżej przykładowego. W `Uwagi` wpisz numer punktu, który nie zadziałał, i treść błędu.
@@ -366,6 +390,16 @@ Jeden wiersz na punkt. `Wynik`: OK / błąd / nie testowano (z powodem).
 | 2026-12-14 | PC, Windows 11 / telefon, HyperOS | 1.3.0–1.3.1 | I1–I3 pobranie, instalacja, konfiguracja i narzędzia | OK | Czysta konfiguracja: serwer czekał na klucz, po zapisaniu klucza w oknie narzędzia pobrały się same |
 | 2026-12-14 | PC, Windows 11 | 1.3.1 | I4 restart i autostart | nie testowano | Właściciel tego nie zgłosił |
 | 2026-12-14 | telefon, HyperOS | 1.3.1 | I5–I7 APK, połączenie, playlista | OK | Telefon się połączył, pobrała się playlista z 49 utworami |
+
+### Wyniki J — serwer domowy i dwa telefony
+
+Jeden wiersz na punkt. `Wynik`: OK / błąd / nie testowano (z powodem).
+
+| Data | Komputer / telefony | Wydanie | Punkt | Wynik | Uwagi |
+|------|---------------------|---------|-------|-------|-------|
+|      |                     |         | J1–J2 start i hasło właściciela | | |
+|      |                     |         | J3–J5 dwa telefony, pobieranie, usunięcie | | |
+|      |                     |         | J6–J8 aktualizacja, kopia, reset hasła | | |
 
 ## 7. Rozwiązywanie problemów
 
