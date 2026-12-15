@@ -28,7 +28,7 @@ Everything the server keeps lives in one Docker volume mounted at `/data`:
 | Path in `/data` | What it is |
 |-----------------|------------|
 | `appsettings.Local.json` | Server settings and the server key, created on the first start |
-| `devices.json` | Paired phones (only a hash of each phone's key) |
+| `devices.json` | Paired phones and their keys |
 | `admin.json` | The owner password for the web configuration (a salted hash) |
 | `downloads/` | Downloads in progress; the phones fetch the files from here |
 
@@ -147,8 +147,9 @@ the `/data` volume stays: the password, the phones and the settings are kept. **
 versions; an image built from the source shows server version `0.0.0`, a released image its release number. Remove old images from time to time with `docker image prune`.
 
 Releases also publish a ready image, `ghcr.io/dawidjankowski00/musicsync-server` (the release notes give the
-exact `docker pull` line). To use it instead of building, replace the `build:` block in your copy of the
-Compose file with `image: ghcr.io/dawidjankowski00/musicsync-server:latest`, then update with
+exact `docker pull` line). To use it instead of building, in your copy of the Compose file delete the
+`build:` block (the `build:` line and the `context:` line under it) and change the existing
+`image: musicsync-server` line to `image: ghcr.io/dawidjankowski00/musicsync-server:latest`. Then update with
 `docker compose -f <file> pull` and `docker compose -f <file> up -d`.
 
 ## 7. Backup and Restore
@@ -184,7 +185,8 @@ the internet.** For access away from home, install Tailscale on the home compute
 the computer's Tailscale address (`http://100.x.y.z:5222`) as the server address when adding a phone; see
 [SETUP_XIAOMI.md](SETUP_XIAOMI.md#3-network-connection-tailscale-and-api-key-security).
 
-Keep the backup folder private: `appsettings.Local.json` contains the server key.
+Keep the backup folder private: `appsettings.Local.json` contains the server key and `devices.json` the key of
+every paired phone. Anyone with these files can sync with the server.
 
 ## 9. Forgotten Password
 

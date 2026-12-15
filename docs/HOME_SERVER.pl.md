@@ -29,7 +29,7 @@ Wszystko, co serwer przechowuje, leży w jednym wolumenie Dockera zamontowanym j
 | Ścieżka w `/data` | Co to jest |
 |-------------------|------------|
 | `appsettings.Local.json` | Ustawienia serwera i klucz serwera, tworzone przy pierwszym starcie |
-| `devices.json` | Sparowane telefony (tylko skrót klucza każdego telefonu) |
+| `devices.json` | Sparowane telefony i ich klucze |
 | `admin.json` | Hasło właściciela do konfiguracji w przeglądarce (skrót z solą) |
 | `downloads/` | Pobierania w toku; telefony pobierają pliki stąd |
 
@@ -148,8 +148,9 @@ obraz zbudowany ze źródeł pokazuje wersję serwera `0.0.0`, obraz z wydania j
 co jakiś czas poleceniem `docker image prune`.
 
 Wydania publikują też gotowy obraz `ghcr.io/dawidjankowski00/musicsync-server` (dokładne polecenie
-`docker pull` jest w opisie wydania). Żeby go użyć zamiast budowania, w swojej kopii pliku Compose zastąp blok
-`build:` wierszem `image: ghcr.io/dawidjankowski00/musicsync-server:latest`, a aktualizuj poleceniami
+`docker pull` jest w opisie wydania). Żeby go użyć zamiast budowania, w swojej kopii pliku Compose usuń blok
+`build:` (wiersz `build:` i wiersz `context:` pod nim) i zmień istniejący wiersz `image: musicsync-server` na
+`image: ghcr.io/dawidjankowski00/musicsync-server:latest`. Potem aktualizuj poleceniami
 `docker compose -f <plik> pull` i `docker compose -f <plik> up -d`.
 
 ## 7. Kopia zapasowa i przywracanie
@@ -185,7 +186,8 @@ routerze do internetu.** Do dostępu spoza domu zainstaluj Tailscale na komputer
 a przy dodawaniu telefonu podaj adres Tailscale komputera (`http://100.x.y.z:5222`); zob.
 [SETUP_XIAOMI.pl.md](SETUP_XIAOMI.pl.md#3-połączenie-sieciowe-tailscale-i-bezpieczeństwo-klucza-api).
 
-Folder z kopią trzymaj w prywatnym miejscu: `appsettings.Local.json` zawiera klucz serwera.
+Folder z kopią trzymaj w prywatnym miejscu: `appsettings.Local.json` zawiera klucz serwera, a `devices.json`
+klucz każdego sparowanego telefonu. Kto ma te pliki, może synchronizować się z serwerem.
 
 ## 9. Zapomniane hasło
 
