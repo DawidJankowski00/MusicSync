@@ -1,0 +1,141 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="StatusLink" xml:space="preserve">
+    <value>Server status</value>
+  </data>
+  <data name="SettingsLink" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="BackLink" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="StatusTitle" xml:space="preserve">
+    <value>Server status</value>
+  </data>
+  <data name="Version" xml:space="preserve">
+    <value>Server version {0} on {1}</value>
+  </data>
+  <data name="ToolsTitle" xml:space="preserve">
+    <value>Tools</value>
+  </data>
+  <data name="ToolAvailable" xml:space="preserve">
+    <value>{0}: {1}</value>
+  </data>
+  <data name="ToolMissing" xml:space="preserve">
+    <value>{0}: not found</value>
+  </data>
+  <data name="ToolUnknownVersion" xml:space="preserve">
+    <value>available</value>
+  </data>
+  <data name="SpotifyDirect" xml:space="preserve">
+    <value>Spotify Direct: {0}</value>
+  </data>
+  <data name="Available" xml:space="preserve">
+    <value>available</value>
+  </data>
+  <data name="Unavailable" xml:space="preserve">
+    <value>unavailable</value>
+  </data>
+  <data name="ToolsUpdateLast" xml:space="preserve">
+    <value>Last tools update: {0} ({1})</value>
+  </data>
+  <data name="ToolsUpdateNever" xml:space="preserve">
+    <value>The tools have not been updated since the server started.</value>
+  </data>
+  <data name="ToolsUpdateNext" xml:space="preserve">
+    <value>Next automatic update: {0}</value>
+  </data>
+  <data name="ToolsUpdateOff" xml:space="preserve">
+    <value>Automatic tools update is off.</value>
+  </data>
+  <data name="UpdateOk" xml:space="preserve">
+    <value>succeeded</value>
+  </data>
+  <data name="UpdateFailed" xml:space="preserve">
+    <value>failed</value>
+  </data>
+  <data name="UpdateRunning" xml:space="preserve">
+    <value>The tools are being updated now.</value>
+  </data>
+  <data name="JobsTitle" xml:space="preserve">
+    <value>Downloads</value>
+  </data>
+  <data name="JobsSummary" xml:space="preserve">
+    <value>Running: {0} · Waiting: {1} · Finished and still on the server: {2}</value>
+  </data>
+  <data name="JobsNone" xml:space="preserve">
+    <value>Nothing is being downloaded.</value>
+  </data>
+  <data name="JobLine" xml:space="preserve">
+    <value>{0} — {1} ({2} of {3} files)</value>
+  </data>
+  <data name="StatusRunning" xml:space="preserve">
+    <value>downloading</value>
+  </data>
+  <data name="StatusQueued" xml:space="preserve">
+    <value>waiting</value>
+  </data>
+  <data name="RestartPending" xml:space="preserve">
+    <value>Some saved settings are applied only after the server restarts.</value>
+  </data>
+  <data name="SettingsTitle" xml:space="preserve">
+    <value>Settings</value>
+  </data>
+  <data name="SettingsIntro" xml:space="preserve">
+    <value>These are the same settings as in the MusicSync window on Windows. They are saved in {0}.</value>
+  </data>
+  <data name="PortLabel" xml:space="preserve">
+    <value>Server port (1–65535)</value>
+  </data>
+  <data name="PortHint" xml:space="preserve">
+    <value>Phones connect to this port. After a change, phones need the new address (pair them again).</value>
+  </data>
+  <data name="PortFromEnvironment" xml:space="preserve">
+    <value>The port is set by the environment ({0}) and cannot be changed here.</value>
+  </data>
+  <data name="DiscoveryLabel" xml:space="preserve">
+    <value>Let phones find this server in the local network</value>
+  </data>
+  <data name="ToolsAutoUpdateLabel" xml:space="preserve">
+    <value>Update yt-dlp and spotDL automatically once a day</value>
+  </data>
+  <data name="AppAutoCheckLabel" xml:space="preserve">
+    <value>Check for new versions of the MusicSync server (Windows app)</value>
+  </data>
+  <data name="SaveButton" xml:space="preserve">
+    <value>Save</value>
+  </data>
+  <data name="Saved" xml:space="preserve">
+    <value>Saved. Restart the server to apply the changes.</value>
+  </data>
+  <data name="SavedNoChange" xml:space="preserve">
+    <value>Nothing changed.</value>
+  </data>
+  <data name="InvalidPort" xml:space="preserve">
+    <value>Enter a port number from 1 to 65535.</value>
+  </data>
+  <data name="SaveFailed" xml:space="preserve">
+    <value>The settings could not be saved: {0}</value>
+  </data>
+  <data name="OverrideWarning" xml:space="preserve">
+    <value>Warning: the file {0} overrides these settings; changes saved here have no effect while it exists.</value>
+  </data>
+  <data name="NotApplicable" xml:space="preserve">
+    <value>The download engine and audio format are chosen on each phone for every download, so they are not server settings.</value>
+  </data>
+  <data name="ToolsTimeout" xml:space="preserve">
+    <value>The tools did not answer in time; try again.</value>
+  </data>
+</root>

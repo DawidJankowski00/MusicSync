@@ -185,6 +185,7 @@ public static class LoginEndpoints
     private static string SignedInBody() =>
         $"""
         <h1>{E(ServerMessages.AdminTitle)}</h1>
+        <p><a href="{StatusEndpoints.Path}">{E(AdminSettingsTexts.Get("StatusLink"))}</a> · <a href="{SettingsEndpoints.Path}">{E(AdminSettingsTexts.Get("SettingsLink"))}</a></p>
         <p>{E(ServerMessages.AdminSignedIn)}</p>
         <p><a href="{AdminAuth.PathPrefix}/devices">{E(AdminTexts.DevicesLink)}</a></p>
         <form method="post" action="{AdminAuth.PathPrefix}/logout">
