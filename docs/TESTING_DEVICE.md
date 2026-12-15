@@ -302,6 +302,30 @@ console and no scripts. Record the results in table I in section 6 (items I1–I
 - [ ] **I7. Playlist without a console.** In Spotify, share a short playlist → **MusicSync**. The tracks
       download to `Music/MusicSync/All` with a `.m3u8`, and the built-in player plays them.
 
+### J. Home Server in Docker and Two Phones
+
+This test follows [HOME_SERVER.md](HOME_SERVER.md) on an always-on computer with Docker and two phones
+(J1–J8). Record the results in table J in section 6.
+
+- [ ] **J1. Start.** `docker compose -f deploy/docker/docker-compose.yml up -d --build` ends without an
+      error and `docker compose -f deploy/docker/docker-compose.yml ps` shows `healthy`.
+- [ ] **J2. Owner password.** The setup code from the log opens **Set the owner password** at
+      `http://<computer address>:5222/admin`; after **Set password** the page shows **Paired phones**,
+      **Server status** and **Settings**. **Server status** lists spotDL, yt-dlp and FFmpeg.
+- [ ] **J3. Two phones.** Add phone 1 and phone 2 in **Paired phones**; each scans its own QR code
+      (**Settings** → **Scan QR code**) and **Test connection** passes on both.
+- [ ] **J4. Download on both.** Each phone shares a short playlist → **MusicSync**; the tracks arrive on
+      both phones and play in the built-in player.
+- [ ] **J5. Remove one.** **Remove** phone 2: its **Test connection** fails at once, phone 1 still works.
+      Add phone 2 again with a new QR code: it works again.
+- [ ] **J6. Restart and update.** `docker compose -f deploy/docker/docker-compose.yml up -d --build`
+      again (or a restart of the computer): both phones work without pairing, the password still signs in.
+- [ ] **J7. Backup and restore.** Make the backup from section 7 of the guide, remove the volume
+      (`docker compose -f deploy/docker/docker-compose.yml down -v`), start again and restore: both phones
+      and the password work.
+- [ ] **J8. Forgotten password.** The reset from section 9 of the guide prints a new setup code; a new
+      password can be set and both phones keep working.
+
 ## 6. Test Results
 
 Fill in after the test; keep the header and add your own rows below the example row. In `Notes`, write the number of the item that did not work and the error text.
@@ -365,6 +389,16 @@ One row per item. `Result`: OK / error / not tested (with the reason).
 | 2026-12-14 | PC, Windows 11 / phone, HyperOS | 1.3.0–1.3.1 | I1–I3 download, install, configuration and tools | OK | Fresh configuration: the server waited for a key, then the key was saved in the window and the tools downloaded by themselves |
 | 2026-12-14 | PC, Windows 11 | 1.3.1 | I4 restart and autostart | not tested | Not reported by the owner |
 | 2026-12-14 | phone, HyperOS | 1.3.1 | I5–I7 APK, connection, playlist | OK | The phone connected and a 49-track playlist downloaded |
+
+### J Results — Home Server and Two Phones
+
+One row per item. `Result`: OK / error / not tested (with the reason).
+
+| Date | Computer / phones | Release | Item | Result | Notes |
+|------|-------------------|---------|------|--------|-------|
+|      |                   |         | J1–J2 start and owner password | | |
+|      |                   |         | J3–J5 two phones, download, remove | | |
+|      |                   |         | J6–J8 update, backup, password reset | | |
 
 ## 7. Troubleshooting
 

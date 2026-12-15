@@ -48,13 +48,13 @@ Dalsza część tego pliku jest dla zaawansowanych: ręczna instalacja z paczki 
 ## Wymagania
 
 ### Serwer PC (`MusicSync.PcServer`)
-- **System:** Windows (paczka wydaniowa `PcServer-win-x64.zip` jest self-contained i nie wymaga osobnego .NET Runtime).
+- **System:** Windows (paczka wydaniowa `PcServer-win-x64.zip` jest self-contained i nie wymaga osobnego .NET Runtime) albo stale włączony komputer z Linuksem i Dockerem jako serwer domowy dla całej rodziny — zob. [`docs/HOME_SERVER.pl.md`](docs/HOME_SERVER.pl.md).
 - **Budowanie ze źródeł:** .NET SDK zgodny z [`global.json`](global.json) (`10.0.401`).
 - **Silnik 1 (`spotDl`, domyślny):**
   - [`spotdl`](https://github.com/spotDL/spotify-downloader), `yt-dlp` i `FFmpeg`. Na Windows serwer przy starcie sam pobiera brakujące narzędzia (`Tools:DownloadMissingOnStartup`, `spotdl.exe` bez Pythona) do folderu narzędzi: `tools/` obok programu albo `%LOCALAPPDATA%\MusicSync\tools`, gdy do folderu programu nie można pisać (instalacja w Program Files),
   - zamiast tego można użyć własnych: Python 3.10+ z `pip install spotdl` oraz `yt-dlp` i `FFmpeg` w `PATH` (lub `tools/yt-dlp.exe` i `tools/ffmpeg/bin/ffmpeg.exe`).
   - `GET /api/health` zgłasza `spotDlAvailable: true` tylko wtedy, gdy dostępne są wszystkie trzy narzędzia (`yt-dlp`, `ffmpeg`, `spotdl`).
-  - Serwer sam uruchamia `yt-dlp -U` i `pip install -U spotdl` raz na dobę (sekcja `Tools:AutoUpdate`, domyślnie 24 h, pierwsza próba 5 min po starcie). Automatyczna aktualizacja czeka na zakończenie zadań pobierania; wynik widać w logu i `GET /api/tools/update/status`.
+  - Na Windows serwer sam uruchamia `yt-dlp -U` i `pip install -U spotdl` raz na dobę (sekcja `Tools:AutoUpdate`, domyślnie 24 h, pierwsza próba 5 min po starcie). Automatyczna aktualizacja czeka na zakończenie zadań pobierania; wynik widać w logu i `GET /api/tools/update/status`.
 - **Silnik 2 (`spotifyDirect`, opcjonalny):**
   - lokalny klient oparty na `librespot` / Zotify (`SpotifyDirect:ExecutablePath`) i plik poświadczeń (`SpotifyDirect:CredentialsPath`).
 
@@ -180,7 +180,8 @@ Aplikacja na telefonie sama sprawdza najnowsze wydanie (**Ustawienia → Aktuali
 
 - [`docs/ARCHITECTURE.pl.md`](docs/ARCHITECTURE.pl.md) — architektura rozwiązania, przepływ danych, kontrakt REST + przykłady JSON, aktualizacja playlist (biblioteka `All` + `.m3u8`), wbudowany odtwarzacz (Media3, drzewo Android Auto, historia, wyjście dźwięku), dopisywanie nowego `IDownloadProvider`.
 - [`docs/SETUP_XIAOMI.pl.md`](docs/SETUP_XIAOMI.pl.md) — konfiguracja Xiaomi (Autostart, bateria **Bez ograniczeń**), sieć/Tailscale, bezpieczeństwo HTTP, playlisty `.m3u8` w odtwarzaczach (Poweramp, VLC, Musicolet), odtwarzanie w tle i Android Auto („Nieznane źródła”).
-- [`docs/TESTING_DEVICE.pl.md`](docs/TESTING_DEVICE.pl.md) — test na telefonie i w Android Auto: zapora Windows, Tailscale, checklisty (w tym aktualizacja playlist i wbudowany odtwarzacz) i tabele wyników.
+- [`docs/HOME_SERVER.pl.md`](docs/HOME_SERVER.pl.md) — serwer domowy w Dockerze: instalacja, hasło właściciela, parowanie kilku telefonów, aktualizacja, kopia `/data`, reset hasła.
+- [`docs/TESTING_DEVICE.pl.md`](docs/TESTING_DEVICE.pl.md) — test na telefonie i w Android Auto: zapora Windows, Tailscale, checklisty (w tym aktualizacja playlist, wbudowany odtwarzacz i serwer domowy z dwoma telefonami) i tabele wyników.
 - [`THIRD_PARTY_NOTICES.pl.md`](THIRD_PARTY_NOTICES.pl.md) i [`LICENSE`](LICENSE) — licencje bibliotek oraz narzędzi zewnętrznych.
 - [`SECURITY.md`](SECURITY.md) — zgłaszanie podatności oraz model zagrożeń i bezpieczeństwa *(po angielsku)*.
 - [`CONTRIBUTING.md`](CONTRIBUTING.md) — środowisko programistyczne, uruchamianie testów, konwencje językowe i pull requesty *(po angielsku)*.
