@@ -1,6 +1,10 @@
 # MusicSync Release: a v* tag builds the PC server installer (MusicSync-Server-Setup.exe), the portable ZIP
 # package for advanced users (PcServer-win-x64.zip, self-contained), and the signed Android app
 # (MusicSync.apk), then publishes them to GitHub Releases together with SHA256SUMS.txt.
+# It also builds the home server container image (linux/amd64) and pushes it to the GitHub Container
+# Registry as ghcr.io/<owner>/musicsync-server:<version> (and :latest for a stable release). The first push
+# creates the package as private: make it public once in the package settings so `docker pull` works
+# without logging in.
 #
 # ─── One-time Android signing setup (repository secrets) ────────────────────────────────────────
 # The signing keystore NEVER goes into the repository (.gitignore ignores *.keystore and *.jks).
@@ -240,9 +244,112 @@ jobs:
           path: dist/MusicSync.apk
           if-no-files-found: error
 
+  container:
+    name: Server container image (linux/amd64)
+    needs: version
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Build image
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          SOURCE: ${{ github.server_url }}/${{ github.repository }}
+        run: |
+          set -euo pipefail
+          docker build \
+            --build-arg VERSION="$VERSION" \
+            --label org.opencontainers.image.source="$SOURCE" \
+            --label org.opencontainers.image.version="$VERSION" \
+            --label org.opencontainers.image.revision="$GITHUB_SHA" \
+            --label org.opencontainers.image.licenses=MIT \
+            --label org.opencontainers.image.title=musicsync-server \
+            -t musicsync-server:ci .
+
+      - name: Smoke test (health, first-start key, tools, restart keeps /data)
+        shell: bash
+        run: sh deploy/docker/smoke-test.sh musicsync-server:ci 5299
+
+      - name: Version inside the image matches the tag
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          id=$(docker run -d -p 127.0.0.1:5298:5222 musicsync-server:ci)
+          trap 'docker rm -f "$id" >/dev/null' EXIT
+          for _ in $(seq 1 60); do
+            if health=$(curl -fsS http://127.0.0.1:5298/api/health 2>/dev/null); then break; fi
+            sleep 2
+          done
+          echo "$health"
+          reported=$(echo "$health" | jq -r .serverVersion)
+          if [[ "$reported" != "$VERSION" ]]; then
+            echo "::error::The image reports version '$reported', the tag says '$VERSION'."
+            exit 1
+          fi
+
+      - name: Save image for the publish job
+        shell: bash
+        run: docker save musicsync-server:ci | gzip > "$RUNNER_TEMP/musicsync-server.tar.gz"
+
+      - uses: actions/upload-artifact@v7
+        with:
+          name: container-image
+          path: ${{ runner.temp }}/musicsync-server.tar.gz
+          retention-days: 1
+          if-no-files-found: error
+
+  container-publish:
+    name: Push container image to GHCR
+    # Only after every other build succeeded, so no image is published for a failed release.
+    needs: [version, server, android, container]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+    outputs:
+      image: ${{ steps.push.outputs.image }}
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: container-image
+          path: ${{ runner.temp }}
+
+      - name: Log in to GHCR
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: echo "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+
+      - name: Tag and push
+        id: push
+        shell: bash
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          set -euo pipefail
+          gunzip -c "$RUNNER_TEMP/musicsync-server.tar.gz" | docker load
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/musicsync-server"
+          docker tag musicsync-server:ci "$image:$VERSION"
+          docker push "$image:$VERSION"
+          # A pre-release (v1.2.0-rc1) never moves :latest.
+          if [[ "$PRERELEASE" != "true" ]]; then
+            docker tag musicsync-server:ci "$image:latest"
+            docker push "$image:latest"
+          fi
+          echo "image=$image:$VERSION" >> "$GITHUB_OUTPUT"
+
+      - name: Log out
+        if: always()
+        shell: bash
+        run: docker logout ghcr.io
+
   release:
     name: GitHub Release
-    needs: [version, server, android]
+    needs: [version, server, android, container-publish]
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -263,9 +370,14 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TAG: ${{ github.ref_name }}
           PRERELEASE: ${{ needs.version.outputs.prerelease }}
+          IMAGE: ${{ needs.container-publish.outputs.image }}
         run: |
           set -euo pipefail
-          flags=(--repo "$GITHUB_REPOSITORY" --title "MusicSync $TAG" --generate-notes --verify-tag)
+          notes=$(printf '%s\n\n%s\n\n%s\n' \
+            "**Home server (Docker):** \`docker pull $IMAGE\`" \
+            "Image page: https://github.com/$GITHUB_REPOSITORY/pkgs/container/musicsync-server" \
+            "Setup: deploy/docker/docker-compose.yml in this release's source.")
+          flags=(--repo "$GITHUB_REPOSITORY" --title "MusicSync $TAG" --notes "$notes" --generate-notes --verify-tag)
           if [[ "$PRERELEASE" == "true" ]]; then flags+=(--prerelease); fi
           gh release create "$TAG" \
             dist/MusicSync-Server-Setup.exe dist/PcServer-win-x64.zip dist/MusicSync.apk dist/SHA256SUMS.txt \
