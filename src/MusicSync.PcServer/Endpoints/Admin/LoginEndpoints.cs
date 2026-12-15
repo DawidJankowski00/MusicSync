@@ -4,6 +4,7 @@ using System.Text;
 using Microsoft.AspNetCore.Antiforgery;
 using MusicSync.PcServer.Auth;
 using MusicSync.PcServer.Resources;
+using AdminTexts = MusicSync.PcServer.Resources.AdminTexts;
 
 namespace MusicSync.PcServer.Endpoints.Admin;
 
@@ -121,7 +122,7 @@ public static class LoginEndpoints
     }
 
     /// <summary>The posted form when its anti-forgery token is valid, else null.</summary>
-    private static async Task<IFormCollection?> FormAsync(HttpContext context, IAntiforgery antiforgery)
+    internal static async Task<IFormCollection?> FormAsync(HttpContext context, IAntiforgery antiforgery)
     {
         if (!context.Request.HasFormContentType)
         {
@@ -185,16 +186,17 @@ public static class LoginEndpoints
         $"""
         <h1>{E(ServerMessages.AdminTitle)}</h1>
         <p>{E(ServerMessages.AdminSignedIn)}</p>
+        <p><a href="{AdminAuth.PathPrefix}/devices">{E(AdminTexts.DevicesLink)}</a></p>
         <form method="post" action="{AdminAuth.PathPrefix}/logout">
           %%CSRF%%
           <button>{E(ServerMessages.AdminLogoutButton)}</button>
         </form>
         """;
 
-    private static string Message(string? message) =>
+    internal static string Message(string? message) =>
         message is null ? string.Empty : $"""<p class="error" role="alert">{E(message)}</p>""";
 
-    private static IResult Page(HttpContext context, IAntiforgery antiforgery, string body, int status)
+    internal static IResult Page(HttpContext context, IAntiforgery antiforgery, string body, int status)
     {
         var tokens = antiforgery.GetAndStoreTokens(context);
         var csrf = $"""<input type="hidden" name="{E(tokens.FormFieldName)}" value="{E(tokens.RequestToken ?? string.Empty)}">""";
@@ -209,7 +211,11 @@ public static class LoginEndpoints
             <style>
             body{font-family:system-ui,sans-serif;max-width:28rem;margin:2rem auto;padding:0 1rem;line-height:1.5}
             label{display:block;margin:.75rem 0}input{display:block;width:100%;padding:.5rem;margin-top:.25rem;box-sizing:border-box}
-            button{padding:.5rem 1rem;margin-top:.5rem}.error{color:#b00020}
+            button{padding:.5rem 1rem;margin-top:.5rem}.error{color:#b00020}.ok{color:#1b5e20}
+            .device{border:1px solid #ccc;border-radius:.5rem;padding:.75rem;margin:.75rem 0}.muted{color:#666;font-size:.9rem}
+            .inline{display:flex;gap:.5rem;align-items:flex-end}.inline label{flex:1;margin:0}.inline button{margin:0}
+            .qr svg{width:100%;max-width:18rem;height:auto;display:block;margin:1rem auto;background:#fff}
+            code{word-break:break-all;font-size:1.1rem}
             </style>
             </head>
             <body>
@@ -226,5 +232,5 @@ public static class LoginEndpoints
         return Results.Content(html, "text/html; charset=utf-8", Encoding.UTF8, status);
     }
 
-    private static string E(string value) => WebUtility.HtmlEncode(value);
+    internal static string E(string value) => WebUtility.HtmlEncode(value);
 }

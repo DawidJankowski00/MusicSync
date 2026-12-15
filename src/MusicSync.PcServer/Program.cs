@@ -198,6 +198,7 @@ public partial class Program
         app.MapToolsEndpoints();
         app.MapPlaylistsEndpoints();
         app.MapAdminLoginEndpoints();
+        app.MapAdminDevicesEndpoints();
 
         return app;
     }
