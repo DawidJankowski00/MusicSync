@@ -58,16 +58,33 @@ public static class SettingsEndpoints
 
     public static IServiceCollection AddAdminSettings(this IServiceCollection services, IConfiguration configuration, string configDirectory)
     {
-        services.AddSingleton(sp => new AdminSettingsContext(
-            new ServerSettingsStore(configuration[$"{ServerOptions.SectionName}:SettingsFile"] is { Length: > 0 } file
+        services.AddSingleton(sp =>
+        {
+            // Read when first used: test hosts add their configuration after the services are registered.
+            var settingsFile = configuration[$"{ServerOptions.SectionName}:SettingsFile"] is { Length: > 0 } file
                 ? file
-                : ServerPaths.GetUserSettingsFilePath(configDirectory)),
-            configuration,
-            ServerPaths.FindLocalOverrideSettingsFile(
-                sp.GetRequiredService<IWebHostEnvironment>().ContentRootPath,
-                AppContext.BaseDirectory)));
+                : ServerPaths.GetUserSettingsFilePath(configDirectory);
+            return new AdminSettingsContext(
+                new ServerSettingsStore(settingsFile),
+                configuration,
+                OverridingFile(
+                    settingsFile,
+                    ServerPaths.FindLocalOverrideSettingsFile(
+                        sp.GetRequiredService<IWebHostEnvironment>().ContentRootPath,
+                        AppContext.BaseDirectory)));
+        });
         return services;
     }
+
+    /// <summary>The file next to the program, unless it is the edited file itself (config folder = program folder).</summary>
+    public static string? OverridingFile(string settingsFile, string? candidate) =>
+        candidate is not null
+        && !string.Equals(
+            System.IO.Path.GetFullPath(candidate),
+            System.IO.Path.GetFullPath(settingsFile),
+            OperatingSystem.IsWindows() ? StringComparison.OrdinalIgnoreCase : StringComparison.Ordinal)
+            ? candidate
+            : null;
 
     public static IEndpointRouteBuilder MapAdminStatusAndSettingsEndpoints(this IEndpointRouteBuilder app)
     {
@@ -112,8 +129,8 @@ public static class SettingsEndpoints
             var changed = port != current.Port || discovery != current.Discovery.Enabled;
             if (changed)
             {
-                // Load right before saving and keep the key and the discovery port: only the fields of this form change.
-                settings.Store.Save(current with { Port = port, Discovery = current.Discovery with { Enabled = discovery } });
+                // Only the fields of this form: the key and the discovery port stay as they are (or absent).
+                settings.Store.SavePortAndDiscovery(portFromEnvironment ? null : port, discovery);
             }
 
             if (OperatingSystem.IsWindows())
@@ -167,7 +184,7 @@ public static class SettingsEndpoints
             toolsAutoUpdate = settings.Store.LoadToolsAutoUpdate() ?? autoUpdate.Enabled;
             appAutoCheck = settings.Store.LoadUpdateSettings().AutoCheck;
         }
-        catch (InvalidDataException ex)
+        catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
             return Page(context, antiforgery, $"<h1>{E(AdminSettingsTexts.Get("SettingsTitle"))}</h1>{Message(AdminSettingsTexts.Format("SaveFailed", ex.Message))}", StatusCodes.Status500InternalServerError);
         }

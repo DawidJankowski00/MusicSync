@@ -94,6 +94,37 @@ public sealed partial class SettingsTests : IDisposable
         Assert.Contains(AdminSettingsTexts.Get("RestartPending"), (await GetAsync(client, StatusEndpoints.Path)).Html, StringComparison.Ordinal);
     }
 
+    [Fact]
+    public async Task Saving_never_writes_a_key_or_the_discovery_port_the_file_did_not_have()
+    {
+        // The key comes from elsewhere (e.g. Server__ApiKey in a container); an empty one in this file would hide it.
+        File.WriteAllText(SettingsFile, """{ "Tools": { "SearchPath": true } }""");
+        using var factory = CreateFactory();
+        using var client = await SignedInClientAsync(factory);
+        var token = (await GetAsync(client, SettingsEndpoints.Path)).Token;
+
+        using var save = await PostAsync(client, SettingsEndpoints.Path, token, ("port", "6000"));
+
+        Assert.Equal(HttpStatusCode.OK, save.StatusCode);
+        var server = JsonNode.Parse(File.ReadAllText(SettingsFile))!["Server"]!.AsObject();
+        Assert.False(server.ContainsKey("ApiKey"), server.ToJsonString());
+        Assert.Equal(6000, server["Port"]!.GetValue<int>());
+        var discovery = server["Discovery"]!.AsObject();
+        Assert.False(discovery["Enabled"]!.GetValue<bool>());
+        Assert.False(discovery.ContainsKey("Port"), discovery.ToJsonString());
+    }
+
+    [Fact]
+    public void The_edited_file_itself_is_not_reported_as_overriding_it()
+    {
+        var other = Path.Combine(_tempDir, "program", ServerPaths.LocalSettingsFileName);
+
+        Assert.Null(SettingsEndpoints.OverridingFile(SettingsFile, SettingsFile));
+        Assert.Null(SettingsEndpoints.OverridingFile(SettingsFile, Path.Combine(_tempDir, ".", ServerPaths.LocalSettingsFileName)));
+        Assert.Null(SettingsEndpoints.OverridingFile(SettingsFile, null));
+        Assert.Equal(other, SettingsEndpoints.OverridingFile(SettingsFile, other));
+    }
+
     [Theory]
     [InlineData("0")]
     [InlineData("65536")]

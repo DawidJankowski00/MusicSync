@@ -135,4 +135,7 @@
   <data name="NotApplicable" xml:space="preserve">
     <value>The download engine and audio format are chosen on each phone for every download, so they are not server settings.</value>
   </data>
+  <data name="ToolsTimeout" xml:space="preserve">
+    <value>The tools did not answer in time; try again.</value>
+  </data>
 </root>

@@ -176,6 +176,30 @@ public sealed class ServerSettingsStore
         WriteAtomically(root);
     }
 
+    /// <summary>
+    /// Writes only <c>Server:Port</c> (skipped when <paramref name="port"/> is null, e.g. the environment sets it)
+    /// and <c>Server:Discovery:Enabled</c>. The key and the discovery port are never written, so a key given
+    /// elsewhere (<c>Server__ApiKey</c>) is not hidden by an empty one in this file.
+    /// </summary>
+    public void SavePortAndDiscovery(int? port, bool discoveryEnabled)
+    {
+        if (port is { } value)
+        {
+            ValidatePort(value, "Port");
+        }
+
+        var root = LoadExistingRootForUpdate();
+        var server = GetOrCreateChildObjectIgnoreCase(root, "Server");
+        if (port is { } newPort)
+        {
+            SetPropertyIgnoreCase(server, "Port", JsonValue.Create(newPort));
+        }
+
+        var discovery = GetOrCreateChildObjectIgnoreCase(server, "Discovery");
+        SetPropertyIgnoreCase(discovery, "Enabled", JsonValue.Create(discoveryEnabled));
+        WriteAtomically(root);
+    }
+
     /// <summary><c>Tools:AutoUpdate:Enabled</c> from the file, or null when it is not set there (the default applies).</summary>
     public bool? LoadToolsAutoUpdate()
     {

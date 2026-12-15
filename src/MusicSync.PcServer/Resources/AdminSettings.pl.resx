@@ -135,4 +135,7 @@
   <data name="NotApplicable" xml:space="preserve">
     <value>Silnik pobierania i format dźwięku wybiera się na telefonie przy każdym pobieraniu, więc nie są ustawieniami serwera.</value>
   </data>
+  <data name="ToolsTimeout" xml:space="preserve">
+    <value>Narzędzia nie odpowiedziały na czas; spróbuj ponownie.</value>
+  </data>
 </root>

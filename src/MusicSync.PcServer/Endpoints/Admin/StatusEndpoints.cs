@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Antiforgery;
 using Microsoft.Extensions.Options;
 using MusicSync.PcServer.Auth;
 using MusicSync.PcServer.Endpoints.Health;
+using MusicSync.PcServer.Providers;
 using MusicSync.PcServer.Services;
 using MusicSync.Shared;
 using static MusicSync.PcServer.Endpoints.Admin.LoginEndpoints;
@@ -21,7 +22,8 @@ public static class StatusEndpoints
     internal static async Task<IResult> ShowAsync(
         HttpContext context,
         ToolBootstrapper tools,
-        IEngineAvailabilityProbe engines,
+        IOptions<ServerOptions> serverOptions,
+        SpotifyDirectAvailability spotifyDirectAvailability,
         ToolUpdateService updates,
         JobStateStore jobs,
         AdminSettingsContext settings,
@@ -33,14 +35,27 @@ public static class StatusEndpoints
             return Results.Redirect(AdminAuth.PathPrefix);
         }
 
-        var report = await tools.DetectAsync(context.RequestAborted);
-        var availability = await engines.GetAsync(context.RequestAborted);
-        var toolLines = string.Concat(new[] { report.SpotDl, report.YtDlp, report.Ffmpeg }.Select(tool =>
+        // One check with the same time limit as /api/health: a hung tool must not hang the page.
+        using var timeout = CancellationTokenSource.CreateLinkedTokenSource(context.RequestAborted);
+        timeout.CancelAfter(TimeSpan.FromSeconds(serverOptions.Value.EngineProbeTimeoutSeconds));
+        ToolBootstrapReport? report;
+        try
+        {
+            report = await tools.DetectAsync(timeout.Token);
+        }
+        catch (OperationCanceledException) when (!context.RequestAborted.IsCancellationRequested)
+        {
+            report = null;
+        }
+
+        var toolLines = report is null
+            ? $"<li>{E(AdminSettingsTexts.Get("ToolsTimeout"))}</li>"
+            : string.Concat(new[] { report.SpotDl, report.YtDlp, report.Ffmpeg }.Select(tool =>
             $"<li>{E(tool.IsAvailable
                 ? AdminSettingsTexts.Format("ToolAvailable", tool.Name, FirstLine(tool.Version) ?? AdminSettingsTexts.Get("ToolUnknownVersion"))
                 : AdminSettingsTexts.Format("ToolMissing", tool.Name))}</li>"));
         var spotifyDirect = AdminSettingsTexts.Format(
-            "SpotifyDirect", AdminSettingsTexts.Get(availability.SpotifyDirect ? "Available" : "Unavailable"));
+            "SpotifyDirect", AdminSettingsTexts.Get(spotifyDirectAvailability.IsAvailable() ? "Available" : "Unavailable"));
 
         var all = jobs.ListAll();
         var running = all.Where(j => j.Status == JobStatus.Running).ToList();
