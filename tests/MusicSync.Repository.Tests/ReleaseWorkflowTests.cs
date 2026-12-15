@@ -154,8 +154,10 @@ public sealed partial class ReleaseWorkflowTests
         Assert.Contains("ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/musicsync-server", publish);
         Assert.Matches(LatestOnlyForStableRegex(), publish);
 
-        // packages: write is granted to this one job only.
-        Assert.Single(Lines, line => line.Trim() == "packages: write");
+        // Any packages permission is granted to this one job only, never to the whole workflow.
+        var packageGrants = Lines.Where(line => line.TrimStart().StartsWith("packages:", StringComparison.Ordinal)).ToList();
+        Assert.Single(packageGrants);
+        Assert.Equal("contents: read", Block("permissions:").Trim());
 
         var release = JobBlock("release");
         Assert.Contains("IMAGE: ${{ needs.container-publish.outputs.image }}", release);
