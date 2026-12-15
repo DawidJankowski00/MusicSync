@@ -11,6 +11,11 @@
     <ProjectReference Include="..\MusicSync.Shared\MusicSync.Shared.csproj" />
   </ItemGroup>
 
+  <ItemGroup>
+    <!-- Pairing QR code on the web configuration page (same library as the Windows tray app). -->
+    <PackageReference Include="QRCoder" Version="1.6.0" />
+  </ItemGroup>
+
   <!-- Resources/ServerMessages.resx gets a strongly typed class MusicSync.PcServer.Resources.ServerMessages. -->
   <ItemGroup>
     <EmbeddedResource Update="Resources\ServerMessages.resx">
@@ -19,6 +24,14 @@
       <StronglyTypedNamespace>MusicSync.PcServer.Resources</StronglyTypedNamespace>
       <StronglyTypedClassName>ServerMessages</StronglyTypedClassName>
       <StronglyTypedFileName>$(IntermediateOutputPath)ServerMessages.Designer.cs</StronglyTypedFileName>
+      <PublicClass>true</PublicClass>
+    </EmbeddedResource>
+    <EmbeddedResource Update="Resources\AdminTexts.resx">
+      <Generator>MSBuild:Compile</Generator>
+      <StronglyTypedLanguage>CSharp</StronglyTypedLanguage>
+      <StronglyTypedNamespace>MusicSync.PcServer.Resources</StronglyTypedNamespace>
+      <StronglyTypedClassName>AdminTexts</StronglyTypedClassName>
+      <StronglyTypedFileName>$(IntermediateOutputPath)AdminTexts.Designer.cs</StronglyTypedFileName>
       <PublicClass>true</PublicClass>
     </EmbeddedResource>
   </ItemGroup>

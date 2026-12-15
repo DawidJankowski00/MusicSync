@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="DevicesLink" xml:space="preserve">
+    <value>Paired phones</value>
+  </data>
+  <data name="DevicesTitle" xml:space="preserve">
+    <value>Paired phones</value>
+  </data>
+  <data name="DevicesIntro" xml:space="preserve">
+    <value>Every phone has its own key. Removing a phone stops it at once; the others keep working.</value>
+  </data>
+  <data name="PairedOn" xml:space="preserve">
+    <value>Paired {0}</value>
+  </data>
+  <data name="LastSeen" xml:space="preserve">
+    <value>Last connected {0}</value>
+  </data>
+  <data name="NeverSeen" xml:space="preserve">
+    <value>Not connected yet</value>
+  </data>
+  <data name="PrimaryNote" xml:space="preserve">
+    <value>Uses the server key from the server configuration (Windows app or appsettings). Change that key there.</value>
+  </data>
+  <data name="NameLabel" xml:space="preserve">
+    <value>Name</value>
+  </data>
+  <data name="RenameButton" xml:space="preserve">
+    <value>Rename</value>
+  </data>
+  <data name="RemoveButton" xml:space="preserve">
+    <value>Remove</value>
+  </data>
+  <data name="RemoveTitle" xml:space="preserve">
+    <value>Remove {0}?</value>
+  </data>
+  <data name="RemoveText" xml:space="preserve">
+    <value>The phone stops syncing at once. To use it again, add it again and scan a new QR code.</value>
+  </data>
+  <data name="RemoveConfirmButton" xml:space="preserve">
+    <value>Remove the phone</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="AddTitle" xml:space="preserve">
+    <value>Add a phone</value>
+  </data>
+  <data name="NewNameLabel" xml:space="preserve">
+    <value>Phone name (e.g. Mum's phone)</value>
+  </data>
+  <data name="ServerAddressLabel" xml:space="preserve">
+    <value>Server address for the phone</value>
+  </data>
+  <data name="ServerAddressHint" xml:space="preserve">
+    <value>This server's address in your home network, e.g. http://192.168.1.20:5222. In a container use the address of the host computer, not of the container.</value>
+  </data>
+  <data name="AddButton" xml:space="preserve">
+    <value>Add and show the QR code</value>
+  </data>
+  <data name="PairTitle" xml:space="preserve">
+    <value>Pair {0}</value>
+  </data>
+  <data name="PairInstructions" xml:space="preserve">
+    <value>On the phone open MusicSync, go to Settings and tap Scan QR code.</value>
+  </data>
+  <data name="KeyLabel" xml:space="preserve">
+    <value>Or enter by hand: address {0} and key</value>
+  </data>
+  <data name="ShownOnce" xml:space="preserve">
+    <value>The QR code and key are shown only now. If you lose them, remove this phone and add it again.</value>
+  </data>
+  <data name="DoneButton" xml:space="preserve">
+    <value>Done</value>
+  </data>
+  <data name="BackLink" xml:space="preserve">
+    <value>Back</value>
+  </data>
+  <data name="Removed" xml:space="preserve">
+    <value>{0} was removed.</value>
+  </data>
+  <data name="Renamed" xml:space="preserve">
+    <value>The name was changed.</value>
+  </data>
+  <data name="NotFound" xml:space="preserve">
+    <value>That phone is not on the list any more.</value>
+  </data>
+  <data name="NameRequired" xml:space="preserve">
+    <value>Enter a name.</value>
+  </data>
+  <data name="InvalidAddress" xml:space="preserve">
+    <value>Enter an http address with a home network IPv4 address (10.x, 172.16–31.x, 192.168.x or Tailscale 100.64–127.x) and a port, without a path, e.g. http://192.168.1.20:5222.</value>
+  </data>
+</root>

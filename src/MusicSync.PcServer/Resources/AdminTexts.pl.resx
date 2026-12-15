@@ -1,0 +1,105 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype">
+    <value>text/microsoft-resx</value>
+  </resheader>
+  <resheader name="version">
+    <value>2.0</value>
+  </resheader>
+  <resheader name="reader">
+    <value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <resheader name="writer">
+    <value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value>
+  </resheader>
+  <data name="DevicesLink" xml:space="preserve">
+    <value>Sparowane telefony</value>
+  </data>
+  <data name="DevicesTitle" xml:space="preserve">
+    <value>Sparowane telefony</value>
+  </data>
+  <data name="DevicesIntro" xml:space="preserve">
+    <value>Każdy telefon ma własny klucz. Usunięcie telefonu od razu go odłącza; pozostałe działają dalej.</value>
+  </data>
+  <data name="PairedOn" xml:space="preserve">
+    <value>Sparowany {0}</value>
+  </data>
+  <data name="LastSeen" xml:space="preserve">
+    <value>Ostatnio połączony {0}</value>
+  </data>
+  <data name="NeverSeen" xml:space="preserve">
+    <value>Jeszcze się nie połączył</value>
+  </data>
+  <data name="PrimaryNote" xml:space="preserve">
+    <value>Używa klucza serwera z konfiguracji serwera (aplikacja Windows lub appsettings). Ten klucz zmienia się tam.</value>
+  </data>
+  <data name="NameLabel" xml:space="preserve">
+    <value>Nazwa</value>
+  </data>
+  <data name="RenameButton" xml:space="preserve">
+    <value>Zmień nazwę</value>
+  </data>
+  <data name="RemoveButton" xml:space="preserve">
+    <value>Usuń</value>
+  </data>
+  <data name="RemoveTitle" xml:space="preserve">
+    <value>Usunąć {0}?</value>
+  </data>
+  <data name="RemoveText" xml:space="preserve">
+    <value>Telefon od razu przestanie synchronizować. Żeby znów go używać, dodaj go ponownie i zeskanuj nowy kod QR.</value>
+  </data>
+  <data name="RemoveConfirmButton" xml:space="preserve">
+    <value>Usuń telefon</value>
+  </data>
+  <data name="Cancel" xml:space="preserve">
+    <value>Anuluj</value>
+  </data>
+  <data name="AddTitle" xml:space="preserve">
+    <value>Dodaj telefon</value>
+  </data>
+  <data name="NewNameLabel" xml:space="preserve">
+    <value>Nazwa telefonu (np. Telefon mamy)</value>
+  </data>
+  <data name="ServerAddressLabel" xml:space="preserve">
+    <value>Adres serwera dla telefonu</value>
+  </data>
+  <data name="ServerAddressHint" xml:space="preserve">
+    <value>Adres tego serwera w sieci domowej, np. http://192.168.1.20:5222. W kontenerze podaj adres komputera, a nie kontenera.</value>
+  </data>
+  <data name="AddButton" xml:space="preserve">
+    <value>Dodaj i pokaż kod QR</value>
+  </data>
+  <data name="PairTitle" xml:space="preserve">
+    <value>Sparuj: {0}</value>
+  </data>
+  <data name="PairInstructions" xml:space="preserve">
+    <value>Na telefonie otwórz MusicSync, przejdź do Ustawień i dotknij Skanuj kod QR.</value>
+  </data>
+  <data name="KeyLabel" xml:space="preserve">
+    <value>Albo wpisz ręcznie: adres {0} i klucz</value>
+  </data>
+  <data name="ShownOnce" xml:space="preserve">
+    <value>Kod QR i klucz są widoczne tylko teraz. Jeśli je zgubisz, usuń ten telefon i dodaj go ponownie.</value>
+  </data>
+  <data name="DoneButton" xml:space="preserve">
+    <value>Gotowe</value>
+  </data>
+  <data name="BackLink" xml:space="preserve">
+    <value>Wróć</value>
+  </data>
+  <data name="Removed" xml:space="preserve">
+    <value>Usunięto: {0}.</value>
+  </data>
+  <data name="Renamed" xml:space="preserve">
+    <value>Nazwa została zmieniona.</value>
+  </data>
+  <data name="NotFound" xml:space="preserve">
+    <value>Tego telefonu nie ma już na liście.</value>
+  </data>
+  <data name="NameRequired" xml:space="preserve">
+    <value>Wpisz nazwę.</value>
+  </data>
+  <data name="InvalidAddress" xml:space="preserve">
+    <value>Wpisz adres http z adresem IPv4 sieci domowej (10.x, 172.16–31.x, 192.168.x albo Tailscale 100.64–127.x) i portem, bez ścieżki, np. http://192.168.1.20:5222.</value>
+  </data>
+</root>
