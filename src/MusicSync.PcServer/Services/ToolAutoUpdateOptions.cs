@@ -5,7 +5,8 @@ namespace MusicSync.PcServer.Services;
 
 /// <summary>
 /// Settings of the automatic CLI tools update (section <c>Tools:AutoUpdate</c>).
-/// On by default, once a day, the first attempt 5 minutes after the server starts.
+/// Once a day, the first attempt 5 minutes after the server starts; on by default only on Windows.
+/// The shipped <c>appsettings.json</c> must not set <c>Enabled</c>, or it would override that default.
 /// </summary>
 public sealed class ToolAutoUpdateOptions
 {
@@ -32,12 +33,17 @@ public sealed class ToolAutoUpdateOptions
 /// <summary>Registers the schedule options together with the validation run when the host starts.</summary>
 public static class ToolAutoUpdateOptionsRegistration
 {
+    /// <param name="isWindows">The operating system check; tests replace it to see both systems' defaults.</param>
     public static IServiceCollection AddToolAutoUpdateOptions(
         this IServiceCollection services,
-        IConfiguration configuration)
+        IConfiguration configuration,
+        Func<bool>? isWindows = null)
     {
+        isWindows ??= OperatingSystem.IsWindows;
         services
             .AddOptions<ToolAutoUpdateOptions>()
+            // The system default first; any Tools:AutoUpdate:Enabled the owner sets (file or environment) wins.
+            .Configure(o => o.Enabled = isWindows())
             .Bind(configuration.GetSection(ToolAutoUpdateOptions.SectionName))
             .Validate(
                 o => double.IsFinite(o.IntervalMinutes) && o.IntervalMinutes > 0,

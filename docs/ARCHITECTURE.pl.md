@@ -249,7 +249,6 @@ Konfiguracja w `appsettings.json` (można nadpisać w `appsettings.Local.json`):
 {
   "Tools": {
     "AutoUpdate": {
-      "Enabled": true,
       "IntervalMinutes": 1440,
       "StartupDelayMinutes": 5
     }
@@ -257,7 +256,7 @@ Konfiguracja w `appsettings.json` (można nadpisać w `appsettings.Local.json`):
 }
 ```
 
-`IntervalMinutes` musi być liczbą dodatnią, a `StartupDelayMinutes` nieujemną; złe wartości zatrzymują start serwera (`OptionsValidationException`). `Enabled: false` wyłącza tylko harmonogram — ręczne `POST /api/tools/update` dalej działa.
+`IntervalMinutes` musi być liczbą dodatnią, a `StartupDelayMinutes` nieujemną; złe wartości zatrzymują start serwera (`OptionsValidationException`). `Enabled` nie jest tam ustawione: harmonogram jest domyślnie włączony na Windows i wyłączony na Linuksie, gdzie narzędzia pochodzą z systemu albo obrazu kontenera. `Tools:AutoUpdate:Enabled` w `appsettings.Local.json` albo w środowisku (`Tools__AutoUpdate__Enabled`) to zmienia; `false` wyłącza tylko harmonogram — ręczne `POST /api/tools/update` dalej działa.
 
 ### `GET /api/playlists/snapshot`
 

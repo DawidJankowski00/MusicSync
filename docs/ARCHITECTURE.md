@@ -249,7 +249,6 @@ Configuration in `appsettings.json` (can be overridden in `appsettings.Local.jso
 {
   "Tools": {
     "AutoUpdate": {
-      "Enabled": true,
       "IntervalMinutes": 1440,
       "StartupDelayMinutes": 5
     }
@@ -257,7 +256,7 @@ Configuration in `appsettings.json` (can be overridden in `appsettings.Local.jso
 }
 ```
 
-`IntervalMinutes` must be positive and `StartupDelayMinutes` must not be negative; wrong values stop the server at startup (`OptionsValidationException`). `Enabled: false` turns off only the schedule — a manual `POST /api/tools/update` still works.
+`IntervalMinutes` must be positive and `StartupDelayMinutes` must not be negative; wrong values stop the server at startup (`OptionsValidationException`). `Enabled` is not set there: the schedule is on by default on Windows and off on Linux, where the tools come from the system or the container image. `Tools:AutoUpdate:Enabled` in `appsettings.Local.json` or the environment (`Tools__AutoUpdate__Enabled`) overrides that; `false` turns off only the schedule — a manual `POST /api/tools/update` still works.
 
 ### `GET /api/playlists/snapshot`
 
