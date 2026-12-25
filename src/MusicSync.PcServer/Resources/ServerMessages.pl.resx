@@ -72,6 +72,15 @@
   <data name="SpotifyDirectFinished" xml:space="preserve">
     <value>Pobieranie Spotify Direct zakończone.</value>
   </data>
+  <data name="SpotifyDirectReadingFullList" xml:space="preserve">
+    <value>Playlista może mieć więcej niż {0} utworów; odczytuję pełną listę. To może potrwać kilka minut.</value>
+  </data>
+  <data name="SpotifyDirectListIncomplete" xml:space="preserve">
+    <value>Zamówiono tylko pierwsze {0} utworów playlisty, bo nie udało się odczytać reszty listy: {1}</value>
+  </data>
+  <data name="SpotifyDirectNoListReader" xml:space="preserve">
+    <value>odczyt playlist jest niedostępny</value>
+  </data>
   <data name="SpotifyDirectExitCode" xml:space="preserve">
     <value>Proces Spotify Direct zakończył się kodem {0}.</value>
   </data>

@@ -528,6 +528,150 @@ public sealed class SpotifyDirectProviderTests : IDisposable
             album);
     }
 
+    [Fact]
+    public async Task A_playlist_longer_than_the_embed_page_is_downloaded_whole()
+    {
+        var all = CreateTrackIds(130);
+        var reader = new FakePlaylistReader(all);
+
+        var (result, urls) = await RunPlaylistAsync(all[..100], reader);
+
+        Assert.Equal(DownloadOutcome.Completed, result.Outcome);
+        Assert.Equal(130, result.TotalFiles);
+        Assert.Equal(all.Select(id => $"https://open.spotify.com/track/{id}"), urls);
+        Assert.Equal([PlaylistUrl], reader.Requests);
+    }
+
+    [Fact]
+    public async Task A_playlist_of_exactly_one_hundred_tracks_completes()
+    {
+        var all = CreateTrackIds(100);
+
+        var (result, urls) = await RunPlaylistAsync(all, new FakePlaylistReader(all));
+
+        Assert.Equal(DownloadOutcome.Completed, result.Outcome);
+        Assert.Equal(100, urls.Count);
+    }
+
+    [Theory]
+    [InlineData("en", true, "Only the first 100 tracks of the playlist were ordered, because the rest of the list could not be read: Spotify is throttling.")]
+    [InlineData("pl", true, "Zamówiono tylko pierwsze 100 utworów playlisty, bo nie udało się odczytać reszty listy: Spotify is throttling.")]
+    [InlineData("en", false, "Only the first 100 tracks of the playlist were ordered, because the rest of the list could not be read: reading playlists is not available")]
+    public async Task A_playlist_whose_full_list_cannot_be_read_never_ends_as_completed(string language, bool hasReader, string expected)
+    {
+        using var culture = MusicSync.PcServer.Localization.ServerCulture.Use(System.Globalization.CultureInfo.GetCultureInfo(language));
+
+        var (result, urls) = await RunPlaylistAsync(CreateTrackIds(100), hasReader ? new FakePlaylistReader(null) : null);
+
+        Assert.Equal(DownloadOutcome.PartiallyCompleted, result.Outcome);
+        Assert.Equal(expected, result.LastMessage);
+        Assert.Equal(100, urls.Count);
+    }
+
+    [Fact]
+    public async Task An_empty_full_list_does_not_make_the_first_hundred_complete()
+    {
+        var (result, urls) = await RunPlaylistAsync(CreateTrackIds(100), new FakePlaylistReader([]));
+
+        Assert.Equal(DownloadOutcome.PartiallyCompleted, result.Outcome);
+        Assert.Equal(100, urls.Count);
+    }
+
+    [Fact]
+    public async Task The_registered_provider_uses_the_playlist_reader_of_the_server()
+    {
+        var all = CreateTrackIds(101);
+        var configured = CreateConfiguredOptions().Options;
+        using var httpClient = new HttpClient(new StubHttpMessageHandler(_ => BuildEmbedHtmlResponse(all[..100])));
+        var runner = new RecordingStreamingProcessRunner();
+        var services = new ServiceCollection();
+        services.AddLogging();
+        services.AddSpotifyDirect(new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string, string?>
+            {
+                ["SpotifyDirect:ExecutablePath"] = configured.ExecutablePath,
+                ["SpotifyDirect:CredentialsPath"] = configured.CredentialsPath,
+                ["SpotifyDirect:SearchPath"] = "false",
+                ["SpotifyDirect:MinDelaySeconds"] = "0",
+                ["SpotifyDirect:MaxDelaySeconds"] = "0"
+            })
+            .Build());
+        services.Replace(ServiceDescriptor.Singleton<IStreamingProcessRunner>(runner));
+        services.Replace(ServiceDescriptor.Singleton<ISpotifyTrackListResolver>(new SpotifyEmbedTrackListResolver(httpClient)));
+        services.AddSingleton<IPlaylistReader>(new FakePlaylistReader(all));
+        await using var provider = services.BuildServiceProvider();
+
+        await provider.GetRequiredService<SpotifyDirectProvider>().DownloadAsync(PlaylistUrl, Path.Combine(_tempDirectory, "di"), "mp3");
+
+        Assert.Equal(101, runner.Invocations.Count);
+    }
+
+    [Fact]
+    public async Task A_shorter_list_is_complete_and_is_not_read_again()
+    {
+        var reader = new FakePlaylistReader(null);
+
+        var (result, urls) = await RunPlaylistAsync(CreateTrackIds(99), reader);
+
+        Assert.Equal(DownloadOutcome.Completed, result.Outcome);
+        Assert.Equal(99, urls.Count);
+        Assert.Empty(reader.Requests);
+    }
+
+    [Fact]
+    public async Task An_album_with_a_cut_list_goes_to_the_tool_as_a_whole()
+    {
+        const string album = "https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy";
+
+        var (result, urls) = await RunPlaylistAsync(CreateTrackIds(100), new FakePlaylistReader(null), album);
+
+        Assert.Equal(DownloadOutcome.Completed, result.Outcome);
+        Assert.Equal([album], urls);
+    }
+
+    private const string PlaylistUrl = "https://open.spotify.com/playlist/37i9dQZF1DXcBWIGoYBM5M";
+
+    private static string[] CreateTrackIds(int count) =>
+        [.. Enumerable.Range(1, count).Select(i => i.ToString("D22", System.Globalization.CultureInfo.InvariantCulture))];
+
+    /// <summary>Runs the provider with an embed page that lists <paramref name="listedIds"/>; returns the addresses given to the tool.</summary>
+    private async Task<(DownloadResult Result, IReadOnlyList<string> Urls)> RunPlaylistAsync(
+        string[] listedIds,
+        IPlaylistReader? reader,
+        string url = PlaylistUrl)
+    {
+        using var limiter = new RateLimiter(new RateLimitOptions { MinDelay = TimeSpan.Zero, MaxDelay = TimeSpan.Zero });
+        using var httpClient = new HttpClient(new StubHttpMessageHandler(_ => BuildEmbedHtmlResponse(listedIds)));
+        var runner = new RecordingStreamingProcessRunner
+        {
+            OnRunAsync = async (_, arguments, workingDir, _, _) =>
+            {
+                await File.WriteAllTextAsync(Path.Combine(workingDir!, $"{arguments[^1].Split('/')[^1]}.mp3"), "audio");
+                return new ProcessRunResult(0, "OK", null);
+            }
+        };
+        var provider = new SpotifyDirectProvider(
+            CreateConfiguredOptions().Options, runner, limiter, new SpotifyEmbedTrackListResolver(httpClient), playlistReader: reader);
+
+        var result = await provider.DownloadAsync(url, Path.Combine(_tempDirectory, "long-list"), "mp3");
+        return (result, [.. runner.Invocations.Select(run => run.Arguments[^1])]);
+    }
+
+    /// <summary>Returns the given tracks, or fails when there are none.</summary>
+    private sealed class FakePlaylistReader(string[]? trackIds) : IPlaylistReader
+    {
+        public List<string> Requests { get; } = [];
+
+        public Task<PlaylistSnapshotResponse> ReadAsync(string canonicalUrl, CancellationToken cancellationToken = default)
+        {
+            Requests.Add(canonicalUrl);
+            return trackIds is null
+                ? Task.FromException<PlaylistSnapshotResponse>(new PlaylistReadException("Spotify is throttling."))
+                : Task.FromResult(new PlaylistSnapshotResponse(
+                    canonicalUrl, "Long", [.. trackIds.Select(id => new PlaylistTrackDto(id, "Song", ["Artist"], "Album", 1))]));
+        }
+    }
+
     private (SpotifyDirectOptions Options, string ExecutablePath, string CredentialsPath) CreateConfiguredOptions()
     {
         var exePath = Path.Combine(_tempDirectory, "fake-zotify.exe");
