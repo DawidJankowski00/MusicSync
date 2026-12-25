@@ -22,6 +22,7 @@ public sealed class LegacyMigrationIntegrationTests : IDisposable
     {
         _mediaStore = new FakeMigrationMediaStore(_playlistFiles);
         _store = new JsonLibraryIndexStore(Path.Combine(_tempDir, "library-index.json"));
+        _library.OtherFiles = () => _mediaStore.FilesIn("All");
         _service = new PlaylistUpdateService(
             _server,
             _store,

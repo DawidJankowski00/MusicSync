@@ -2,6 +2,7 @@
 using Android.Content;
 using Android.Provider;
 using MusicSync.AndroidApp.Media;
+using MusicSync.AndroidApp.Playback;
 
 namespace MusicSync.AndroidApp.Services;
 
@@ -61,6 +62,52 @@ public sealed class MediaStorePlaylistTrackLibrary : IPlaylistTrackLibrary
 
         // A file is gone when MediaStore no longer lists it (deleted now, by the user's consent, or missing before).
         return names.Where(name => FindRows(collection, relativePath, name).Count == 0).ToList();
+    }
+
+    public Task<IReadOnlyCollection<string>?> FindMissingAsync(
+        IReadOnlyCollection<string> fileNames,
+        CancellationToken cancellationToken = default)
+    {
+        ArgumentNullException.ThrowIfNull(fileNames);
+
+        // Without the permission MediaStore lists only files saved by this installation; the others would look deleted.
+        if (new AndroidMediaPermission(Android.App.Application.Context).Check() != MediaPermissionStatus.Granted ||
+            Android.OS.Environment.ExternalStorageState != Android.OS.Environment.MediaMounted)
+        {
+            return Task.FromResult<IReadOnlyCollection<string>?>(null);
+        }
+
+        var listed = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        using (var cursor = _resolver.Query(
+            MediaStore.Audio.Media.GetContentUri(MediaStore.VolumeExternal)!,
+            [MediaStore.Audio.Media.InterfaceConsts.DisplayName],
+            $"{MediaStore.Audio.Media.InterfaceConsts.RelativePath} = ?",
+            [MediaStoreNames.BuildRelativePath(LibraryIndex.DefaultLibrarySubfolder)],
+            null))
+        {
+            if (cursor is null)
+            {
+                return Task.FromResult<IReadOnlyCollection<string>?>(null);
+            }
+
+            while (cursor.MoveToNext())
+            {
+                if (!cursor.IsNull(0) && cursor.GetString(0) is { } name)
+                {
+                    listed.Add(name);
+                }
+            }
+        }
+
+        // MediaStore can lose entries for a while (its data cleared, a rescan running), so a file it does not list
+        // must also be gone from the disk.
+        var folder = Path.Combine(
+            Android.OS.Environment.ExternalStorageDirectory!.AbsolutePath,
+            MediaStoreNames.LibraryFolder,
+            LibraryIndex.DefaultLibrarySubfolder);
+        cancellationToken.ThrowIfCancellationRequested();
+        return Task.FromResult<IReadOnlyCollection<string>?>(
+            fileNames.Where(name => !listed.Contains(name) && !File.Exists(Path.Combine(folder, name))).ToList());
     }
 
     /// <summary>

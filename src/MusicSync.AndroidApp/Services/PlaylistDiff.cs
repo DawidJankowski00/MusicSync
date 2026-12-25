@@ -23,7 +23,13 @@ public sealed record PlaylistDiffResult(
 /// </summary>
 public static class PlaylistDiff
 {
-    public static PlaylistDiffResult Compute(LibraryIndex index, PlaylistSnapshotResponse snapshot)
+    /// <param name="missingFileNames">
+    /// Indexed files that no longer exist on the phone; their tracks are downloaded again. Null or empty = none known.
+    /// </param>
+    public static PlaylistDiffResult Compute(
+        LibraryIndex index,
+        PlaylistSnapshotResponse snapshot,
+        IReadOnlySet<string>? missingFileNames = null)
     {
         ArgumentNullException.ThrowIfNull(index);
         ArgumentNullException.ThrowIfNull(snapshot);
@@ -58,7 +64,8 @@ public static class PlaylistDiff
                 addedTrackIds.Add(id);
             }
 
-            if (index.ContainsTrack(id))
+            if (index.TryGetTrack(id, out var stored) && stored is not null &&
+                missingFileNames?.Contains(stored.FileName) != true)
             {
                 // Utwór już leży w bibliotece (z tej albo innej playlisty): nie pobieramy go drugi raz.
                 if (!previousSet.Contains(id) && reusedSet.Add(id))
