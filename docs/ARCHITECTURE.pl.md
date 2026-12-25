@@ -179,6 +179,26 @@ Kody odpowiedzi:
 - `409 Conflict` — plik z katalogu zadania jest chwilowo zablokowany przez system operacyjny,
 - `401 Unauthorized`.
 
+### Limity czasu zadania (`JobLimits`)
+
+Zadania wykonują się jedno po drugim, więc zawieszone pobieranie zablokowałoby wszystkie następne. `JobQueueService` zatrzymuje trwające zadanie, gdy:
+
+- przez `NoProgressMinutes` (domyślnie 30) silnik nie wypisał żadnej linii i nie zmienił się żaden plik w folderze zadania,
+- albo całe zadanie trwa dłużej niż `MaxHours` (domyślnie 24); czas czekania w kolejce się nie liczy.
+
+Drzewo procesów silnika jest kończone, plik w trakcie zapisu usuwany, a gotowe pliki zostają dostępne: zadanie kończy się jako `partiallyCompleted` (albo `failed`, gdy nie ma plików) z komunikatem w języku telefonu, a następne zadanie rusza. Czas uśpienia komputera się nie liczy.
+
+```json
+{
+  "JobLimits": {
+    "NoProgressMinutes": 30,
+    "MaxHours": 24
+  }
+}
+```
+
+To wartości domyślne; zmienisz je w `appsettings.Local.json` albo w zmiennych środowiskowych (`JobLimits__NoProgressMinutes`). `0` wyłącza limit; liczba ujemna zatrzymuje serwer przy starcie.
+
 ### `POST /api/tools/update`
 
 Wymaga `X-Api-Key`. Zleca (lub zwraca bieżący stan) asynchronicznej aktualizacji narzędzi CLI (`yt-dlp -U` i `pip install -U spotdl`) realizowanej w tle przez `ToolUpdateService` (niezależnie od czasu trwania żądania HTTP).

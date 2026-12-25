@@ -179,6 +179,26 @@ Response codes:
 - `409 Conflict` — a file in the job folder is temporarily locked by the operating system,
 - `401 Unauthorized`.
 
+### Time Limits of a Job (`JobLimits`)
+
+Jobs run one after another, so a download that hangs would block all the next ones. `JobQueueService` stops a running job when:
+
+- for `NoProgressMinutes` (30 by default) the engine wrote no line and no file in the job folder changed,
+- or the whole job runs longer than `MaxHours` (24 by default); time in the queue does not count.
+
+The engine's process tree is ended, a file that was still being written is deleted, and the finished ones stay available: the job ends as `partiallyCompleted` (or `failed` without files) with a message in the phone's language, and the next job starts. The time when the computer sleeps does not count.
+
+```json
+{
+  "JobLimits": {
+    "NoProgressMinutes": 30,
+    "MaxHours": 24
+  }
+}
+```
+
+These are the defaults; change them in `appsettings.Local.json` or the environment (`JobLimits__NoProgressMinutes`). `0` turns a limit off; a negative number stops the server at startup.
+
 ### `POST /api/tools/update`
 
 Requires `X-Api-Key`. Starts (or returns the current state of) an asynchronous update of the CLI tools (`yt-dlp -U` and `pip install -U spotdl`), run in the background by `ToolUpdateService` (independent of how long the HTTP request lasts).

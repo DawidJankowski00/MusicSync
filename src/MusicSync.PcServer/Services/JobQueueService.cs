@@ -17,6 +17,9 @@ namespace MusicSync.PcServer.Services;
 /// </summary>
 public sealed class JobQueueService : BackgroundService
 {
+    private const int DeleteAttempts = 10;
+    private static readonly TimeSpan DeleteRetryDelay = TimeSpan.FromMilliseconds(300);
+
     private readonly JobStateStore _stateStore;
     private readonly IServiceProvider _serviceProvider;
     private readonly JobQueueOptions _options;
@@ -35,6 +38,7 @@ public sealed class JobQueueService : BackgroundService
         _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
         _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
         _options = options ?? throw new ArgumentNullException(nameof(options));
+        _options.ValidateLimits();
         _logger = logger ?? NullLogger<JobQueueService>.Instance;
 
         var capacity = Math.Max(1, _options.QueueCapacity);
@@ -191,23 +195,24 @@ public sealed class JobQueueService : BackgroundService
                     return;
                 }
 
-                result = await trackProvider.DownloadTracksAsync(
-                        request.Url,
-                        trackIds,
+                result = await RunWithLimitsAsync(
+                        jobId,
                         workingDirectory,
-                        request.AudioFormat,
                         progress,
-                        jobCts.Token)
+                        jobCts,
+                        (watched, ct) => trackProvider.DownloadTracksAsync(
+                            request.Url, trackIds, workingDirectory, request.AudioFormat, watched, ct))
                     .ConfigureAwait(false);
             }
             else
             {
-                result = await provider.DownloadAsync(
-                        request.Url,
+                result = await RunWithLimitsAsync(
+                        jobId,
                         workingDirectory,
-                        request.AudioFormat,
                         progress,
-                        jobCts.Token)
+                        jobCts,
+                        (watched, ct) => provider.DownloadAsync(
+                            request.Url, workingDirectory, request.AudioFormat, watched, ct))
                     .ConfigureAwait(false);
             }
 
@@ -235,6 +240,20 @@ public sealed class JobQueueService : BackgroundService
                 JobStatus.Failed,
                 files.Count,
                 ServerMessages.JobCancelled,
+                files);
+        }
+        catch (JobLimitReachedException ex)
+        {
+            var cutFiles = await DeleteUnfinishedFilesAsync(jobId, ex.UnfinishedFiles).ConfigureAwait(false);
+            var files = await ScanBestEffortAsync(workingDirectory, cutFiles).ConfigureAwait(false);
+            var knownTotal = _stateStore.TryGetStatus(jobId, out var status) ? status!.TotalFiles : 0;
+            _stateStore.TryComplete(
+                jobId,
+                files.Count > 0 ? JobStatus.PartiallyCompleted : JobStatus.Failed,
+                Math.Max(knownTotal, files.Count),
+                ex.Limit == JobLimit.NoProgress
+                    ? ServerCulture.Format(ServerMessages.JobStoppedNoProgress, _options.NoProgressMinutes)
+                    : ServerCulture.Format(ServerMessages.JobStoppedTooLong, _options.MaxHours),
                 files);
         }
         catch (Exception ex)
@@ -268,6 +287,114 @@ public sealed class JobQueueService : BackgroundService
         }
     }
 
+    /// <summary>
+    /// Runs the engine and stops it when the job reaches a time limit. An engine that does not end after it was stopped
+    /// (also by a delete or a server shutdown) is left behind after <see cref="JobQueueOptions.StopGrace"/>,
+    /// so it cannot block the queue.
+    /// </summary>
+    private async Task<DownloadResult> RunWithLimitsAsync(
+        Guid jobId,
+        string workingDirectory,
+        IProgress<DownloadProgress> progress,
+        CancellationTokenSource jobCts,
+        Func<IProgress<DownloadProgress>, CancellationToken, Task<DownloadResult>> start)
+    {
+        var watchdog = new JobWatchdog(_options, workingDirectory);
+        var run = start(watchdog.Wrap(progress), jobCts.Token);
+
+        while (await Task.WhenAny(run, Task.Delay(_options.CheckInterval, jobCts.Token)).ConfigureAwait(false) != run)
+        {
+            if (jobCts.IsCancellationRequested)
+            {
+                await WaitForStoppedEngineAsync(jobId, run).ConfigureAwait(false);
+                break;
+            }
+
+            var limit = watchdog.Check();
+            if (limit == JobLimit.None)
+            {
+                continue;
+            }
+
+            _logger.LogWarning(
+                "Job {JobId} is stopped: limit {Limit} (no progress for {NoProgressMinutes} min, or longer than {MaxHours} h).",
+                jobId,
+                limit,
+                _options.NoProgressMinutes,
+                _options.MaxHours);
+            var unfinishedFiles = watchdog.FindUnfinishedFiles();
+            await jobCts.CancelAsync().ConfigureAwait(false);
+            await WaitForStoppedEngineAsync(jobId, run).ConfigureAwait(false);
+            if (run.IsCompletedSuccessfully)
+            {
+                break;
+            }
+
+            throw new JobLimitReachedException(limit, unfinishedFiles);
+        }
+
+        if (!run.IsCompleted)
+        {
+            throw new OperationCanceledException(jobCts.Token);
+        }
+
+        return await run.ConfigureAwait(false);
+    }
+
+    private async Task WaitForStoppedEngineAsync(Guid jobId, Task run)
+    {
+        if (await Task.WhenAny(run, Task.Delay(_options.StopGrace)).ConfigureAwait(false) == run)
+        {
+            return;
+        }
+
+        _logger.LogWarning("The engine of job {JobId} did not end after it was stopped; the queue goes on without it.", jobId);
+        _ = run.ContinueWith(
+            static task => _ = task.Exception,
+            CancellationToken.None,
+            TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
+            TaskScheduler.Default);
+    }
+
+    /// <summary>
+    /// Deletes the files that were still being written. A child process of the engine (FFmpeg) can hold one for a moment
+    /// after the engine has ended, so a locked file is tried again. Returns the files that are still there.
+    /// </summary>
+    private async Task<IReadOnlyCollection<string>> DeleteUnfinishedFilesAsync(Guid jobId, IReadOnlyList<string> paths)
+    {
+        var left = paths.ToList();
+        for (var attempt = 1; ; attempt++)
+        {
+            left.RemoveAll(TryDeleteFile);
+            if (left.Count == 0 || attempt == DeleteAttempts)
+            {
+                break;
+            }
+
+            await Task.Delay(DeleteRetryDelay).ConfigureAwait(false);
+        }
+
+        foreach (var path in left)
+        {
+            _logger.LogWarning("Could not delete the unfinished file {Path} of job {JobId}; it is not offered to the phone.", path, jobId);
+        }
+
+        return left;
+    }
+
+    private static bool TryDeleteFile(string path)
+    {
+        try
+        {
+            File.Delete(path);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
+        }
+    }
+
     private static JobStatus MapOutcome(DownloadOutcome outcome) => outcome switch
     {
         DownloadOutcome.Completed => JobStatus.Completed,
@@ -276,11 +403,11 @@ public sealed class JobQueueService : BackgroundService
         _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unsupported download outcome.")
     };
 
-    private static async Task<List<TrackFileDto>> ScanBestEffortAsync(string workingDirectory)
+    private static async Task<List<TrackFileDto>> ScanBestEffortAsync(string workingDirectory, IReadOnlyCollection<string>? ignoredPaths = null)
     {
         try
         {
-            return await JobFileScanner.ScanAsync(workingDirectory, CancellationToken.None).ConfigureAwait(false);
+            return await JobFileScanner.ScanAsync(workingDirectory, CancellationToken.None, ignoredPaths).ConfigureAwait(false);
         }
         catch
         {

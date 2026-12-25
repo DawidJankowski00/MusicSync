@@ -167,9 +167,13 @@ public partial class Program
             sp.GetRequiredService<PlaylistSnapshotOptions>(),
             TimeProvider.System,
             sp.GetRequiredService<ILogger<PlaylistSnapshotService>>()));
-        builder.Services.AddSingleton(sp => new JobQueueOptions
+        builder.Services.AddSingleton(sp =>
         {
-            DownloadsDirectory = sp.GetRequiredService<IOptions<ServerOptions>>().Value.WorkDirectory
+            // JobLimits:NoProgressMinutes and JobLimits:MaxHours stop a hung download.
+            var options = sp.GetRequiredService<IConfiguration>().GetSection(JobQueueOptions.LimitsSectionName).Get<JobQueueOptions>()
+                          ?? new JobQueueOptions();
+            options.DownloadsDirectory = sp.GetRequiredService<IOptions<ServerOptions>>().Value.WorkDirectory;
+            return options;
         });
 
         // Ten sam kontrakt JSON co w aplikacji mobilnej: camelCase, enumy jako tekst, ostre pola wymagane.

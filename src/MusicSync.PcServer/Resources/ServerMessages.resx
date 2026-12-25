@@ -63,6 +63,12 @@
   <data name="JobCancelled" xml:space="preserve">
     <value>The job was cancelled.</value>
   </data>
+  <data name="JobStoppedNoProgress" xml:space="preserve">
+    <value>The download was stopped because nothing happened for {0} min. Try again later.</value>
+  </data>
+  <data name="JobStoppedTooLong" xml:space="preserve">
+    <value>The download was stopped because it took longer than {0} h.</value>
+  </data>
   <data name="SpotDlProgramNotFound" xml:space="preserve">
     <value>Program '{0}' was not found. If the server is downloading spotDL in the background, try again in a moment. You can also install Python 3.10+ and run: pip install spotdl.</value>
   </data>
