@@ -203,7 +203,7 @@ To wartości domyślne; zmienisz je w `appsettings.Local.json` albo w zmiennych 
 
 Wymaga `X-Api-Key`. Zleca (lub zwraca bieżący stan) asynchronicznej aktualizacji narzędzi CLI (`yt-dlp -U` i `pip install -U spotdl`) realizowanej w tle przez `ToolUpdateService` (niezależnie od czasu trwania żądania HTTP).
 
-Aktualizacja i pobieranie nigdy nie działają jednocześnie (`ToolUseGate`): aktualizacja zlecona w trakcie pobierania czeka na koniec tego zadania i rusza przed następnym, a zadanie utworzone w trakcie aktualizacji zostaje w stanie `queued`, aż się skończy. Gdy aktualizacja czeka, `state` to `running`, a `waitingForDownload` to `true` (w innych przypadkach pola nie ma albo jest `null`).
+Aktualizacja nigdy nie działa obok pobierania ani odczytu playlisty (`ToolUseGate`): zlecona w ich trakcie czeka na ich koniec i rusza przed następnym zadaniem, zadanie utworzone w trakcie aktualizacji zostaje w stanie `queued`, aż się skończy, a odczyt playlisty (`GET /api/playlists/snapshot`) odpowiada do tego czasu `202`. Pobieranie i odczyt playlisty mogą działać obok siebie. Aktualizacja jest zatrzymywana po 10 minutach, więc zawieszona nie blokuje reszty. Gdy aktualizacja czeka, `state` to `running`, a `waitingForDownload` to `true` (w innych przypadkach pola nie ma albo jest `null`).
 
 Na Linuksie, gdzie narzędzia należą do obrazu kontenera albo systemu, nic nie jest uruchamiane: odpowiedź to `200 OK` ze `state` `completed`, `succeeded` `false`, `managedOutside` `true` i `errorMessage` z informacją, jak je zaktualizować. Ustawienie `Tools:AutoUpdate:Enabled` na `true` pozwala serwerowi aktualizować je samemu.
 

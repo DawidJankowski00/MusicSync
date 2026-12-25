@@ -203,7 +203,7 @@ These are the defaults; change them in `appsettings.Local.json` or the environme
 
 Requires `X-Api-Key`. Starts (or returns the current state of) an asynchronous update of the CLI tools (`yt-dlp -U` and `pip install -U spotdl`), run in the background by `ToolUpdateService` (independent of how long the HTTP request lasts).
 
-An update and a download never run at the same time (`ToolUseGate`): an update asked for during a download waits for that job and runs before the next one, and a job created during an update stays `queued` until it ends. While the update waits, `state` is `running` and `waitingForDownload` is `true` (missing or `null` otherwise).
+An update never runs next to a download or a playlist read (`ToolUseGate`): an update asked for meanwhile waits for them and runs before the next job, a job created during an update stays `queued` until it ends, and a playlist read (`GET /api/playlists/snapshot`) answers `202` until then. Downloads and playlist reads do run next to each other. An update is stopped after 10 minutes, so a hung one does not block the others. While the update waits, `state` is `running` and `waitingForDownload` is `true` (missing or `null` otherwise).
 
 On Linux, where the tools belong to the container image or the system, nothing is run: the answer is `200 OK` with `state` `completed`, `succeeded` `false`, `managedOutside` `true` and an `errorMessage` that says how to update them. Setting `Tools:AutoUpdate:Enabled` to `true` lets the server update them itself.
 

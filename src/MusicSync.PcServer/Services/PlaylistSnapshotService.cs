@@ -34,6 +34,7 @@ public sealed class PlaylistSnapshotService : IDisposable
     private readonly PlaylistSnapshotOptions _options;
     private readonly TimeProvider _time;
     private readonly ILogger<PlaylistSnapshotService> _logger;
+    private readonly ToolUseGate _toolUse;
     private readonly Lock _gate = new();
     private readonly Dictionary<string, Entry> _entries = new(StringComparer.Ordinal);
     private readonly SemaphoreSlim _oneReadAtATime = new(1, 1);
@@ -46,12 +47,14 @@ public sealed class PlaylistSnapshotService : IDisposable
         IPlaylistReader reader,
         PlaylistSnapshotOptions options,
         TimeProvider? timeProvider = null,
-        ILogger<PlaylistSnapshotService>? logger = null)
+        ILogger<PlaylistSnapshotService>? logger = null,
+        ToolUseGate? toolUse = null)
     {
         _reader = reader ?? throw new ArgumentNullException(nameof(reader));
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _time = timeProvider ?? TimeProvider.System;
         _logger = logger ?? NullLogger<PlaylistSnapshotService>.Instance;
+        _toolUse = toolUse ?? new ToolUseGate();
         _shutdownToken = _shutdown.Token;
 
         if (_options.ReadTimeout <= TimeSpan.Zero || _options.CacheDuration <= TimeSpan.Zero ||
@@ -128,6 +131,8 @@ public sealed class PlaylistSnapshotService : IDisposable
             await _oneReadAtATime.WaitAsync(_shutdownToken).ConfigureAwait(false);
             try
             {
+                // Not while a tools update replaces spotDL. The phone keeps asking meanwhile, longer than an update may take.
+                using var tools = await _toolUse.EnterAsync(ToolUse.PlaylistRead, _shutdownToken).ConfigureAwait(false);
                 var snapshot = await _reader.ReadAsync(canonicalUrl, _shutdownToken).ConfigureAwait(false);
                 result = new PlaylistSnapshotResult(PlaylistSnapshotState.Ready, snapshot);
                 _logger.LogInformation(

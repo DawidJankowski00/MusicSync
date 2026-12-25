@@ -315,7 +315,7 @@ Update the rule now? Windows will ask for administrator permission.</value>
     <value>Updating yt-dlp and spotDL in background…</value>
   </data>
   <data name="Vm_ToolUpdateWaiting" xml:space="preserve">
-    <value>The update waits until the current music download ends…</value>
+    <value>The update waits for the end of a music download or a playlist read…</value>
   </data>
   <data name="Vm_ToolUpdateSucceeded" xml:space="preserve">
     <value>Tools have been updated.</value>

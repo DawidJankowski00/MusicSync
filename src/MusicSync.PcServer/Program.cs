@@ -170,7 +170,8 @@ public partial class Program
             sp.GetRequiredService<IPlaylistReader>(),
             sp.GetRequiredService<PlaylistSnapshotOptions>(),
             TimeProvider.System,
-            sp.GetRequiredService<ILogger<PlaylistSnapshotService>>()));
+            sp.GetRequiredService<ILogger<PlaylistSnapshotService>>(),
+            sp.GetRequiredService<ToolUseGate>()));
         builder.Services.AddSingleton(sp =>
         {
             // JobLimits:NoProgressMinutes and JobLimits:MaxHours stop a hung download.

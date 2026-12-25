@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Net;
 using System.Text.Json;
 using Microsoft.AspNetCore.TestHost;
@@ -15,18 +16,23 @@ namespace MusicSync.PcServer.Tests.Tools;
 /// <summary>Downloads and tool updates never run at the same time, and tools of the container image are left alone.</summary>
 public sealed class ToolUseGateTests : IAsyncDisposable
 {
+    private const string PlaylistA = "https://open.spotify.com/playlist/AAAAAAAAAAAAAAAAAAAAAA";
+    private const string PlaylistB = "https://open.spotify.com/playlist/BBBBBBBBBBBBBBBBBBBBBB";
+
     private static readonly TimeSpan Timeout = TimeSpan.FromSeconds(10);
 
     private readonly string _root = Path.Combine(Path.GetTempPath(), "musicsync-tool-gate-" + Guid.NewGuid().ToString("N"));
     private readonly List<string> _events = [];
     private readonly HeldRunner _tools;
     private readonly HeldEngine _engine;
+    private readonly HeldReader _reader;
     private readonly ServiceProvider _services;
 
     public ToolUseGateTests()
     {
         _tools = new HeldRunner(Log);
         _engine = new HeldEngine(Log);
+        _reader = new HeldReader(Log);
         var services = new ServiceCollection();
         services.AddLogging();
         services.AddMusicSyncJobQueue(options => options.DownloadsDirectory = _root);
@@ -34,12 +40,17 @@ public sealed class ToolUseGateTests : IAsyncDisposable
         services.AddSingleton<ToolUseGate>();
         services.AddSingleton<IToolUpdateRunner>(_tools);
         services.AddSingleton<ToolUpdateService>();
+        services.AddSingleton<IPlaylistReader>(_reader);
+        services.AddSingleton(new PlaylistSnapshotOptions());
+        services.AddSingleton<PlaylistSnapshotService>();
         _services = services.BuildServiceProvider();
     }
 
     private JobQueueService Queue => _services.GetRequiredService<JobQueueService>();
 
     private ToolUpdateService Updates => _services.GetRequiredService<ToolUpdateService>();
+
+    private PlaylistSnapshotService Snapshots => _services.GetRequiredService<PlaylistSnapshotService>();
 
     public async ValueTask DisposeAsync()
     {
@@ -116,6 +127,104 @@ public sealed class ToolUseGateTests : IAsyncDisposable
         Assert.False(Updates.GetStatus().Succeeded);
     }
 
+    [Fact]
+    public async Task An_update_waits_for_a_playlist_read_and_goes_before_the_next_one()
+    {
+        await StartAsync();
+        Snapshots.GetOrStart(PlaylistA);
+        await _reader.Started.WaitAsync(Timeout);
+        Snapshots.GetOrStart(PlaylistB);
+
+        Updates.StartOrGetCurrent();
+
+        await WaitUntilAsync(() => Updates.GetStatus().WaitingForDownload == true);
+        Assert.Equal(["read starts"], Events());
+
+        _reader.Finish();
+        await _tools.Started.WaitAsync(Timeout);
+        Assert.Equal(PlaylistSnapshotState.Ready, (await SettledAsync(PlaylistA)).State);
+        await Task.Delay(200);
+        Assert.Equal(["read starts", "read ends", "update starts"], Events());
+
+        _tools.Finish();
+        await _reader.Started.WaitAsync(Timeout);
+        _reader.Finish();
+        Assert.Equal(PlaylistSnapshotState.Ready, (await SettledAsync(PlaylistB)).State);
+        Assert.Equal(["read starts", "read ends", "update starts", "update ends", "read starts", "read ends"], Events());
+    }
+
+    [Fact]
+    public async Task A_playlist_is_read_during_a_download_also_when_an_update_waits_for_that_download()
+    {
+        await StartAsync();
+        await EnqueueAsync();
+        await _engine.Started.WaitAsync(Timeout);
+        Updates.StartOrGetCurrent();
+        await WaitUntilAsync(() => Updates.GetStatus().WaitingForDownload == true);
+
+        Snapshots.GetOrStart(PlaylistA);
+        await _reader.Started.WaitAsync(Timeout);
+
+        // The download ends first; the update still waits for the read.
+        _engine.Finish();
+        await WaitUntilAsync(() => Events().Contains("job ends"));
+        await Task.Delay(200);
+        Assert.Equal(["job starts", "read starts", "job ends"], Events());
+        _reader.Finish();
+        await _tools.Started.WaitAsync(Timeout);
+        _tools.Finish();
+    }
+
+    [Theory]
+    [InlineData("en", "The tools update was stopped, because it took longer than ")]
+    [InlineData("pl", "Aktualizacja narzędzi została zatrzymana, bo trwała dłużej niż ")]
+    public async Task A_hung_update_is_stopped_and_the_waiting_read_goes_on(string culture, string expected)
+    {
+        var gate = _services.GetRequiredService<ToolUseGate>();
+        using var updates = new ToolUpdateService(_tools, toolUse: gate, timeLimit: TimeSpan.FromMilliseconds(500));
+        await updates.StartAsync(CancellationToken.None);
+        using (ServerCulture.Use(CultureInfo.GetCultureInfo(culture)))
+        {
+            updates.StartOrGetCurrent();
+        }
+
+        await _tools.Started.WaitAsync(Timeout);
+        Snapshots.GetOrStart(PlaylistA);
+
+        await _reader.Started.WaitAsync(Timeout);
+        _reader.Finish();
+        await WaitUntilAsync(() => updates.GetStatus().State == ToolUpdateState.Completed);
+        Assert.False(updates.GetStatus().Succeeded);
+        Assert.StartsWith(expected, updates.GetStatus().ErrorMessage, StringComparison.Ordinal);
+        Assert.Equal(PlaylistSnapshotState.Ready, (await SettledAsync(PlaylistA)).State);
+        await updates.StopAsync(CancellationToken.None);
+    }
+
+    [Fact]
+    public void An_update_ends_before_the_phone_gives_up_on_a_playlist() =>
+        // PlaylistUpdateOptions.SnapshotTimeout on the phone is 15 minutes; the read itself needs a few of them.
+        Assert.True(ToolUpdateService.DefaultTimeLimit <= TimeSpan.FromMinutes(10));
+
+    [Fact]
+    public async Task Whoever_stops_waiting_does_not_keep_the_others_out()
+    {
+        var gate = new ToolUseGate();
+        var download = await gate.EnterAsync(ToolUse.Download, CancellationToken.None);
+        using var stop = new CancellationTokenSource();
+        var update = gate.EnterAsync(ToolUse.Update, stop.Token);
+        var next = gate.EnterAsync(ToolUse.Download, CancellationToken.None);
+        Assert.False(next.IsCompleted);
+
+        await stop.CancelAsync();
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => update);
+        using var second = await next.WaitAsync(Timeout);
+        download.Dispose();
+        download.Dispose();
+        // A lease given back twice counts once: the second download still holds the tools.
+        Assert.False(gate.EnterAsync(ToolUse.Update, CancellationToken.None).IsCompleted);
+    }
+
     [Theory]
     [InlineData("en", "On this server yt-dlp, spotDL and FFmpeg are part of the container image or the system.")]
     [InlineData("pl", "Na tym serwerze yt-dlp, spotDL i FFmpeg są częścią obrazu kontenera albo systemu.")]
@@ -159,14 +268,23 @@ public sealed class ToolUseGateTests : IAsyncDisposable
     [Fact]
     public async Task The_real_server_shares_one_gate()
     {
-        await using var factory = new MusicSyncServerFactory();
+        await using var original = new MusicSyncServerFactory();
+        await using var factory = original.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IPlaylistReader>();
+            services.AddSingleton<IPlaylistReader>(_reader);
+        }));
         using var client = JobApi.CreateClient(factory);
-        using var held = await factory.Services.GetRequiredService<ToolUseGate>().EnterAsync(CancellationToken.None);
+        using var held = await factory.Services.GetRequiredService<ToolUseGate>().EnterAsync(ToolUse.Update, CancellationToken.None);
 
         var job = await JobApi.PostSpotDlJobAsync(client, "https://open.spotify.com/album/abc");
         await Task.Delay(300);
 
         Assert.Equal(JobStatus.Queued, factory.Services.GetRequiredService<JobQueueService>().GetJob(job)!.Status);
+        var snapshots = factory.Services.GetRequiredService<PlaylistSnapshotService>();
+        snapshots.GetOrStart(PlaylistA);
+        await Task.Delay(200);
+        Assert.Empty(Events());
         factory.Services.GetRequiredService<ToolUpdateService>().TryStartAutomatic();
         await WaitUntilAsync(() => factory.Services.GetRequiredService<ToolUpdateService>().GetStatus().WaitingForDownload == true);
         factory.Services.GetRequiredService<JobQueueService>().DeleteJob(job);
@@ -176,6 +294,12 @@ public sealed class ToolUseGateTests : IAsyncDisposable
     {
         await Queue.StartAsync(CancellationToken.None);
         await Updates.StartAsync(CancellationToken.None);
+    }
+
+    private async Task<PlaylistSnapshotResult> SettledAsync(string url)
+    {
+        await Snapshots.WhenSettledAsync(url).WaitAsync(Timeout);
+        return Snapshots.GetOrStart(url);
     }
 
     private Task<Guid> EnqueueAsync() =>
@@ -239,6 +363,21 @@ public sealed class ToolUseGateTests : IAsyncDisposable
             return Error is null
                 ? new ToolUpdateReport(new ToolCommandResult("yt-dlp", true, 0, "ok"), new ToolCommandResult("spotdl", true, 0, "ok"))
                 : throw Error;
+        }
+    }
+
+    private sealed class HeldReader(Action<string> log) : IPlaylistReader
+    {
+        private readonly Step _step = new();
+
+        public SemaphoreSlim Started => _step.Started;
+
+        public void Finish() => _step.Finished.Release();
+
+        public async Task<PlaylistSnapshotResponse> ReadAsync(string canonicalUrl, CancellationToken cancellationToken = default)
+        {
+            await _step.RunAsync(log, "read", cancellationToken);
+            return new PlaylistSnapshotResponse(canonicalUrl, "Mix", []);
         }
     }
 
