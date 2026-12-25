@@ -72,6 +72,15 @@
   <data name="SpotifyDirectFinished" xml:space="preserve">
     <value>Spotify Direct download finished.</value>
   </data>
+  <data name="SpotifyDirectReadingFullList" xml:space="preserve">
+    <value>The playlist may have more than {0} tracks; reading the full list. This can take several minutes.</value>
+  </data>
+  <data name="SpotifyDirectListIncomplete" xml:space="preserve">
+    <value>Only the first {0} tracks of the playlist were ordered, because the rest of the list could not be read: {1}</value>
+  </data>
+  <data name="SpotifyDirectNoListReader" xml:space="preserve">
+    <value>reading playlists is not available</value>
+  </data>
   <data name="SpotifyDirectExitCode" xml:space="preserve">
     <value>The Spotify Direct process ended with code {0}.</value>
   </data>

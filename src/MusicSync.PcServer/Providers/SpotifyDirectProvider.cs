@@ -12,6 +12,7 @@ using MusicSync.Shared;
 
 using MusicSync.PcServer.Localization;
 using MusicSync.PcServer.Resources;
+using MusicSync.PcServer.Services;
 
 namespace MusicSync.PcServer.Providers;
 
@@ -82,6 +83,12 @@ public sealed class NullSpotifyTrackListResolver : ISpotifyTrackListResolver
 /// </summary>
 public sealed partial class SpotifyEmbedTrackListResolver : ISpotifyTrackListResolver
 {
+    /// <summary>
+    /// The embed page lists at most this many tracks (seen on two larger playlists) and does not say that it left some out,
+    /// so a list this long may be cut.
+    /// </summary>
+    public const int MaxListedTracks = 100;
+
     private static readonly TimeSpan EmbedTimeout = TimeSpan.FromSeconds(15);
 
     [GeneratedRegex(
@@ -471,6 +478,7 @@ public sealed partial class SpotifyDirectProvider : IDownloadProvider
     private readonly IStreamingProcessRunner _processRunner;
     private readonly RateLimiter _rateLimiter;
     private readonly ISpotifyTrackListResolver _trackListResolver;
+    private readonly IPlaylistReader? _playlistReader;
     private readonly ILogger<SpotifyDirectProvider> _logger;
 
     public SpotifyDirectProvider(
@@ -478,12 +486,14 @@ public sealed partial class SpotifyDirectProvider : IDownloadProvider
         IStreamingProcessRunner processRunner,
         RateLimiter rateLimiter,
         ISpotifyTrackListResolver? trackListResolver = null,
-        ILogger<SpotifyDirectProvider>? logger = null)
+        ILogger<SpotifyDirectProvider>? logger = null,
+        IPlaylistReader? playlistReader = null)
     {
         _options = options ?? throw new ArgumentNullException(nameof(options));
         _processRunner = processRunner ?? throw new ArgumentNullException(nameof(processRunner));
         _rateLimiter = rateLimiter ?? throw new ArgumentNullException(nameof(rateLimiter));
         _trackListResolver = trackListResolver ?? NullSpotifyTrackListResolver.Instance;
+        _playlistReader = playlistReader;
         _availability = new SpotifyDirectAvailability(_options);
         _logger = logger ?? NullLogger<SpotifyDirectProvider>.Instance;
     }
@@ -557,6 +567,12 @@ public sealed partial class SpotifyDirectProvider : IDownloadProvider
 
         var resolvedTracks = await _trackListResolver.ResolveTrackUrlsAsync(trimmedUrl, cancellationToken)
             .ConfigureAwait(false);
+        string? listProblem = null;
+        if (resolvedTracks.Count >= SpotifyEmbedTrackListResolver.MaxListedTracks)
+        {
+            (resolvedTracks, listProblem) = await CompleteTrackListAsync(trimmedUrl, resolvedTracks, progress, cancellationToken)
+                .ConfigureAwait(false);
+        }
 
         var progressGate = new Lock();
         var succeededTracks = 0;
@@ -609,7 +625,60 @@ public sealed partial class SpotifyDirectProvider : IDownloadProvider
 
         var totalReady = CountReadyAudioFiles(outputDirectory);
         var outcome = DetermineOutcome(succeededTracks, expectedTotal, totalReady);
+        if (listProblem is not null)
+        {
+            lastMessage = ServerCulture.Format(ServerMessages.SpotifyDirectListIncomplete, resolvedTracks.Count, listProblem);
+            outcome = outcome == DownloadOutcome.Completed ? DownloadOutcome.PartiallyCompleted : outcome;
+        }
+
         return new DownloadResult(outcome, Math.Max(expectedTotal, totalReady), lastMessage);
+    }
+
+    /// <summary>
+    /// Replaces a list that may be cut with the full one. A playlist is read with spotDL; when that fails, the known tracks
+    /// stay together with the reason. An album goes to the tool as a whole (empty list), because it cannot be read that way.
+    /// </summary>
+    private async Task<(IReadOnlyList<string> Tracks, string? Problem)> CompleteTrackListAsync(
+        string url,
+        IReadOnlyList<string> listedTracks,
+        IProgress<DownloadProgress>? progress,
+        CancellationToken cancellationToken)
+    {
+        if (PlaylistSnapshotParser.TryGetCanonicalPlaylistUrl(url) is not { } playlistUrl)
+        {
+            return ([], null);
+        }
+
+        if (_playlistReader is null)
+        {
+            return (listedTracks, ServerMessages.SpotifyDirectNoListReader);
+        }
+
+        progress?.Report(new DownloadProgress(
+            listedTracks.Count,
+            0,
+            ServerCulture.Format(ServerMessages.SpotifyDirectReadingFullList, SpotifyEmbedTrackListResolver.MaxListedTracks)));
+        try
+        {
+            var snapshot = await _playlistReader.ReadAsync(playlistUrl, cancellationToken).ConfigureAwait(false);
+            if (snapshot.Tracks.Count == 0)
+            {
+                return (listedTracks, ServerMessages.SnapshotNoTrackList);
+            }
+
+            // The listed tracks come from Spotify itself, so keep one that spotDL did not return.
+            var tracks = snapshot.Tracks
+                .Select(track => $"https://open.spotify.com/track/{track.TrackId}")
+                .Concat(listedTracks)
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+            return (tracks, null);
+        }
+        catch (PlaylistReadException ex)
+        {
+            _logger.LogWarning(ex, "Could not read the full track list of {Url}; only the first {Count} tracks are known.", url, listedTracks.Count);
+            return (listedTracks, ex.Message);
+        }
     }
 
     private async Task<SingleRunResult> RunSingleProcessAsync(
@@ -831,7 +900,8 @@ public static class SpotifyDirectServiceCollectionExtensions
             sp.GetRequiredService<IStreamingProcessRunner>(),
             sp.GetRequiredService<RateLimiter>(),
             sp.GetRequiredService<ISpotifyTrackListResolver>(),
-            sp.GetService<ILogger<SpotifyDirectProvider>>()));
+            sp.GetService<ILogger<SpotifyDirectProvider>>(),
+            sp.GetService<IPlaylistReader>()));
 
         services.AddKeyedSingleton<IDownloadProvider>(
             DownloadEngine.SpotifyDirect,
