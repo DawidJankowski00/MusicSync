@@ -14,7 +14,7 @@ Dokument opisuje strukturę rozwiązania, przepływ danych między telefonem i s
 
 ## Przepływ danych (end-to-end)
 
-Diagram pokazuje zwykłe zadanie: album albo pojedynczy utwór trafia do folderu `Music/MusicSync/{folder}`. Link do **playlisty** Spotify idzie inną drogą — przez odczyt składu i bibliotekę `All` (część [Aktualizacja playlist](#aktualizacja-playlist-biblioteka-all-i-pliki-m3u8)).
+Diagram pokazuje zwykłe zadanie: album albo pojedynczy utwór pobiera się do folderu `Music/MusicSync/{folder}`, a potem przechodzi do biblioteki `All`. Link do **playlisty** Spotify idzie inną drogą — przez odczyt składu i bibliotekę `All` (część [Aktualizacja playlist](#aktualizacja-playlist-biblioteka-all-i-pliki-m3u8)).
 
 ```mermaid
 sequenceDiagram
@@ -46,6 +46,7 @@ sequenceDiagram
     end
     App->>Api: DELETE /api/jobs/{id} (sprzątanie po zapisie na telefon)
     Api-->>App: 204 No Content
+    App->>MS: Przeniesienie plików z {folder} do All, zapis {nazwa}.m3u8 (ImportJobFolderAsync)
 ```
 
 ### Uwierzytelnianie i kontrakt JSON
@@ -89,7 +90,7 @@ Wymaga `X-Api-Key`. Waliduje adres `http://` lub `https://`, poprawność enuma 
 }
 ```
 
-(`folderName` jest opcjonalne; wartość `null` oznacza domyślny folder po stronie klienta `FallbackFolderName` = `"Playlista"`.)
+(`folderName` jest opcjonalne i używa go tylko telefon. Bez niego telefon daje każdemu albumowi lub utworowi własny folder, `spotify-album-{id}` albo `spotify-track-{id}`; zobacz „Albumy i pojedyncze utwory” w części [Aktualizacja playlist](#aktualizacja-playlist-biblioteka-all-i-pliki-m3u8).)
 
 **Pobranie wybranych utworów playlisty (`trackIds`):** przy aktualizacji playlisty telefon nie zleca całej playlisty, tylko utwory, których brakuje w bibliotece. Podaje wtedy listę Spotify track ID wyznaczoną ze snapshotu (`GET /api/playlists/snapshot`); `url` pozostaje linkiem playlisty (kontekst zadania), a serwer pobiera wyłącznie wskazane utwory, nie sprawdzając, czy nadal należą do playlisty:
 
@@ -322,10 +323,11 @@ Music/MusicSync/
 - **Indeks biblioteki** (`LibraryIndex`, plik `library-index.json` w prywatnym katalogu aplikacji) trzyma utwory (`trackId` → nazwa pliku w `All`, tytuł, wykonawcy, album, długość, rozmiar, SHA-256) i zsynchronizowane playlisty (link, nazwa, `trackIds` w kolejności Spotify, nazwa pliku `.m3u8`, liczba dodanych/usuniętych przy ostatniej aktualizacji). Kluczem jest Spotify track ID, więc utwór obecny w dwóch playlistach pobiera się raz, a obie listy `.m3u8` wskazują ten sam plik.
 - **Plik `.m3u8`** (`M3uWriter`) to UTF-8 bez BOM, ścieżki względne `All/<plik>` (z separatorem `/`), więc odtwarzacz znajduje pliki niezależnie od tego, gdzie zamontowana jest pamięć. Nazwa pochodzi od nazwy playlisty w Spotify (znaki niedozwolone są zastępowane); dwie różne playlisty o tej samej nazwie dostają sufiks z 6 pierwszych znaków ID playlisty, np. `Chill (37i9dQ).m3u8`. Zapis i usuwanie idą przez `MediaStore` (`MediaStorePlaylistWriter`), bez uprawnień do całej pamięci.
 - **Różnica** (`PlaylistDiff`) porównuje zapisaną playlistę i indeks z aktualnym snapshotem: utwory do pobrania (nie ma ich w `All`), utwory użyte z biblioteki bez pobierania (są już z innej playlisty), dodane, usunięte i zmiana kolejności. Plik `.m3u8` jest przepisywany tylko przy zmianie składu, kolejności lub nazwy albo po pobraniu brakujących plików — bez zmian odtwarzacze nie muszą go ponownie skanować.
-- **Utwory usunięte z playlisty w Spotify** znikają z jej `.m3u8`, ale plik zostaje w `All` (nic nie jest kasowane z telefonu). Utwory, których nie ma już na żadnej playliście, ekran główny pokazuje jako „Utwory spoza playlist: N (zostają w Music/MusicSync/All)”.
+- **Utwory usunięte z playlisty w Spotify** znikają z jej `.m3u8`, ale plik zostaje w `All`: aktualizacja nigdy nie usuwa utworów. Tylko usunięcie playlisty na telefonie może usunąć jej utwory, gdy użytkownik to wybierze (`PlaylistDeletion`). Utwory, których nie ma już na żadnej playliście, ekran główny pokazuje jako „Utwory spoza playlist: N (zostają w Music/MusicSync/All)”.
 - **Zmiana nazwy playlisty w Spotify** — powstaje plik `.m3u8` pod nową nazwą, stary jest usuwany.
 - **Przeniesienie starych folderów** (`LibraryMigrationPlan`, `AndroidLibraryMigrationMediaStore`): przy pierwszym uruchomieniu nowej wersji pliki z `Music/MusicSync/<playlista>/` są przenoszone do `All` przez zmianę `RELATIVE_PATH` (bez kopiowania bajtów) i dostają tymczasowe ID `legacy:…`; folder staje się wpisem `legacy-folder:…` z własnym `.m3u8`. Przy pierwszej aktualizacji tej playlisty z linku Spotify `LegacyTrackMatcher` podmienia tymczasowe ID na Spotify ID (jednoznaczne dopasowanie po wykonawcy i tytule), a wpis starego folderu jest zastępowany playlistą Spotify — bez ponownego pobierania tych utworów.
-- **Uruchomienie:** udostępnienie linku playlisty do MusicSync dopisuje ją do indeksu i od razu pobiera (`AddPlaylistAsync`); przycisk **Aktualizuj playlisty** na zakładce **Dodaj playlistę** aktualizuje po kolei wszystkie playlisty z indeksu (`UpdateAllAsync`). Błąd jednej playlisty (np. PC nie odczytał składu) nie zatrzymuje pozostałych. Albumy i pojedyncze utwory nadal idą zwykłym zadaniem do folderu (diagram wyżej).
+- **Uruchomienie:** udostępnienie linku playlisty do MusicSync dopisuje ją do indeksu i od razu pobiera (`AddPlaylistAsync`); przycisk **Aktualizuj playlisty** na zakładce **Dodaj playlistę** aktualizuje po kolei wszystkie playlisty z indeksu (`UpdateAllAsync`). Błąd jednej playlisty (np. PC nie odczytał składu) nie zatrzymuje pozostałych. Albumy i pojedyncze utwory idą zwykłym zadaniem (diagram wyżej) i nie są aktualizowane.
+- **Albumy i pojedyncze utwory** (`ImportJobFolderAsync`): gdy zadanie zapisze pliki, także po anulowaniu albo błędzie, `SyncOrchestrator.FilesSaved` uruchamia takie samo przeniesienie jak dla starych folderów, w tej samej kolejce co aktualizacje playlist. Jeśli aplikacja zostanie wcześniej zamknięta, zrobi to przy następnym uruchomieniu. Folder nazwany przez użytkownika staje się wpisem o tej nazwie. Folder `spotify-album-{id}` albo `spotify-track-{id}` (`LibraryMigrationPlan.BuildJobFolder`) staje się wpisem z linkiem Spotify, nazwanym od tagu albumu albo „Wykonawca - Tytuł”; ten sam link pobrany ponownie trafia do tego wpisu i nie dodaje drugich kopii. Takie wpisy (`IsFromJob`, `IsAlbumOrTrackUrl`) nigdy nie są odczytywane z PC, a udostępniona playlista ich nie zastępuje.
 - **Automatyczna aktualizacja w tle** (`PlaylistAutoUpdateRunner`, `PlaylistUpdateWorker`, `WorkManagerPlaylistScheduler`): domyślnie włączona; okresowe zadanie WorkManager `musicsync-playlist-auto-update` raz na dobę, z jedynym warunkiem „jest jakakolwiek sieć” (bez wymogu Wi-Fi ani ładowania). `MainApplication.OnCreate` przy każdym starcie aplikacji planuje je (`ExistingPeriodicWorkPolicy.Update`, bez dublowania) albo odwołuje, zależnie od włącznika. Przebieg:
   1. włącznik wyłączony → koniec; brak adresu PC lub klucza w Ustawieniach → koniec bez błędu;
   2. `GET /api/health` z limitem 20 s — PC wyłączony albo telefon poza siecią domową → wynik `Retry` bez komunikatu dla użytkownika; WorkManager ponawia z rosnącym liniowo odstępem (pierwszy raz po 30 min), a następny dzienny przebieg i tak przyjdzie;
