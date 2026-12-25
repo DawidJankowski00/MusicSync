@@ -9,7 +9,8 @@ samodzielnym środowiskiem .NET, więc na komputerze nie trzeba instalować .NET
 
 - kopiuje aplikację do `%ProgramFiles%\MusicSync Server` i dodaje skrót `MusicSync Server` w menu Start
   (opcjonalnie na pulpicie),
-- dodaje reguły zapory tylko dla `MusicSyncServer.exe`: przychodzące TCP 5222 (API) i UDP 5223
+- dodaje reguły zapory tylko dla `MusicSyncServer.exe`: przychodzące TCP na porcie serwera
+  z ustawień użytkownika (API, domyślnie 5222) i UDP 5223
   (wyszukiwanie w sieci lokalnej), profile prywatny i publiczny, `LocalSubnet`,
 - ustawia autostart w `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` dla użytkownika, który
   rozpoczął instalację, i uruchamia program po zakończeniu,
@@ -36,7 +37,7 @@ przycisk „Zainstaluj aktualizację X.Y.Z”. Jedno kliknięcie:
    gdy pochodzi z GitHuba przez HTTPS, a jego rozmiar i SHA-256 zgadzają się z `SHA256SUMS.txt` wydania,
 2. uruchamia go z `/SILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1` (Windows pyta o uprawnienia administratora, jak przy
    zwykłej instalacji) i zamyka aplikację,
-3. instalator podmienia pliki programu, odnawia reguły zapory, zostawia bez zmian wybór autostartu, konfigurację
+3. instalator podmienia pliki programu, odnawia reguły zapory (dla portu ustawionego w aplikacji), zostawia bez zmian wybór autostartu, konfigurację
    w `%APPDATA%\MusicSync` i narzędzia w `%LOCALAPPDATA%\MusicSync`, po czym uruchamia aplikację ponownie;
    powiadomienie pokazuje nową wersję.
 

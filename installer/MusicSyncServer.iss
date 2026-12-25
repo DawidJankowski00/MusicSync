@@ -70,8 +70,8 @@ english.TaskGroupShortcuts=Additional shortcuts:
 polish.TaskGroupShortcuts=Dodatkowe skróty:
 english.IconComment=MusicSync Server - server for your phone
 polish.IconComment=MusicSync Server - serwer dla telefonu
-english.StatusFirewallTcp=Adding Windows Firewall rule for TCP 5222...
-polish.StatusFirewallTcp=Dodawanie reguły zapory TCP 5222...
+english.StatusFirewallTcp=Adding Windows Firewall rule for the server port...
+polish.StatusFirewallTcp=Dodawanie reguły zapory dla portu serwera...
 english.StatusFirewallUdp=Adding Windows Firewall rule for UDP 5223...
 polish.StatusFirewallUdp=Dodawanie reguły zapory UDP 5223...
 english.FirewallTcpDescription=MusicSync Server - API for phone
@@ -101,9 +101,10 @@ Name: "{autodesktop}\MusicSync Server"; Filename: "{app}\{#MyAppExeName}"; Worki
 
 [Run]
 ; Old rules with the same names are deleted in [Code] before install so upgrades never leave duplicates.
-; Program-scoped inbound TCP 5222 (API) and UDP 5223 (LAN discovery) rules across Private and Public
-; profiles, restricted to LocalSubnet (same local network, never open to the public internet).
-Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""MusicSync Server (TCP 5222)"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=private,public protocol=TCP localport=5222 remoteip=LocalSubnet description=""{cm:FirewallTcpDescription}"""; Flags: runhidden; StatusMsg: "{cm:StatusFirewallTcp}"
+; Program-scoped inbound TCP (API, on the port from the user's settings, 5222 by default) and UDP 5223 (LAN discovery)
+; rules across Private and Public profiles, restricted to LocalSubnet (same local network, never open to the public
+; internet). The tray app replaces the TCP rule itself when the port is changed (FirewallRule.cs: same name and scope).
+Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""MusicSync Server (TCP)"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=private,public protocol=TCP localport={code:GetServerPort} remoteip=LocalSubnet description=""{cm:FirewallTcpDescription}"""; Flags: runhidden; StatusMsg: "{cm:StatusFirewallTcp}"
 Filename: "{sys}\netsh.exe"; Parameters: "advfirewall firewall add rule name=""MusicSync Server (UDP 5223)"" dir=in action=allow program=""{app}\{#MyAppExeName}"" enable=yes profile=private,public protocol=UDP localport=5223 remoteip=LocalSubnet description=""{cm:FirewallUdpDescription}"""; Flags: runhidden; StatusMsg: "{cm:StatusFirewallUdp}"
 ; After an in-app update (/UPDATE=1) start the app again for the user who ran it, quietly like at sign-in.
 Filename: "{app}\{#MyAppExeName}"; Parameters: "--updated"; WorkingDir: "{app}"; Flags: nowait runasoriginaluser; Check: IsUpdateFromApp
@@ -112,6 +113,10 @@ Filename: "{app}\{#MyAppExeName}"; Parameters: "--updated"; WorkingDir: "{app}";
 const
   RunValueName = 'MusicSyncServer';
   AutostartArgument = '--autostart';
+  DefaultServerPort = 5222;
+
+var
+  ServerPort: Integer;
 
 // True when the tray app started this setup for an in-app update (/UPDATE=1).
 function IsUpdateFromApp(): Boolean;
@@ -134,11 +139,49 @@ begin
     'advfirewall firewall delete rule name="' + RuleName + '"');
 end;
 
+// The rule "(TCP 5222)" was created by versions up to 1.4.0.
+procedure DeleteFirewallRules();
+begin
+  DeleteFirewallRule('MusicSync Server (TCP 5222)');
+  DeleteFirewallRule('MusicSync Server (TCP)');
+  DeleteFirewallRule('MusicSync Server (UDP 5223)');
+end;
+
 procedure DeleteAutostart();
 begin
   RunAndIgnore(
     ExpandConstant('{sys}\reg.exe'),
     'delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Run" /v "' + RunValueName + '" /f');
+end;
+
+// The server port from the settings of the user who started Setup (they may differ from the administrator who approved
+// it). The script returns 100000 + port as its exit code; without settings, or when anything fails, the port is 5222.
+function GetServerPort(Param: String): String;
+var
+  ResultCode: Integer;
+begin
+  if ServerPort = 0 then
+  begin
+    ServerPort := DefaultServerPort;
+    try
+      if ExecAsOriginalUser(
+        ExpandConstant('{sys}\WindowsPowerShell\v1.0\powershell.exe'),
+        '-NoLogo -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "' +
+        ExpandConstant('{app}\MusicSyncServer.FirstRun.ps1') + '"' +
+        ' -ExecutablePath "' + ExpandConstant('{app}\{#MyAppExeName}') + '" -GetPort',
+        ExpandConstant('{app}'),
+        SW_HIDE,
+        ewWaitUntilTerminated,
+        ResultCode) and (ResultCode > 100000) and (ResultCode <= 165535) then
+        ServerPort := ResultCode - 100000;
+    except
+      Log('Could not read the server port: ' + GetExceptionMessage);
+    end;
+
+    Log('Firewall rule for server port ' + IntToStr(ServerPort) + '.');
+  end;
+
+  Result := IntToStr(ServerPort);
 end;
 
 // Runs the first-run script under the user account that started Setup. ExecAsOriginalUser matches
@@ -203,8 +246,7 @@ begin
   if CurStep = ssInstall then
   begin
     // On upgrade, remove prior rules before adding updated ones to avoid duplicates.
-    DeleteFirewallRule('MusicSync Server (TCP 5222)');
-    DeleteFirewallRule('MusicSync Server (UDP 5223)');
+    DeleteFirewallRules();
   end;
 
   if CurStep = ssDone then
@@ -244,8 +286,7 @@ begin
   if CurUninstallStep = usUninstall then
   begin
     // Remove firewall rules and autostart even if the user chooses to keep configuration/files.
-    DeleteFirewallRule('MusicSync Server (TCP 5222)');
-    DeleteFirewallRule('MusicSync Server (UDP 5223)');
+    DeleteFirewallRules();
     DeleteAutostart();
   end;
 

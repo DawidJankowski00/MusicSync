@@ -20,6 +20,12 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        // The elevated copy of the app that only changes the firewall rule: no tray icon, no second server.
+        if (FirewallRule.TryRunElevated(args, Environment.ProcessPath, FirewallRule.RunNetsh, out var firewallExitCode))
+        {
+            return firewallExitCode;
+        }
+
         var startedAfterUpdate = args.Contains(UpdatedArgument, StringComparer.OrdinalIgnoreCase);
         var startedByWindows = startedAfterUpdate || args.Contains(AutostartManager.AutostartArgument, StringComparer.OrdinalIgnoreCase);
 
