@@ -69,7 +69,9 @@ public static class MauiProgram
 			// At startup old Music/MusicSync/<playlist> folders move to All (MS-30) through the update queue,
 			// because the migration and the update write the same index.
 			legacyMigration: new MusicSync.AndroidApp.Media.AndroidLibraryMigrationMediaStore(
-				Android.App.Application.Context.ContentResolver!)));
+				Android.App.Application.Context.ContentResolver!),
+			// An update stopped by Android continues its job on the PC at the next run, also after an app restart.
+			jobStore: new PlaylistJobStore(Path.Combine(FileSystem.AppDataDirectory, "playlist-jobs.json"))));
 
 		// Player (MS-42): one ExoPlayer per process, queue and history in the app data, files from MediaStore.
 		builder.Services.AddSingleton<MusicSync.AndroidApp.Services.Player.IPlaybackHistoryStore>(_ =>

@@ -26,7 +26,12 @@ internal sealed class FakePlaylistServer : ISyncApiClient
 
     public Queue<Exception> CreateFaults { get; } = new();
 
+    public Exception? DeleteFault { get; set; }
+
     public int StatusRequests { get; private set; }
+
+    /// <summary>File names asked for, in order.</summary>
+    public List<string> Downloads { get; } = [];
 
     public static SyncApiException Fault(SyncApiErrorKind kind, System.Net.HttpStatusCode? status = null) =>
         new(kind, "fault " + kind, status);
@@ -154,7 +159,7 @@ internal sealed class FakePlaylistServer : ISyncApiClient
             DeletedJobs.Add(jobId);
         }
 
-        return Task.CompletedTask;
+        return DeleteFault is { } fault ? Task.FromException(fault) : Task.CompletedTask;
     }
 
     public Task<string> UpdateToolsAsync(CancellationToken cancellationToken = default) => Task.FromResult("OK");
@@ -162,6 +167,8 @@ internal sealed class FakePlaylistServer : ISyncApiClient
     public async Task<string> DownloadFileAsync(Guid jobId, string fileName, Stream destination, string? expectedSha256 = null,
         IProgress<long>? bytesDownloadedProgress = null, CancellationToken cancellationToken = default)
     {
+        cancellationToken.ThrowIfCancellationRequested();
+        Downloads.Add(fileName);
         var bytes = Encoding.UTF8.GetBytes(Content(fileName));
         await destination.WriteAsync(bytes, cancellationToken);
         return expectedSha256 ?? string.Empty;
@@ -176,6 +183,9 @@ internal sealed class RecordingTrackLibrary : IPlaylistTrackLibrary
     public ConcurrentDictionary<string, string> Files { get; } = new(StringComparer.Ordinal);
     public HashSet<string> FailingFileNames { get; } = new(StringComparer.Ordinal);
 
+    /// <summary>Called after a file is in the library, before the update hears about it.</summary>
+    public Action? AfterSave { get; set; }
+
     public async Task<string> SaveTrackAsync(Stream content, string fileName, string mimeType, CancellationToken cancellationToken = default)
     {
         if (FailingFileNames.Contains(fileName))
@@ -187,6 +197,7 @@ internal sealed class RecordingTrackLibrary : IPlaylistTrackLibrary
         var text = await reader.ReadToEndAsync(cancellationToken);
         var stored = fileName.Replace(':', '-');
         Files[stored] = text;
+        AfterSave?.Invoke();
         return stored;
     }
 
