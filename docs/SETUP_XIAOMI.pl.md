@@ -54,6 +54,8 @@ Gdy komputer ma zainstalowany MusicSync Server (`MusicSync-Server-Setup.exe`, [R
 3. Dotknij swojego komputera. Adres wpisze się w pole **Adres serwera**, a kursor przejdzie do pola klucza.
 4. Przepisz klucz z okna na komputerze (pole podpowiada „Klucz z okna MusicSync na komputerze”) i dotknij **Zapisz**, potem **Testuj połączenie**.
 
+**Szybciej kodem QR:** dotknij **Skanuj kod QR** i skieruj aparat na kod w oknie konfiguracji. Telefon sprawdzi adres i klucz, a gdy serwer je przyjmie, sam je zapisze. W przeciwnym razie zapisane ustawienia zostają bez zmian, a komunikat mówi, co zrobić.
+
 ![Ustawienia telefonu: Znajdź komputer w sieci](images/phone-settings-find-computer-pl.png)
 
 Wyszukiwanie nie wysyła klucza. Komputer odpowiada tylko swoją nazwą, portem i wersją, a klucz wpisujesz Ty.
@@ -93,7 +95,7 @@ Ręcznie wpisujesz adres, gdy wyszukiwanie nie działa albo łączysz się spoza
    - Otwórz zakładka **Ustawienia** (na dole ekranu).
    - Wpisz **Adres serwera** (np. `http://192.168.1.10:5222` w LAN albo `http://100.64.0.12:5222` w Tailscale).
    - Wpisz **Klucz X-Api-Key** dokładnie taki sam jak **Klucz dostępu** w oknie konfiguracji (w wersji przenośnej: `Server:ApiKey` na PC).
-   - Kliknij **Zapisz**, a następnie **Testuj połączenie** — komunikat powinien potwierdzić wersję serwera i dostępność silnika `spotDL` (oraz opcjonalnie `Spotify Direct`).
+   - Kliknij **Zapisz**, a następnie **Testuj połączenie** — komunikat powinien potwierdzić, że połączenie działa, i pokazać wersję serwera oraz dostępność silnika `spotDL` (i opcjonalnie `Spotify Direct`). Test sprawdza też klucz: błędny albo brakujący klucz ma osobny komunikat, inny niż brak połączenia.
 
 ## 4. Biblioteka, playlisty `.m3u8`, odtwarzacz offline i Android Auto
 

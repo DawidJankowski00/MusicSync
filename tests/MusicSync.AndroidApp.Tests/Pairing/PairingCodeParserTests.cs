@@ -97,7 +97,7 @@ public sealed class PairingCodeParserTests
     }
 
     [Fact]
-    public async Task ApplyPairingCodeAsync_fills_url_and_key_and_immediately_runs_test_connection()
+    public async Task ApplyPairingCodeAsync_fills_url_and_key_and_saves_them_after_the_connection_test()
     {
         var client = new RecordingHealthClient();
         var viewModel = new SettingsViewModel(new InMemorySettingsStore(), client);
@@ -111,7 +111,7 @@ public sealed class PairingCodeParserTests
         Assert.Equal(1, client.HealthCalls);
         Assert.Equal("http://192.168.1.44:5222", client.ConfiguredUrl);
         Assert.Equal("PAIR-1234-5678", client.ConfiguredKey);
-        Assert.Equal("The connection to the PC server works.", viewModel.StatusMessage);
+        Assert.Equal("The phone is connected to the PC server. The address and key are saved.", viewModel.StatusMessage);
         Assert.Contains("1.5.0", viewModel.HealthDetails, StringComparison.Ordinal);
     }
 
@@ -161,6 +161,9 @@ public sealed class PairingCodeParserTests
             HealthCalls++;
             return Task.FromResult(new HealthResponse("1.5.0", true, false));
         }
+
+        public Task<string> GetToolsUpdateStatusAsync(CancellationToken cancellationToken = default) =>
+            Task.FromResult("""{"state":"idle","succeeded":null}""");
 
         public Task<Guid> CreateJobAsync(CreateJobRequest request, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();

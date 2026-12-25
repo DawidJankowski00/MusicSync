@@ -147,6 +147,21 @@
   <data name="ConnectionOk" xml:space="preserve">
     <value>Połączenie z serwerem PC działa.</value>
   </data>
+  <data name="ConnectionKeyMissing" xml:space="preserve">
+    <value>Serwer PC odpowiada, ale brakuje klucza dostępu. Wpisz klucz z okna MusicSync na komputerze i sprawdź jeszcze raz.</value>
+  </data>
+  <data name="ConnectionKeyRejected" xml:space="preserve">
+    <value>Serwer PC odpowiada, ale nie przyjmuje tego klucza dostępu. Sprawdź klucz w oknie MusicSync na komputerze.</value>
+  </data>
+  <data name="PairingSaved" xml:space="preserve">
+    <value>Telefon jest połączony z serwerem PC. Adres i klucz zostały zapisane.</value>
+  </data>
+  <data name="PairingKeyRejected" xml:space="preserve">
+    <value>Serwer PC odpowiada, ale nie przyjmuje klucza z tego kodu QR. Zapisane ustawienia się nie zmieniły. Pokaż na komputerze nowy kod i zeskanuj go.</value>
+  </data>
+  <data name="PairingNotSaved" xml:space="preserve">
+    <value>{0} Zeskanowany adres i klucz nie są jeszcze zapisane. Sprawdź, czy komputer jest włączony, a telefon jest w tej samej sieci, i zeskanuj kod ponownie. Możesz też dotknąć Zapisz, żeby zapisać je mimo to.</value>
+  </data>
   <data name="ConnectionCheckCancelled" xml:space="preserve">
     <value>Przerwano sprawdzanie połączenia.</value>
   </data>

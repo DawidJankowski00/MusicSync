@@ -10,6 +10,10 @@ public sealed class SettingsViewModelTests
     private const string ValidUrl = "http://192.168.1.10:5000";
     private const string ApiKey = "secret-api-key-123";
 
+    private const string ScannedUrl = "http://192.168.1.44:5222";
+    private const string ScannedKey = "PAIR-1234-5678";
+    private const string PairingCode = "musicsync://pair?url=http%3A%2F%2F192.168.1.44%3A5222&key=PAIR-1234-5678";
+
     private const string SuccessfulUpdateReport =
         """{"ytDlp":{"toolName":"yt-dlp","succeeded":true,"exitCode":0,"output":"Updated","errorMessage":null},"spotDl":{"toolName":"spotdl","succeeded":true,"exitCode":0,"output":"Successfully installed","errorMessage":null},"succeeded":true}""";
 
@@ -199,6 +203,99 @@ public sealed class SettingsViewModelTests
 
         Assert.Equal("Nie można połączyć się z serwerem PC.", viewModel.StatusMessage);
         Assert.False(viewModel.IsBusy);
+    }
+
+    [Theory]
+    [InlineData("en-US", "The PC server answers, but it does not accept this access key.")]
+    [InlineData("pl-PL", "Serwer PC odpowiada, ale nie przyjmuje tego klucza dostępu.")]
+    public async Task TestConnectionAsync_tells_a_wrong_key_apart_from_no_connection(string culture, string expected)
+    {
+        using var language = new UiCultureScope(culture);
+        var client = new FakeSyncApiClient { UpdateStatusFactory = _ => Task.FromException<string>(WrongKey()) };
+        var viewModel = CreateViewModel(client: client);
+        viewModel.ServerUrl = ValidUrl;
+        viewModel.ApiKey = ApiKey;
+
+        await viewModel.TestConnectionAsync();
+
+        Assert.StartsWith(expected, viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("1.0.0", viewModel.HealthDetails, StringComparison.Ordinal);
+        Assert.False(viewModel.IsBusy);
+    }
+
+    [Fact]
+    public async Task TestConnectionAsync_without_a_key_says_that_the_server_answers_and_the_key_is_missing()
+    {
+        var client = new FakeSyncApiClient();
+        var viewModel = CreateViewModel(client: client);
+        viewModel.ServerUrl = ValidUrl;
+        viewModel.ApiKey = "  ";
+
+        await viewModel.TestConnectionAsync();
+
+        Assert.StartsWith("The PC server answers, but the access key is missing.", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Contains("1.0.0", viewModel.HealthDetails, StringComparison.Ordinal);
+        Assert.Equal(0, client.UpdateStatusCalls);
+    }
+
+    [Fact]
+    public async Task A_scanned_code_with_an_accepted_key_is_saved_without_tapping_save()
+    {
+        var store = new FakeSettingsStore { Stored = new SettingsValues(ValidUrl, ApiKey) };
+        var viewModel = CreateViewModel(store);
+        await viewModel.LoadAsync();
+
+        var saved = await viewModel.ApplyPairingCodeAsync(PairingCode);
+
+        Assert.True(saved);
+        Assert.Equal(new SettingsValues(ScannedUrl, ScannedKey), store.Saved);
+        Assert.Equal("The phone is connected to the PC server. The address and key are saved.", viewModel.StatusMessage);
+    }
+
+    [Fact]
+    public async Task A_scanned_code_with_a_rejected_key_leaves_the_saved_settings_and_the_fields()
+    {
+        var store = new FakeSettingsStore { Stored = new SettingsValues(ValidUrl, ApiKey) };
+        var client = new FakeSyncApiClient();
+        var viewModel = CreateViewModel(store, client);
+        await viewModel.LoadAsync();
+        client.UpdateStatusFactory = _ => Task.FromException<string>(WrongKey());
+
+        var saved = await viewModel.ApplyPairingCodeAsync(PairingCode);
+
+        Assert.False(saved);
+        Assert.Null(store.Saved);
+        Assert.Equal((ValidUrl, ApiKey), (viewModel.ServerUrl, viewModel.ApiKey));
+        Assert.Contains("Show a new code on the computer", viewModel.StatusMessage, StringComparison.Ordinal);
+        Assert.Empty(viewModel.HealthDetails);
+    }
+
+    [Fact]
+    public async Task A_scanned_code_with_the_server_off_is_not_saved_but_stays_in_the_fields()
+    {
+        var store = new FakeSettingsStore { Stored = new SettingsValues(ValidUrl, ApiKey) };
+        var client = new FakeSyncApiClient { HealthException = new SyncApiException(SyncApiErrorKind.NetworkError, "Cannot connect.") };
+        var viewModel = CreateViewModel(store, client);
+        await viewModel.LoadAsync();
+
+        var saved = await viewModel.ApplyPairingCodeAsync(PairingCode);
+
+        Assert.False(saved);
+        Assert.Null(store.Saved);
+        Assert.StartsWith("Cannot connect. The scanned address and key are not saved yet.", viewModel.StatusMessage, StringComparison.Ordinal);
+
+        Assert.True(await viewModel.SaveAsync());
+        Assert.Equal(new SettingsValues(ScannedUrl, ScannedKey), store.Saved);
+    }
+
+    [Fact]
+    public async Task A_scanned_code_that_cannot_be_stored_reports_the_failure()
+    {
+        var viewModel = CreateViewModel(new FakeSettingsStore { SaveException = new IOException("disk full") });
+
+        Assert.False(await viewModel.ApplyPairingCodeAsync(PairingCode));
+
+        Assert.Contains("Could not save settings", viewModel.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -593,6 +690,9 @@ public sealed class SettingsViewModelTests
         Assert.Contains(nameof(SettingsViewModel.IsNotBusy), changed);
         Assert.Contains(nameof(SettingsViewModel.HealthDetails), changed);
     }
+
+    private static SyncApiException WrongKey() =>
+        new(SyncApiErrorKind.Unauthorized, "Access denied (401).", System.Net.HttpStatusCode.Unauthorized);
 
     private static SettingsViewModel CreateViewModel(
         FakeSettingsStore? store = null,
