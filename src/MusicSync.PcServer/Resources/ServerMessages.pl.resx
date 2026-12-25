@@ -99,6 +99,9 @@
   <data name="SnapshotNoTrackList" xml:space="preserve">
     <value>spotDL zwrócił nieoczekiwany format składu playlisty (brak listy utworów).</value>
   </data>
+  <data name="SnapshotEmpty" xml:space="preserve">
+    <value>Spotify nie zwrócił żadnych utworów tej playlisty. Może być pusta, prywatna albo chwilowo niedostępna. Sprawdź ją w Spotify i spróbuj ponownie.</value>
+  </data>
   <data name="SnapshotUnexpectedEntry" xml:space="preserve">
     <value>spotDL zwrócił nieoczekiwany wpis w składzie playlisty.</value>
   </data>

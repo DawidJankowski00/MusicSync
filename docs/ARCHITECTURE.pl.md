@@ -279,7 +279,7 @@ Kody odpowiedzi:
 ```
 
 - `400 Bad Request` — `url` nie jest linkiem do playlisty Spotify: `{ "error": "…" }`,
-- `502 Bad Gateway` — spotDL nie odczytał playlisty; `error` mówi dlaczego (np. playlista prywatna albo generowana dla konta, jak Daily Mix),
+- `502 Bad Gateway` — spotDL nie odczytał playlisty; `error` mówi dlaczego (np. playlista prywatna albo generowana dla konta, jak Daily Mix); tak samo zgłaszana jest pusta lista utworów, więc telefon zachowuje zapisaną playlistę,
 - `401 Unauthorized`.
 
 ## Aktualizacja playlist (biblioteka `All` i pliki `.m3u8`)

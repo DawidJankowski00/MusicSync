@@ -1,3 +1,4 @@
+using MusicSync.AndroidApp.Resources.Strings;
 using MusicSync.AndroidApp.Services;
 using static MusicSync.AndroidApp.Tests.Update.FakePlaylistServer;
 
@@ -283,6 +284,56 @@ public sealed class PlaylistUpdateServiceTests : IDisposable
 
         Assert.Equal((PlaylistUpdateOutcome.PartiallyUpdated, 1, 1), (result.Outcome, result.DownloadedCount, result.FailedDownloads));
         Assert.Equal(["All/Artist a2 - Song a2.mp3"], PathsIn(_playlistFiles.Files["Road Trip.m3u8"]));
+    }
+
+    [Fact]
+    public async Task Empty_answer_leaves_a_saved_playlist_and_its_m3u8_unchanged()
+    {
+        var url = Url('A');
+        _server.SetPlaylist(url, "Road Trip", Track("a1"), Track("a2"));
+        var service = CreateService();
+        await service.AddPlaylistAsync(url);
+        var savedFile = _playlistFiles.Files["Road Trip.m3u8"];
+
+        // What servers up to 1.4.0 send when spotDL gives an empty list.
+        _server.SetPlaylist(url, "Playlista");
+        var result = Assert.Single(await service.UpdateAllAsync());
+
+        Assert.Equal(PlaylistUpdateOutcome.Failed, result.Outcome);
+        Assert.Equal(("Road Trip", 0, Sync.EmptySnapshotKept), (result.Name, result.RemovedCount, result.Error));
+        var playlist = Assert.Single((await _store.LoadAsync()).Playlists);
+        Assert.Equal(("Road Trip", "Road Trip.m3u8"), (playlist.Name, playlist.FileName));
+        Assert.Equal([Id("a1"), Id("a2")], playlist.TrackIds);
+        Assert.Equal(["Road Trip.m3u8"], _playlistFiles.Writes);
+        Assert.Equal(savedFile, Assert.Single(_playlistFiles.Files).Value);
+        Assert.Empty(_playlistFiles.Deletes);
+    }
+
+    [Fact]
+    public async Task New_playlist_without_tracks_is_not_added_and_says_so()
+    {
+        _server.SetPlaylist(Url('A'), "Nothing yet");
+
+        var result = await CreateService().AddPlaylistAsync(Url('A'));
+
+        Assert.Equal((PlaylistUpdateOutcome.Failed, Sync.EmptySnapshotNew), (result.Outcome, result.Error));
+        Assert.Empty((await _store.LoadAsync()).Playlists);
+        Assert.Empty(_playlistFiles.Writes);
+    }
+
+    [Fact]
+    public async Task Answer_without_a_name_keeps_the_saved_name()
+    {
+        var url = Url('A');
+        _server.SetPlaylist(url, "Road Trip", Track("a1"));
+        var service = CreateService();
+        await service.AddPlaylistAsync(url);
+
+        _server.SetPlaylist(url, string.Empty, Track("a1"), Track("a2"));
+        var result = Assert.Single(await service.UpdateAllAsync());
+
+        Assert.Equal((PlaylistUpdateOutcome.Updated, "Road Trip", 1), (result.Outcome, result.Name, result.AddedCount));
+        Assert.Equal(["Road Trip.m3u8"], _playlistFiles.Files.Keys);
     }
 
     [Fact]
