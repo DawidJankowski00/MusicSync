@@ -48,7 +48,8 @@ public sealed class PlaylistUpdateWorker : Worker
         }
         catch (OperationCanceledException)
         {
-            // System stopped the worker (timeout, network loss): downloaded tracks are already indexed, remainder runs on retry.
+            // System stopped the worker (timeout, network loss): downloaded tracks are already indexed, and the retry
+            // continues the job left running on the PC.
             return Result.InvokeRetry();
         }
         catch (Exception ex)

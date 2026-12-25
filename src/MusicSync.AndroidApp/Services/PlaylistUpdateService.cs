@@ -127,6 +127,7 @@ public sealed class PlaylistUpdateService
     private readonly ISyncForegroundService _foreground;
     private readonly TimeProvider _time;
     private readonly ILibraryMigrationMediaStore? _legacyMigration;
+    private readonly IPlaylistJobStore _jobStore;
     private readonly SemaphoreSlim _runGate = new(1, 1);
     private readonly Lock _stateLock = new();
 
@@ -149,7 +150,8 @@ public sealed class PlaylistUpdateService
         Func<TimeSpan, CancellationToken, Task>? delay = null,
         ISyncForegroundService? foregroundService = null,
         TimeProvider? timeProvider = null,
-        ILibraryMigrationMediaStore? legacyMigration = null)
+        ILibraryMigrationMediaStore? legacyMigration = null,
+        IPlaylistJobStore? jobStore = null)
     {
         _client = client ?? throw new ArgumentNullException(nameof(client));
         _store = store ?? throw new ArgumentNullException(nameof(store));
@@ -160,6 +162,7 @@ public sealed class PlaylistUpdateService
         _foreground = foregroundService ?? NullSyncForegroundService.Instance;
         _time = timeProvider ?? TimeProvider.System;
         _legacyMigration = legacyMigration;
+        _jobStore = jobStore ?? new PlaylistJobStore();
     }
 
     /// <summary>State changed (playlist list, status message, running state); raised from background threads.</summary>
@@ -649,7 +652,7 @@ public sealed class PlaylistUpdateService
                 index.UpsertPlaylist(replacedLegacy);
             }
 
-            // Tracks downloaded before the error are already saved in the index (flushed per chunk in DownloadNewTracksAsync),
+            // Tracks downloaded before the error are already saved in the index (one by one in TakeJobAsync),
             // so the next run will not re-download them.
             return new PlaylistUpdateResult(
                 LibraryIndex.NormalizePlaylistUrl(url),
@@ -818,76 +821,121 @@ public sealed class PlaylistUpdateService
     {
         var downloaded = 0;
         var failed = 0;
-        var chunkSize = Math.Clamp(_options.MaxTrackIdsPerJob, 1, 200);
-        foreach (var chunk in diff.TracksToDownload.Chunk(chunkSize))
+        var toOrder = diff.TracksToDownload.ToList();
+
+        // An earlier update was stopped (e.g. by Android's time limit) while its job ran on the PC: take that job first.
+        if (_jobStore.Find(diff.PlaylistUrl) is { } pending)
         {
-            var wanted = chunk.ToDictionary(track => track.TrackId.Trim(), StringComparer.Ordinal);
-            Report(position, count, diff.PlaylistName, Text.Format(Sync.DownloadingNewTracksCount, wanted.Count));
+            var ordered = pending.TrackIds.ToHashSet(StringComparer.Ordinal);
+            var wanted = toOrder.Where(track => ordered.Contains(track.TrackId.Trim())).ToList();
+            if (await TakeJobAsync(pending.JobId, wanted, isContinued: true).ConfigureAwait(false))
+            {
+                toOrder.RemoveAll(wanted.Contains);
+            }
+        }
+
+        var chunkSize = Math.Clamp(_options.MaxTrackIdsPerJob, 1, 200);
+        foreach (var chunk in toOrder.Chunk(chunkSize))
+        {
+            var trackIds = chunk.Select(track => track.TrackId.Trim()).ToList();
+            Report(position, count, diff.PlaylistName, Text.Format(Sync.DownloadingNewTracksCount, trackIds.Count));
             // Not repeated after an error: the PC may have accepted the job although its answer was lost,
             // and a second request would order the same tracks twice.
             var jobId = await _client.CreateJobAsync(
-                new CreateJobRequest(diff.PlaylistUrl, _options.Engine, _options.AudioFormat, null, wanted.Keys.ToList()),
+                new CreateJobRequest(diff.PlaylistUrl, _options.Engine, _options.AudioFormat, null, trackIds),
                 cancellationToken).ConfigureAwait(false);
-
-            var saved = new HashSet<string>(StringComparer.Ordinal);
-            try
-            {
-                var status = await WaitForJobAsync(jobId, diff.PlaylistName, position, count, cancellationToken).ConfigureAwait(false);
-                foreach (var file in status.Files)
-                {
-                    // Files without Spotify ID cannot be matched to playlist tracks (older server) — skip.
-                    if (file.TrackId is not { } trackId ||
-                        !wanted.TryGetValue(trackId.Trim(), out var track) ||
-                        saved.Contains(track.TrackId.Trim()))
-                    {
-                        continue;
-                    }
-
-                    try
-                    {
-                        Report(position, count, diff.PlaylistName, Text.Format(Sync.TransferringTrackProgress, saved.Count + 1, wanted.Count, track.Title));
-                        var storedName = await TransferAsync(jobId, file, cancellationToken).ConfigureAwait(false);
-                        index.UpsertTrack(new LibraryTrackEntry(
-                            track.TrackId.Trim(),
-                            storedName,
-                            track.Title,
-                            track.Artists?.ToList() ?? [],
-                            track.Album,
-                            track.DurationSeconds,
-                            file.SizeBytes,
-                            file.Sha256,
-                            _time.GetUtcNow()));
-                        missingFiles.Remove(storedName);
-                        saved.Add(track.TrackId.Trim());
-                        downloaded++;
-                    }
-                    catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
-                    {
-                        System.Diagnostics.Debug.WriteLine($"Playlist update: {file.FileName}: {ex.Message}");
-                    }
-                }
-
-                if (saved.Count > 0)
-                {
-                    await _store.SaveAsync(index, cancellationToken).ConfigureAwait(false);
-                }
-            }
-            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
-            {
-                // Giving up on this job: without this the PC would finish and keep files nobody takes.
-                if (ex is not SyncApiException { Kind: SyncApiErrorKind.NotFound })
-                {
-                    await TryDeleteJobAsync(jobId, cancellationToken).ConfigureAwait(false);
-                }
-
-                throw;
-            }
-
-            failed += wanted.Count - saved.Count;
-            await TryDeleteJobAsync(jobId, cancellationToken).ConfigureAwait(false);
+            _jobStore.Set(diff.PlaylistUrl, new PendingPlaylistJob(jobId, trackIds, _time.GetUtcNow()));
+            await TakeJobAsync(jobId, chunk, isContinued: false).ConfigureAwait(false);
         }
 
         return (downloaded, failed);
+
+        // Waits for the job and saves its tracks. False: the PC no longer knows the continued job, so order the tracks again.
+        async Task<bool> TakeJobAsync(Guid jobId, IReadOnlyCollection<PlaylistTrackDto> tracks, bool isContinued)
+        {
+            var wanted = tracks.ToDictionary(track => track.TrackId.Trim(), StringComparer.Ordinal);
+            var saved = 0;
+            if (wanted.Count > 0)
+            {
+                try
+                {
+                    var status = await WaitForJobAsync(jobId, diff.PlaylistName, position, count, cancellationToken).ConfigureAwait(false);
+                    saved = await TransferTracksAsync(jobId, status, wanted).ConfigureAwait(false);
+                }
+                catch (SyncApiException ex) when (ex.Kind == SyncApiErrorKind.NotFound)
+                {
+                    _jobStore.Set(diff.PlaylistUrl, null);
+                    if (isContinued)
+                    {
+                        return false;
+                    }
+
+                    throw;
+                }
+                catch (Exception) when (!cancellationToken.IsCancellationRequested)
+                {
+                    // Giving up on this job: without this the PC would finish and keep files nobody takes. When the PC cannot
+                    // be told, the next update continues the job. A cancelled update leaves it running for the next one too.
+                    await DropJobAsync(jobId).ConfigureAwait(false);
+                    throw;
+                }
+            }
+
+            failed += wanted.Count - saved;
+            await DropJobAsync(jobId, forgetAlways: true).ConfigureAwait(false);
+            return true;
+        }
+
+        async Task DropJobAsync(Guid jobId, bool forgetAlways = false)
+        {
+            if (await TryDeleteJobAsync(jobId, cancellationToken).ConfigureAwait(false) || forgetAlways)
+            {
+                _jobStore.Set(diff.PlaylistUrl, null);
+            }
+        }
+
+        async Task<int> TransferTracksAsync(Guid jobId, JobStatusResponse status, Dictionary<string, PlaylistTrackDto> wanted)
+        {
+            var saved = new HashSet<string>(StringComparer.Ordinal);
+            foreach (var file in status.Files)
+            {
+                // Files without Spotify ID cannot be matched to playlist tracks (older server) — skip.
+                if (file.TrackId is not { } trackId ||
+                    !wanted.TryGetValue(trackId.Trim(), out var track) ||
+                    saved.Contains(track.TrackId.Trim()))
+                {
+                    continue;
+                }
+
+                try
+                {
+                    Report(position, count, diff.PlaylistName, Text.Format(Sync.TransferringTrackProgress, saved.Count + 1, wanted.Count, track.Title));
+                    var storedName = await TransferAsync(jobId, file, cancellationToken).ConfigureAwait(false);
+                    index.UpsertTrack(new LibraryTrackEntry(
+                        track.TrackId.Trim(),
+                        storedName,
+                        track.Title,
+                        track.Artists?.ToList() ?? [],
+                        track.Album,
+                        track.DurationSeconds,
+                        file.SizeBytes,
+                        file.Sha256,
+                        _time.GetUtcNow()));
+                    // At once and also after a cancel: Android can end the app at any moment, and a file that is not in the
+                    // index would be downloaded again.
+                    await _store.SaveAsync(index, CancellationToken.None).ConfigureAwait(false);
+                    missingFiles.Remove(storedName);
+                    saved.Add(track.TrackId.Trim());
+                    downloaded++;
+                }
+                catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                {
+                    System.Diagnostics.Debug.WriteLine($"Playlist update: {file.FileName}: {ex.Message}");
+                }
+            }
+
+            return saved.Count;
+        }
     }
 
     /// <summary>
@@ -944,18 +992,26 @@ public sealed class PlaylistUpdateService
         StatusCode: >= System.Net.HttpStatusCode.InternalServerError and not System.Net.HttpStatusCode.BadGateway
     };
 
-    /// <summary>Deletes the job on the PC, best-effort: the PC also cleans up old jobs itself.</summary>
-    private async Task TryDeleteJobAsync(Guid jobId, CancellationToken cancellationToken)
+    /// <summary>
+    /// Deletes the job on the PC, best-effort: the PC also cleans up old jobs itself. True when the PC no longer has it.
+    /// </summary>
+    private async Task<bool> TryDeleteJobAsync(Guid jobId, CancellationToken cancellationToken)
     {
         using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
         limit.CancelAfter(_options.DeleteJobTimeout);
         try
         {
             await _client.DeleteJobAsync(jobId, limit.Token).ConfigureAwait(false);
+            return true;
+        }
+        catch (SyncApiException ex) when (ex.Kind == SyncApiErrorKind.NotFound)
+        {
+            return true;
         }
         catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
         {
             System.Diagnostics.Debug.WriteLine($"Playlist update: DELETE job {jobId}: {ex.Message}");
+            return false;
         }
     }
 
