@@ -1,6 +1,7 @@
 using MusicSync.AndroidApp.Services;
 using MusicSync.AndroidApp.Tests.Localization;
 using MusicSync.AndroidApp.ViewModels;
+using MusicSync.Shared;
 using static MusicSync.AndroidApp.Tests.Update.FakePlaylistServer;
 
 namespace MusicSync.AndroidApp.Tests.Update;
@@ -113,6 +114,60 @@ public sealed class MainViewModelPlaylistTests : IDisposable
         Assert.Equal("https://open.spotify.com/album/4aawyAB9vmqN3uQ7FjRGTy", Assert.Single(_server.CreatedJobs).Url);
         Assert.Null(_server.CreatedJobs[0].TrackIds);
         Assert.Empty(vm.Playlists);
+    }
+
+    [Theory]
+    [InlineData("en-US", true, "Spotify Direct applies only to albums and tracks.")]
+    [InlineData("pl-PL", true, "Spotify Direct działa tylko dla albumów i utworów.")]
+    [InlineData("en-US", false, null)]
+    public async Task A_playlist_says_that_it_uses_spotDL_when_Spotify_Direct_is_on(string culture, bool direct, string? expected)
+    {
+        using var language = new UiCultureScope(culture);
+        var url = Url('A');
+        _server.SetPlaylist(url, "Road Trip", Track("a1"));
+        _server.SpotifyDirectAvailable = true;
+        var vm = await CreateConfiguredViewModelAsync();
+        vm.UseSpotifyDirect = direct;
+        var changed = new List<string?>();
+        vm.PropertyChanged += (_, e) => changed.Add(e.PropertyName);
+
+        vm.Url = $"Listen: {url}?si=abc";
+        Assert.True(vm.IsPlaylistLink);
+        Assert.Contains(nameof(vm.IsPlaylistLink), changed);
+
+        await vm.SubmitAsync();
+        await vm.PlaylistWork;
+
+        Assert.False(vm.IsPlaylistLink);
+        if (expected is null)
+        {
+            Assert.DoesNotContain("Spotify Direct", vm.StatusMessage, StringComparison.Ordinal);
+        }
+        else
+        {
+            Assert.EndsWith(expected, vm.StatusMessage, StringComparison.Ordinal);
+        }
+
+        Assert.Equal(DownloadEngine.SpotDl, Assert.Single(_server.CreatedJobs).Engine);
+    }
+
+    [Theory]
+    [InlineData("album", true, DownloadEngine.SpotifyDirect)]
+    [InlineData("album", false, DownloadEngine.SpotDl)]
+    [InlineData("track", true, DownloadEngine.SpotifyDirect)]
+    [InlineData("track", false, DownloadEngine.SpotDl)]
+    public async Task Albums_and_tracks_use_the_chosen_engine_and_show_no_note(string kind, bool direct, DownloadEngine expected)
+    {
+        _server.SpotifyDirectAvailable = true;
+        var vm = await CreateConfiguredViewModelAsync();
+        vm.UseSpotifyDirect = direct;
+        vm.Url = $"https://open.spotify.com/{kind}/4aawyAB9vmqN3uQ7FjRGTy";
+        Assert.False(vm.IsPlaylistLink);
+
+        await vm.SubmitAsync();
+
+        Assert.Equal(expected, Assert.Single(_server.CreatedJobs).Engine);
+        Assert.DoesNotContain("Spotify Direct", vm.StatusMessage, StringComparison.Ordinal);
     }
 
     [Fact]

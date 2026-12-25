@@ -57,6 +57,9 @@
   <data name="UseSpotifyDirectHint" xml:space="preserve">
     <value>Wybór silnika; niedostępny, gdy serwer PC go nie oferuje</value>
   </data>
+  <data name="PlaylistsUseSpotDl" xml:space="preserve">
+    <value>Playlisty są zawsze pobierane przez spotDL; Spotify Direct działa tylko dla albumów i utworów.</value>
+  </data>
   <data name="FolderLabel" xml:space="preserve">
     <value>Folder w Music/MusicSync (opcjonalnie)</value>
   </data>
