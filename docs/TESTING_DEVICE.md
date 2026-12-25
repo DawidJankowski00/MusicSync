@@ -127,34 +127,39 @@ Record each item as OK or an error with a short description. The numbering is us
 - [ ] Settings: address `http://100.x.y.z:5222`, **Save**, **Test connection** → OK.
 - [ ] Back on Wi-Fi: the LAN address still works (or switch back to it in Settings).
 
-### C. Downloading a Playlist
+### C. Downloading an Album
 
-- [ ] Phone: share a playlist from Spotify to MusicSync (Share), or paste the link and choose
+Playlists take another path and ignore the folder name; they are tested in section F.
+
+- [ ] Phone: share an album from Spotify to MusicSync (Share), or paste the link and choose
       **Download to phone**.
-- [ ] Folder: for example `Test AA` (empty = `Music/MusicSync/Playlista`).
+- [ ] Folder: `Test AA`.
 - [ ] The phone shows the phases: "PC is downloading", then "Transferring to phone", "Done".
 - [ ] PC: the server log shows spotDL progress; `spotDlAvailable` was `true`.
-- [ ] Phone: the files are in `Music/MusicSync/Test AA` (file manager or the player library),
-      with title and artist.
+- [ ] Phone: right after "Done", without restarting the app, `Test AA` is on the **Add playlist** and
+      **Player** tabs with all its tracks, with title and artist. In a file manager the files are in
+      `Music/MusicSync/All`, and there is `Music/MusicSync/Test AA.m3u8`.
 - [ ] While jobs are active, a progress notification is shown (ForegroundService); after
       the screen turns off or you switch to another app, the transfer continues.
-- [ ] Ordering the same playlist again: "Saved 0, already there N (of N)" (deduplication).
+- [ ] Two other albums with the **folder field empty**: each has its own entry named after the album.
+- [ ] One of those two albums again, folder empty: still one entry with the same number of tracks, and no
+      second copies (`… (2).mp3`) in `All`.
 
 ### D. Offline Player (No Network)
 
 - [ ] Airplane mode (or Wi-Fi and data off).
 - [ ] VLC: Library → add the `Music/MusicSync` folder (or `Music`), find the playlist, play it.
-- [ ] Auxio / Musicolet: scan the library, choose `Music/MusicSync/Test AA`, play it.
+- [ ] Auxio / Musicolet: scan the library, open `Music/MusicSync/Test AA.m3u8`, play it.
 - [ ] Works: title, artist, cover (if any), next/previous track.
 
 ### E. Android Auto (in the Car)
 
 - [ ] Connect the phone to the car (USB or wireless); Android Auto starts.
 - [ ] In Android Auto, open VLC / Auxio / Musicolet (the player icon in the AA launcher).
-- [ ] Choose the playlist from `Music/MusicSync/Test AA` and play it.
+- [ ] Choose the `Test AA` playlist and play it.
 - [ ] Works: sound, pause, next/previous, title on the car screen.
 - [ ] Works without mobile coverage (if the car/AA needs internet for navigation, describe it in the notes).
-- [ ] If the player does not see the folder: add it to the library **before** connecting to the car.
+- [ ] If the player does not see the playlist: add the `Music/MusicSync` folder to the library **before** connecting to the car.
 
 ### F. Playlist Updates (`All` Library + `.m3u8`)
 
