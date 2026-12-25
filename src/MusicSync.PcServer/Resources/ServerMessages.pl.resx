@@ -57,6 +57,12 @@
   <data name="JobCancelled" xml:space="preserve">
     <value>Zadanie zostało anulowane.</value>
   </data>
+  <data name="JobStoppedNoProgress" xml:space="preserve">
+    <value>Pobieranie zatrzymano, bo przez {0} min nic się nie działo. Spróbuj ponownie później.</value>
+  </data>
+  <data name="JobStoppedTooLong" xml:space="preserve">
+    <value>Pobieranie zatrzymano, bo trwało dłużej niż {0} h.</value>
+  </data>
   <data name="SpotDlProgramNotFound" xml:space="preserve">
     <value>Nie znaleziono programu '{0}'. Jeśli serwer właśnie pobiera spotDL w tle, spróbuj ponownie za chwilę. Możesz też zainstalować Python 3.10+ i uruchomić: pip install spotdl.</value>
   </data>
