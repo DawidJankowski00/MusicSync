@@ -268,7 +268,12 @@ public sealed class ToolUseGateTests : IAsyncDisposable
     [Fact]
     public async Task The_real_server_shares_one_gate()
     {
-        await using var factory = new MusicSyncServerFactory();
+        await using var original = new MusicSyncServerFactory();
+        await using var factory = original.WithWebHostBuilder(builder => builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IPlaylistReader>();
+            services.AddSingleton<IPlaylistReader>(_reader);
+        }));
         using var client = JobApi.CreateClient(factory);
         using var held = await factory.Services.GetRequiredService<ToolUseGate>().EnterAsync(ToolUse.Update, CancellationToken.None);
 
@@ -279,7 +284,7 @@ public sealed class ToolUseGateTests : IAsyncDisposable
         var snapshots = factory.Services.GetRequiredService<PlaylistSnapshotService>();
         snapshots.GetOrStart(PlaylistA);
         await Task.Delay(200);
-        Assert.Equal(PlaylistSnapshotState.Running, snapshots.GetOrStart(PlaylistA).State);
+        Assert.Empty(Events());
         factory.Services.GetRequiredService<ToolUpdateService>().TryStartAutomatic();
         await WaitUntilAsync(() => factory.Services.GetRequiredService<ToolUpdateService>().GetStatus().WaitingForDownload == true);
         factory.Services.GetRequiredService<JobQueueService>().DeleteJob(job);

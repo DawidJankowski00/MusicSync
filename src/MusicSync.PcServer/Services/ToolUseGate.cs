@@ -49,14 +49,13 @@ public sealed class ToolUseGate
         return use switch
         {
             ToolUse.Update => !downloading && _active[(int)ToolUse.PlaylistRead] == 0,
-            ToolUse.Download => !IsUpdateWaiting(),
-            // A download can take hours and the update waits for it anyway, so reads go on until it ends. Without a
-            // download the update goes first, or reads one after another would put it off for good.
-            _ => downloading || !IsUpdateWaiting()
+            // Otherwise jobs one after another would put the update off.
+            ToolUse.Download => _waiting.All(waiter => waiter.Use != ToolUse.Update),
+            // Also past a waiting update: the download it waits for can take hours. Reads cannot put it off, because
+            // PlaylistSnapshotService runs them one at a time and the update gets in between two of them.
+            _ => true
         };
     }
-
-    private bool IsUpdateWaiting() => _waiting.Any(waiter => waiter.Use == ToolUse.Update);
 
     /// <summary>Lets in everybody who may enter now, in the order they came. Call under the lock.</summary>
     private void LetIn()
