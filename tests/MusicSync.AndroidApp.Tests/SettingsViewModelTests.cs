@@ -448,6 +448,48 @@ public sealed class SettingsViewModelTests
         Assert.False(viewModel.IsBusy);
     }
 
+    [Theory]
+    [InlineData("en-US", "The tools update waits until the current download on the PC ends.")]
+    [InlineData("pl-PL", "Aktualizacja narzędzi czeka na koniec trwającego pobierania na PC.")]
+    public async Task UpdateToolsAsync_says_that_the_update_waits_for_a_download(string culture, string expected)
+    {
+        const string waiting = """{"state":"running","succeeded":null,"waitingForDownload":true}""";
+        using var language = new UiCultureScope(culture);
+        var client = new FakeSyncApiClient { UpdateToolsReport = waiting, UpdateStatusFactory = _ => Task.FromResult(waiting) };
+        var viewModel = new SettingsViewModel(new FakeSettingsStore(), client, delayAsync: (_, _) => Task.CompletedTask)
+        {
+            ServerUrl = ValidUrl,
+            ApiKey = ApiKey
+        };
+
+        await viewModel.UpdateToolsAsync();
+        Assert.StartsWith(expected, viewModel.StatusMessage, StringComparison.Ordinal);
+
+        // The same after a return to the screen, and the usual text once the update has started.
+        await viewModel.RefreshToolUpdateStatusAsync();
+        Assert.StartsWith(expected, viewModel.StatusMessage, StringComparison.Ordinal);
+        client.UpdateStatusFactory = _ => Task.FromResult("""{"state":"running","succeeded":null}""");
+        await viewModel.RefreshToolUpdateStatusAsync();
+        Assert.DoesNotContain(expected, viewModel.StatusMessage, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public async Task UpdateToolsAsync_shows_how_to_update_the_tools_of_a_container_without_calling_it_a_failure()
+    {
+        var client = new FakeSyncApiClient
+        {
+            UpdateToolsReport = """{"state":"completed","succeeded":false,"errorMessage":"Update the image.","managedOutside":true}"""
+        };
+        var viewModel = CreateViewModel(client: client);
+        viewModel.ServerUrl = ValidUrl;
+        viewModel.ApiKey = ApiKey;
+
+        await viewModel.UpdateToolsAsync();
+
+        Assert.Equal("Update the image.", viewModel.StatusMessage);
+        Assert.Equal(0, client.UpdateStatusCalls);
+    }
+
     [Fact]
     public async Task UpdateToolsAsync_polls_status_and_reports_short_failure_without_raw_json()
     {

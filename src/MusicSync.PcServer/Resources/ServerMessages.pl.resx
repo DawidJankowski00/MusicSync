@@ -177,6 +177,9 @@
   <data name="ToolUpdateInterrupted" xml:space="preserve">
     <value>Aktualizacja narzędzi została przerwana podczas zamykania serwera.</value>
   </data>
+  <data name="ToolsManagedOutside" xml:space="preserve">
+    <value>Na tym serwerze yt-dlp, spotDL i FFmpeg są częścią obrazu kontenera albo systemu. Żeby je zaktualizować, zaktualizuj obraz (docker compose pull, potem docker compose up -d) albo pakiety systemu.</value>
+  </data>
   <data name="ExitCode" xml:space="preserve">
     <value>kod wyjścia {0}</value>
   </data>

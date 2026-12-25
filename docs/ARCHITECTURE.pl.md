@@ -203,6 +203,10 @@ To wartości domyślne; zmienisz je w `appsettings.Local.json` albo w zmiennych 
 
 Wymaga `X-Api-Key`. Zleca (lub zwraca bieżący stan) asynchronicznej aktualizacji narzędzi CLI (`yt-dlp -U` i `pip install -U spotdl`) realizowanej w tle przez `ToolUpdateService` (niezależnie od czasu trwania żądania HTTP).
 
+Aktualizacja i pobieranie nigdy nie działają jednocześnie (`ToolUseGate`): aktualizacja zlecona w trakcie pobierania czeka na koniec tego zadania i rusza przed następnym, a zadanie utworzone w trakcie aktualizacji zostaje w stanie `queued`, aż się skończy. Gdy aktualizacja czeka, `state` to `running`, a `waitingForDownload` to `true` (w innych przypadkach pola nie ma albo jest `null`).
+
+Na Linuksie, gdzie narzędzia należą do obrazu kontenera albo systemu, nic nie jest uruchamiane: odpowiedź to `200 OK` ze `state` `completed`, `succeeded` `false`, `managedOutside` `true` i `errorMessage` z informacją, jak je zaktualizować. Ustawienie `Tools:AutoUpdate:Enabled` na `true` pozwala serwerowi aktualizować je samemu.
+
 **Odpowiedź `202 Accepted` (`Location: /api/tools/update/status`, model `ToolUpdateStatus`):**
 
 ```json
@@ -276,7 +280,7 @@ Konfiguracja w `appsettings.json` (można nadpisać w `appsettings.Local.json`):
 }
 ```
 
-`IntervalMinutes` musi być liczbą dodatnią, a `StartupDelayMinutes` nieujemną; złe wartości zatrzymują start serwera (`OptionsValidationException`). `Enabled` nie jest tam ustawione: harmonogram jest domyślnie włączony na Windows i wyłączony na Linuksie, gdzie narzędzia pochodzą z systemu albo obrazu kontenera. `Tools:AutoUpdate:Enabled` w `appsettings.Local.json` albo w środowisku (`Tools__AutoUpdate__Enabled`) to zmienia; `false` wyłącza tylko harmonogram — ręczne `POST /api/tools/update` dalej działa.
+`IntervalMinutes` musi być liczbą dodatnią, a `StartupDelayMinutes` nieujemną; złe wartości zatrzymują start serwera (`OptionsValidationException`). `Enabled` nie jest tam ustawione: harmonogram jest domyślnie włączony na Windows i wyłączony na Linuksie, gdzie narzędzia pochodzą z systemu albo obrazu kontenera. `Tools:AutoUpdate:Enabled` w `appsettings.Local.json` albo w środowisku (`Tools__AutoUpdate__Enabled`) to zmienia; `false` wyłącza tylko harmonogram — ręczne `POST /api/tools/update` dalej działa na Windows.
 
 ### `GET /api/playlists/snapshot`
 

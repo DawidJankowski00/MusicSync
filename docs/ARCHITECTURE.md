@@ -203,6 +203,10 @@ These are the defaults; change them in `appsettings.Local.json` or the environme
 
 Requires `X-Api-Key`. Starts (or returns the current state of) an asynchronous update of the CLI tools (`yt-dlp -U` and `pip install -U spotdl`), run in the background by `ToolUpdateService` (independent of how long the HTTP request lasts).
 
+An update and a download never run at the same time (`ToolUseGate`): an update asked for during a download waits for that job and runs before the next one, and a job created during an update stays `queued` until it ends. While the update waits, `state` is `running` and `waitingForDownload` is `true` (missing or `null` otherwise).
+
+On Linux, where the tools belong to the container image or the system, nothing is run: the answer is `200 OK` with `state` `completed`, `succeeded` `false`, `managedOutside` `true` and an `errorMessage` that says how to update them. Setting `Tools:AutoUpdate:Enabled` to `true` lets the server update them itself.
+
 **Response `202 Accepted` (`Location: /api/tools/update/status`, model `ToolUpdateStatus`):**
 
 ```json
@@ -276,7 +280,7 @@ Configuration in `appsettings.json` (can be overridden in `appsettings.Local.jso
 }
 ```
 
-`IntervalMinutes` must be positive and `StartupDelayMinutes` must not be negative; wrong values stop the server at startup (`OptionsValidationException`). `Enabled` is not set there: the schedule is on by default on Windows and off on Linux, where the tools come from the system or the container image. `Tools:AutoUpdate:Enabled` in `appsettings.Local.json` or the environment (`Tools__AutoUpdate__Enabled`) overrides that; `false` turns off only the schedule — a manual `POST /api/tools/update` still works.
+`IntervalMinutes` must be positive and `StartupDelayMinutes` must not be negative; wrong values stop the server at startup (`OptionsValidationException`). `Enabled` is not set there: the schedule is on by default on Windows and off on Linux, where the tools come from the system or the container image. `Tools:AutoUpdate:Enabled` in `appsettings.Local.json` or the environment (`Tools__AutoUpdate__Enabled`) overrides that; `false` turns off only the schedule — a manual `POST /api/tools/update` still works on Windows.
 
 ### `GET /api/playlists/snapshot`
 

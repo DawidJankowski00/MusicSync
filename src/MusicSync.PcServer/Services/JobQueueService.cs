@@ -25,6 +25,7 @@ public sealed class JobQueueService : BackgroundService
     private readonly JobQueueOptions _options;
     private readonly ILogger<JobQueueService> _logger;
     private readonly Channel<Guid> _channel;
+    private readonly ToolUseGate _toolUse;
 
     // Language of the phone that created each queued job; its status texts are written in that language.
     private readonly ConcurrentDictionary<Guid, CultureInfo> _jobCultures = new();
@@ -33,7 +34,8 @@ public sealed class JobQueueService : BackgroundService
         JobStateStore stateStore,
         IServiceProvider serviceProvider,
         JobQueueOptions options,
-        ILogger<JobQueueService>? logger = null)
+        ILogger<JobQueueService>? logger = null,
+        ToolUseGate? toolUse = null)
     {
         _stateStore = stateStore ?? throw new ArgumentNullException(nameof(stateStore));
         _serviceProvider = serviceProvider ?? throw new ArgumentNullException(nameof(serviceProvider));
@@ -41,6 +43,7 @@ public sealed class JobQueueService : BackgroundService
         _options.ValidateLimits();
         _logger = logger ?? NullLogger<JobQueueService>.Instance;
 
+        _toolUse = toolUse ?? new ToolUseGate();
         var capacity = Math.Max(1, _options.QueueCapacity);
         _channel = Channel.CreateBounded<Guid>(new BoundedChannelOptions(capacity)
         {
@@ -136,6 +139,8 @@ public sealed class JobQueueService : BackgroundService
         {
             try
             {
+                // Not while a tools update replaces yt-dlp or spotDL; the job stays queued until then.
+                using var tools = await _toolUse.EnterAsync(stoppingToken).ConfigureAwait(false);
                 await ProcessJobAsync(jobId, stoppingToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

@@ -420,7 +420,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             if (string.Equals(initialStatus?.State, "running", StringComparison.OrdinalIgnoreCase))
             {
                 pollingStarted = true;
-                StatusMessage = Settings.ToolsUpdateRunning;
+                StatusMessage = DescribeRunning(initialStatus);
                 await PollToolUpdateStatusAsync(cancellationToken);
                 return;
             }
@@ -523,6 +523,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     private async Task PollToolUpdateStatusAsync(CancellationToken cancellationToken)
     {
+        var waiting = false;
         for (var poll = 0; poll < _maxToolUpdatePolls; poll++)
         {
             await _delayAsync(_toolUpdatePollInterval, cancellationToken);
@@ -545,9 +546,15 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
                 StatusMessage = Settings.ToolsUpdateIdle;
                 return;
             }
+
+            waiting = status.WaitingForDownload == true;
+            StatusMessage = DescribeRunning(status);
         }
 
-        StatusMessage = Settings.ToolsUpdateStillRunning;
+        if (!waiting)
+        {
+            StatusMessage = Settings.ToolsUpdateStillRunning;
+        }
     }
 
     private async Task RefreshToolUpdateStatusQuietlyAsync(
@@ -566,7 +573,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
             if (string.Equals(status.State, "running", StringComparison.OrdinalIgnoreCase))
             {
-                StatusMessage = Settings.ToolsUpdateRunning;
+                StatusMessage = DescribeRunning(status);
             }
             else if (string.Equals(status.State, "completed", StringComparison.OrdinalIgnoreCase))
             {
@@ -640,7 +647,7 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
         if (string.Equals(status.State, "running", StringComparison.OrdinalIgnoreCase))
         {
-            return Settings.ToolsUpdateRunning;
+            return DescribeRunning(status);
         }
 
         if (string.Equals(status.State, "completed", StringComparison.OrdinalIgnoreCase))
@@ -652,7 +659,13 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     }
 
     private static string FormatToolUpdateStatus(ToolUpdateStatusPayload status) =>
-        FormatToolUpdateResult(status.Succeeded, status.YtDlp, status.SpotDl, status.ErrorMessage);
+        // Nothing failed: the server only says where its tools come from and how to update them.
+        status.ManagedOutside == true && !string.IsNullOrWhiteSpace(status.ErrorMessage)
+            ? status.ErrorMessage.Trim()
+            : FormatToolUpdateResult(status.Succeeded, status.YtDlp, status.SpotDl, status.ErrorMessage);
+
+    private static string DescribeRunning(ToolUpdateStatusPayload? status) =>
+        status?.WaitingForDownload == true ? Settings.ToolsUpdateWaiting : Settings.ToolsUpdateRunning;
 
     /// <summary>
     /// Turns the JSON report of <c>POST /api/tools/update</c> into a short message for the phone. The raw JSON
@@ -741,6 +754,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         public ToolCommandResultItem? YtDlp { get; init; }
         public ToolCommandResultItem? SpotDl { get; init; }
         public string? ErrorMessage { get; init; }
+        public bool? WaitingForDownload { get; init; }
+        public bool? ManagedOutside { get; init; }
     }
 
     private sealed class ToolCommandResultItem
