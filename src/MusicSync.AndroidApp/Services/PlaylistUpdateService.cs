@@ -19,6 +19,12 @@ public interface IPlaylistTrackLibrary
     /// already missing counts as gone). Files Android does not let the app delete are left out of the result.
     /// </summary>
     Task<IReadOnlyCollection<string>> DeleteTracksAsync(IReadOnlyCollection<string> fileNames, CancellationToken cancellationToken = default);
+
+    /// <summary>
+    /// Which of the given files are gone from the library (e.g. deleted in a file manager). Null when the library
+    /// cannot tell for sure, for example without the permission to see files of an earlier installation.
+    /// </summary>
+    Task<IReadOnlyCollection<string>?> FindMissingAsync(IReadOnlyCollection<string> fileNames, CancellationToken cancellationToken = default);
 }
 
 /// <summary>Playlist <c>.m3u8</c> files in <c>Music/MusicSync</c> (MediaStore on Android).</summary>
@@ -438,11 +444,13 @@ public sealed class PlaylistUpdateService
                 return [];
             }
 
+            // Once per run, not per playlist; a track downloaded in this run is taken off the set.
+            var missingFiles = await FindMissingFilesAsync(index, cancellationToken).ConfigureAwait(false);
             var results = new List<PlaylistUpdateResult>(urls.Count);
             for (var i = 0; i < urls.Count; i++)
             {
                 cancellationToken.ThrowIfCancellationRequested();
-                var result = await UpdateOneAsync(index, urls[i], i, urls.Count, cancellationToken).ConfigureAwait(false);
+                var result = await UpdateOneAsync(index, missingFiles, urls[i], i, urls.Count, cancellationToken).ConfigureAwait(false);
                 results.Add(result);
                 Publish(index);
             }
@@ -478,8 +486,34 @@ public sealed class PlaylistUpdateService
         }
     }
 
+    /// <summary>
+    /// Indexed files that are gone from the phone. When that is not certain (no permission, a MediaStore error) the
+    /// set is empty: a wrong answer here would download the whole library again.
+    /// </summary>
+    private async Task<HashSet<string>> FindMissingFilesAsync(LibraryIndex index, CancellationToken cancellationToken)
+    {
+        var missing = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        if (index.Tracks.Count == 0)
+        {
+            return missing;
+        }
+
+        try
+        {
+            var names = index.Tracks.Values.Select(track => track.FileName).ToList();
+            missing.UnionWith(await _library.FindMissingAsync(names, cancellationToken).ConfigureAwait(false) ?? []);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            System.Diagnostics.Debug.WriteLine($"Playlist update: looking for missing files: {ex.Message}");
+        }
+
+        return missing;
+    }
+
     private async Task<PlaylistUpdateResult> UpdateOneAsync(
         LibraryIndex index,
+        HashSet<string> missingFiles,
         string url,
         int position,
         int count,
@@ -498,12 +532,12 @@ public sealed class PlaylistUpdateService
             // Tracks moved from legacy folders have temporary "legacy:..." IDs; exact artist/title
             // matching upgrades them to Spotify IDs so diff does not re-download them.
             LegacyTrackMatcher.ReconcileWithSnapshot(index, snapshot);
-            var diff = PlaylistDiff.Compute(index, snapshot);
+            var diff = PlaylistDiff.Compute(index, snapshot, missingFiles);
             displayName = diff.PlaylistName.Length > 0 ? diff.PlaylistName : displayName;
 
             if (diff.TracksToDownload.Count > 0)
             {
-                (downloaded, failedDownloads) = await DownloadNewTracksAsync(index, diff, position, count, cancellationToken)
+                (downloaded, failedDownloads) = await DownloadNewTracksAsync(index, missingFiles, diff, position, count, cancellationToken)
                     .ConfigureAwait(false);
             }
 
@@ -727,6 +761,7 @@ public sealed class PlaylistUpdateService
 
     private async Task<(int Downloaded, int Failed)> DownloadNewTracksAsync(
         LibraryIndex index,
+        HashSet<string> missingFiles,
         PlaylistDiffResult diff,
         int position,
         int count,
@@ -769,6 +804,7 @@ public sealed class PlaylistUpdateService
                         file.SizeBytes,
                         file.Sha256,
                         _time.GetUtcNow()));
+                    missingFiles.Remove(storedName);
                     saved.Add(track.TrackId.Trim());
                     downloaded++;
                 }

@@ -162,6 +162,28 @@ internal sealed class RecordingTrackLibrary : IPlaylistTrackLibrary
         return stored;
     }
 
+    /// <summary>False = like Android without the audio permission: the library cannot tell which files are gone.</summary>
+    public bool CanSeeAllFiles { get; set; } = true;
+
+    public Exception? FindMissingError { get; set; }
+
+    /// <summary>Files put into All by something else, e.g. moved there by the migration.</summary>
+    public Func<IEnumerable<string>> OtherFiles { get; set; } = () => [];
+
+    public int FindMissingCalls { get; private set; }
+
+    public Task<IReadOnlyCollection<string>?> FindMissingAsync(IReadOnlyCollection<string> fileNames, CancellationToken cancellationToken = default)
+    {
+        FindMissingCalls++;
+        if (FindMissingError is { } error)
+        {
+            return Task.FromException<IReadOnlyCollection<string>?>(error);
+        }
+
+        return Task.FromResult<IReadOnlyCollection<string>?>(
+            CanSeeAllFiles ? fileNames.Except(Files.Keys.Concat(OtherFiles()), StringComparer.OrdinalIgnoreCase).ToList() : null);
+    }
+
     /// <summary>Track files that, like files of an earlier installation, the user did not allow deleting.</summary>
     public HashSet<string> UndeletableFileNames { get; } = new(StringComparer.OrdinalIgnoreCase);
 
