@@ -33,6 +33,13 @@ public enum ToolUpdateState
 /// <summary>
 /// Snapshot of the current or last background tools update.
 /// </summary>
+/// <param name="WaitingForDownload">
+/// The update is <see cref="ToolUpdateState.Running"/> but has not started yet, because a download uses the tools.
+/// A field and not a state of its own, because older phone apps know only the three states.
+/// </param>
+/// <param name="ManagedOutside">
+/// Nothing was run: the tools belong to the container image or the system; <paramref name="ErrorMessage"/> says what to do.
+/// </param>
 public sealed record ToolUpdateStatus(
     ToolUpdateState State,
     bool? Succeeded,
@@ -42,7 +49,9 @@ public sealed record ToolUpdateStatus(
     DateTimeOffset? StartedAtUtc,
     DateTimeOffset? CompletedAtUtc,
     bool? Automatic = null,
-    DateTimeOffset? NextAutomaticRunAtUtc = null)
+    DateTimeOffset? NextAutomaticRunAtUtc = null,
+    bool? WaitingForDownload = null,
+    bool? ManagedOutside = null)
 {
     public static ToolUpdateStatus Idle { get; } = new(
         ToolUpdateState.Idle,
@@ -62,6 +71,8 @@ public sealed class ToolUpdateService : BackgroundService
 {
     private readonly IToolUpdateRunner _runner;
     private readonly ILogger<ToolUpdateService> _logger;
+    private readonly ToolUseGate _toolUse;
+    private readonly bool _canUpdate;
     private readonly Lock _gate = new();
     private readonly Channel<byte> _triggerChannel = Channel.CreateBounded<byte>(new BoundedChannelOptions(1)
     {
@@ -77,10 +88,14 @@ public sealed class ToolUpdateService : BackgroundService
 
     public ToolUpdateService(
         IToolUpdateRunner runner,
-        ILogger<ToolUpdateService>? logger = null)
+        ILogger<ToolUpdateService>? logger = null,
+        ToolUseGate? toolUse = null,
+        ToolUpdatePolicy? policy = null)
     {
         _runner = runner ?? throw new ArgumentNullException(nameof(runner));
         _logger = logger ?? NullLogger<ToolUpdateService>.Instance;
+        _toolUse = toolUse ?? new ToolUseGate();
+        _canUpdate = policy?.CanUpdate ?? true;
     }
 
     public ToolUpdateStatus GetStatus()
@@ -91,8 +106,22 @@ public sealed class ToolUpdateService : BackgroundService
         }
     }
 
-    /// <summary>Starts an update from an HTTP request or returns the running one (never starts a second run).</summary>
-    public ToolUpdateStatus StartOrGetCurrent() => StartOrGetCurrent(automatic: false);
+    /// <summary>
+    /// Starts an update from an HTTP request or returns the running one (never starts a second run). Where the tools are not
+    /// the server's own, it starts nothing and the answer says how to update them.
+    /// </summary>
+    public ToolUpdateStatus StartOrGetCurrent() => _canUpdate
+        ? StartOrGetCurrent(automatic: false)
+        : new ToolUpdateStatus(
+            ToolUpdateState.Completed,
+            Succeeded: false,
+            YtDlp: null,
+            SpotDl: null,
+            ErrorMessage: ServerMessages.ToolsManagedOutside,
+            StartedAtUtc: null,
+            CompletedAtUtc: null,
+            Automatic: false,
+            ManagedOutside: true);
 
     /// <summary>
     /// Starts an update from the schedule. Returns <c>false</c> when an update is already running
@@ -151,6 +180,7 @@ public sealed class ToolUpdateService : BackgroundService
             using var language = ServerCulture.Use(culture);
             try
             {
+                using var tools = await WaitForToolsAsync(stoppingToken).ConfigureAwait(false);
                 // Only the server shutdown token (stoppingToken) is used, never the HTTP request's CancellationToken.
                 var report = await _runner.UpdateToolsAsync(stoppingToken).ConfigureAwait(false);
                 var errorMessage = report.Succeeded ? null : FormatCombinedErrors(report);
@@ -175,6 +205,29 @@ public sealed class ToolUpdateService : BackgroundService
         }
     }
 
+    /// <summary>Waits for the running download, and says so in the status.</summary>
+    private async Task<IDisposable> WaitForToolsAsync(CancellationToken stoppingToken)
+    {
+        var entering = _toolUse.EnterAsync(stoppingToken);
+        if (!entering.IsCompleted)
+        {
+            _logger.LogInformation("The tools update waits for the running download.");
+            SetWaiting(true);
+        }
+
+        var tools = await entering.ConfigureAwait(false);
+        SetWaiting(null);
+        return tools;
+    }
+
+    private void SetWaiting(bool? waiting)
+    {
+        lock (_gate)
+        {
+            _status = _status with { WaitingForDownload = waiting };
+        }
+    }
+
     private void Complete(
         ToolUpdateState state,
         bool? succeeded,
@@ -192,6 +245,7 @@ public sealed class ToolUpdateService : BackgroundService
                 YtDlp = ytDlp,
                 SpotDl = spotDl,
                 ErrorMessage = errorMessage,
+                WaitingForDownload = null,
                 CompletedAtUtc = DateTimeOffset.UtcNow
             };
             _status = completed;

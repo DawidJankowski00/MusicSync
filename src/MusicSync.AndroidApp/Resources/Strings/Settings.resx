@@ -189,6 +189,9 @@
   <data name="ToolsUpdateRunning" xml:space="preserve">
     <value>Tools update in progress on the PC...</value>
   </data>
+  <data name="ToolsUpdateWaiting" xml:space="preserve">
+    <value>The tools update waits until the current download on the PC ends. It starts by itself; you can leave this screen.</value>
+  </data>
   <data name="ToolsUpdateWatchCancelled" xml:space="preserve">
     <value>Stopped watching the status — the tools update is still running on the PC.</value>
   </data>

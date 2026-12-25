@@ -309,6 +309,9 @@ public sealed class ConfigurationViewModel : IDisposable
             var status = await _diagnosticsClient.StartToolUpdateAsync(baseUri, SavedApiKey, cancellationToken).ConfigureAwait(false);
             while (status.State != ToolUpdateState.Completed)
             {
+                ToolUpdateStatusText = TrayStrings.Get(
+                    status.WaitingForDownload == true ? "Vm_ToolUpdateWaiting" : "Vm_ToolUpdateInProgress");
+                NotifyChanged();
                 if (_toolUpdatePollInterval > TimeSpan.Zero)
                 {
                     await Task.Delay(_toolUpdatePollInterval, cancellationToken).ConfigureAwait(false);

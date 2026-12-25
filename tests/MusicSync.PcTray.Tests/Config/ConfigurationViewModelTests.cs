@@ -183,6 +183,28 @@ public sealed class ConfigurationViewModelTests : IDisposable
         Assert.Equal("KEY1-KEY2-KEY3-KEY4", _diagnostics.LastApiKeyUsed);
     }
 
+    [Fact]
+    public async Task Tool_update_says_that_it_waits_for_a_download()
+    {
+        _settingsStore.Save(new ServerSettings("KEY1-KEY2-KEY3-KEY4", 5222));
+        _hostStatus.Emit(new ServerHostStatus(ServerHostState.Running, "ok", ["http://0.0.0.0:5222"]));
+        var running = new ToolUpdateStatus(ToolUpdateState.Running, null, null, null, null, DateTimeOffset.UtcNow, null);
+        _diagnostics.UpdateStatuses.Enqueue(running with { WaitingForDownload = true });
+        _diagnostics.UpdateStatuses.Enqueue(running);
+        _diagnostics.UpdateStatuses.Enqueue(running with { State = ToolUpdateState.Completed, Succeeded = true });
+        using var vm = CreateViewModel();
+        vm.Load();
+        var texts = new List<string>();
+        vm.StateChanged += () => texts.Add(vm.ToolUpdateStatusText);
+
+        await vm.UpdateToolsAsync();
+
+        var waiting = texts.FindIndex(text => text.Contains("czeka na koniec", StringComparison.Ordinal));
+        Assert.True(waiting >= 0);
+        Assert.Contains(texts.Skip(waiting + 1), text => text.Contains("aktualizacj", StringComparison.OrdinalIgnoreCase) && !text.Contains("czeka", StringComparison.Ordinal));
+        Assert.Contains("zaktualizowane", vm.ToolUpdateStatusText);
+    }
+
     private ConfigurationViewModel CreateViewModel(Func<string>? keyGenerator = null) => new(
         _settingsStore,
         _autostart,

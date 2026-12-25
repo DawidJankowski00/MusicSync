@@ -171,6 +171,9 @@
   <data name="ToolUpdateInterrupted" xml:space="preserve">
     <value>The tools update was interrupted because the server is shutting down.</value>
   </data>
+  <data name="ToolsManagedOutside" xml:space="preserve">
+    <value>On this server yt-dlp, spotDL and FFmpeg are part of the container image or the system. To update them, update the image (docker compose pull, then docker compose up -d) or the system packages.</value>
+  </data>
   <data name="ExitCode" xml:space="preserve">
     <value>exit code {0}</value>
   </data>

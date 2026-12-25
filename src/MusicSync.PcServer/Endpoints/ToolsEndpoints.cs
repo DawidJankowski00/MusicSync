@@ -13,7 +13,9 @@ public static class ToolsEndpoints
         endpoints.MapPost("/api/tools/update", (ToolUpdateService updateService) =>
         {
             var status = updateService.StartOrGetCurrent();
-            return Results.Accepted("/api/tools/update/status", status);
+            return status.ManagedOutside == true
+                ? Results.Ok(status)
+                : Results.Accepted("/api/tools/update/status", status);
         });
 
         endpoints.MapGet("/api/tools/update/status", (ToolUpdateService updateService) =>

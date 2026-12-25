@@ -13,7 +13,8 @@ public sealed class ToolAutoUpdateOptions
     public const string SectionName = "Tools:AutoUpdate";
 
     /// <summary>
-    /// Whether the server updates yt-dlp and spotDL by itself. A manual <c>POST /api/tools/update</c> always works.
+    /// Whether the server updates yt-dlp and spotDL by itself. A manual <c>POST /api/tools/update</c> works on Windows
+    /// always, and on Linux only when this is on (<see cref="ToolUpdatePolicy"/>).
     /// On by default only on Windows; on Linux the tools belong to the system or the container image, which is
     /// updated instead.
     /// </summary>

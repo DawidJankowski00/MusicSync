@@ -115,6 +115,10 @@ public partial class Program
             sp.GetRequiredService<IOptions<ToolBootstrapperOptions>>().Value,
             sp.GetRequiredService<ILogger<ToolBootstrapperStartupService>>()));
         builder.Services.AddHostedService(sp => sp.GetRequiredService<ToolBootstrapperStartupService>());
+        // Shared by the download queue and the tools update, so that they never run at the same time.
+        builder.Services.AddSingleton<ToolUseGate>();
+        builder.Services.AddSingleton(sp =>
+            ToolUpdatePolicy.Create(OperatingSystem.IsWindows(), sp.GetRequiredService<IOptions<ToolAutoUpdateOptions>>().Value));
         builder.Services.AddSingleton<ToolUpdateService>();
         builder.Services.AddHostedService(sp => sp.GetRequiredService<ToolUpdateService>());
         builder.Services.AddSingleton<ToolAutoUpdateScheduler>();

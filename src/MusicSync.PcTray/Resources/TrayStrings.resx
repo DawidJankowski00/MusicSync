@@ -283,6 +283,9 @@
   <data name="Vm_ToolUpdateInProgress" xml:space="preserve">
     <value>Updating yt-dlp and spotDL in background…</value>
   </data>
+  <data name="Vm_ToolUpdateWaiting" xml:space="preserve">
+    <value>The update waits until the current music download ends…</value>
+  </data>
   <data name="Vm_ToolUpdateSucceeded" xml:space="preserve">
     <value>Tools have been updated.</value>
   </data>
