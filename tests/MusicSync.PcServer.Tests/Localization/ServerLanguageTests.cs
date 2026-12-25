@@ -122,6 +122,58 @@ public sealed class ServerLanguageTests : IAsyncLifetime
         }
     }
 
+    [Theory]
+    [InlineData("en", "The job is in the queue.", "Starting download engine SpotDl...")]
+    [InlineData("pl", "Zadanie czeka w kolejce.", "Uruchamianie silnika pobierania SpotDl...")]
+    public async Task Waiting_and_starting_texts_of_a_job_are_in_the_phone_language(string language, string queued, string starting)
+    {
+        var engine = new SilentProvider();
+        var services = new ServiceCollection();
+        services.AddMusicSyncJobQueue(options => options.DownloadsDirectory = _tempDir);
+        services.AddDownloadProvider(DownloadEngine.SpotDl, engine);
+        await using var sp = services.BuildServiceProvider();
+        var queue = sp.GetRequiredService<JobQueueService>();
+
+        Guid job;
+        using (ServerCulture.Use(System.Globalization.CultureInfo.GetCultureInfo(language)))
+        {
+            job = await queue.EnqueueAsync(new CreateJobRequest("https://open.spotify.com/album/abc", DownloadEngine.SpotDl, "mp3"));
+        }
+
+        Assert.Equal(queued, queue.GetJob(job)!.LastMessage);
+
+        await queue.StartAsync(CancellationToken.None);
+        try
+        {
+            await engine.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(starting, queue.GetJob(job)!.LastMessage);
+        }
+        finally
+        {
+            await queue.StopAsync(CancellationToken.None);
+        }
+    }
+
+    /// <summary>An engine that has started and has not reported anything yet.</summary>
+    private sealed class SilentProvider : IDownloadProvider
+    {
+        public TaskCompletionSource Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public DownloadEngine Engine => DownloadEngine.SpotDl;
+
+        public async Task<DownloadResult> DownloadAsync(
+            string url,
+            string outputDirectory,
+            string audioFormat,
+            IProgress<DownloadProgress>? progress = null,
+            CancellationToken cancellationToken = default)
+        {
+            Started.TrySetResult();
+            await Task.Delay(Timeout.Infinite, cancellationToken);
+            return new DownloadResult(DownloadOutcome.Failed, 0, string.Empty);
+        }
+    }
+
     [Fact]
     public async Task A_manual_tools_update_reports_in_the_phone_language_and_an_automatic_one_in_english()
     {

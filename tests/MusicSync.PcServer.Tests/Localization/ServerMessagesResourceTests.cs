@@ -67,7 +67,7 @@ public sealed partial class ServerMessagesResourceTests
                         continue;
                     }
 
-                    if (StringLiteralRegex().Matches(code).Any(m => PolishLetterRegex().IsMatch(m.Value)))
+                    if (StringLiteralRegex().Matches(code).Any(m => PolishLetterRegex().IsMatch(m.Value) || PolishWordRegex().IsMatch(m.Value)))
                     {
                         offenders.Add($"{project}/{relative}:{i + 1}: {code}");
                     }
@@ -105,6 +105,12 @@ public sealed partial class ServerMessagesResourceTests
 
     [GeneratedRegex("[ąćęłńóśźżĄĆĘŁŃÓŚŹŻ]", RegexOptions.CultureInvariant)]
     private static partial Regex PolishLetterRegex();
+
+    // Polish texts can also be written without any Polish letter ("Zadanie dodane do kolejki.").
+    [GeneratedRegex(
+        @"\b(zadani[ea]|kolejk[ai]|silnika?|pobierani[ea]|pobrano|uruchamianie|nieznany|wykonawca|oczekiwano|otrzymano|utworu|plik[ui]?|serwera?|telefonu?|oraz|jest|nie)\b",
+        RegexOptions.IgnoreCase | RegexOptions.CultureInvariant)]
+    private static partial Regex PolishWordRegex();
 
     [GeneratedRegex(@"""(?:[^""\\]|\\.)*""", RegexOptions.CultureInvariant)]
     private static partial Regex StringLiteralRegex();

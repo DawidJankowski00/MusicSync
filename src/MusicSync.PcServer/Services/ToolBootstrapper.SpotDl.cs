@@ -120,7 +120,7 @@ public sealed partial class ToolBootstrapper
 
     private async Task<ToolInfo> DownloadStandaloneSpotDlAsync(SpotDlRelease release, CancellationToken cancellationToken)
     {
-        _logger.LogInformation("Pobieranie spotDL {Version} ({Asset})...", FormatVersion(release.Version), release.AssetName);
+        _logger.LogInformation("Downloading spotDL {Version} ({Asset})...", FormatVersion(release.Version), release.AssetName);
 
         Directory.CreateDirectory(_options.ToolsDirectory);
         var tempPath = Path.Combine(_options.ToolsDirectory, $"spotdl.{Guid.NewGuid():N}.tmp");

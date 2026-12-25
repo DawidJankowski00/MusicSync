@@ -51,6 +51,12 @@
   <data name="EngineCannotSelectTracks" xml:space="preserve">
     <value>Download engine '{0}' cannot download selected tracks (trackIds).</value>
   </data>
+  <data name="JobQueued" xml:space="preserve">
+    <value>The job is in the queue.</value>
+  </data>
+  <data name="JobStarting" xml:space="preserve">
+    <value>Starting download engine {0}...</value>
+  </data>
   <data name="JobCancelledOnShutdown" xml:space="preserve">
     <value>The job was cancelled because the server is shutting down.</value>
   </data>

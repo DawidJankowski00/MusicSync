@@ -1,11 +1,14 @@
 using System.Collections.Concurrent;
+using MusicSync.PcServer.Localization;
 using MusicSync.PcServer.Providers;
+using MusicSync.PcServer.Resources;
 using MusicSync.Shared;
 
 namespace MusicSync.PcServer.Services;
 
 /// <summary>
-/// Bezpieczny wątkowo magazyn stanu zadań w pamięci z kontrolą poprawnych przejść statusów.
+/// Thread-safe job state in memory, with a check of the allowed status changes. The texts it writes itself use the language
+/// of the caller: the request that creates the job, then the queue, which works in the language of the phone that created it.
 /// </summary>
 public sealed class JobStateStore
 {
@@ -17,7 +20,7 @@ public sealed class JobStateStore
         public JobStatus Status { get; set; } = JobStatus.Queued;
         public int TotalFiles { get; set; }
         public int ReadyFiles { get; set; }
-        public string LastMessage { get; set; } = "Zadanie dodane do kolejki.";
+        public string LastMessage { get; set; } = ServerMessages.JobQueued;
         public List<TrackFileDto> Files { get; set; } = [];
         public bool DeleteRequested { get; set; }
         public CancellationTokenSource? RunCts { get; set; }
@@ -110,7 +113,7 @@ public sealed class JobStateStore
             }
 
             entry.Status = JobStatus.Running;
-            entry.LastMessage = $"Uruchamianie silnika {entry.Request.Engine}...";
+            entry.LastMessage = ServerCulture.Format(ServerMessages.JobStarting, entry.Request.Engine);
             entry.RunCts = runCts;
             request = entry.Request;
             workingDirectory = entry.WorkingDirectory;
