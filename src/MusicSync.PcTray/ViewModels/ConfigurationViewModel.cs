@@ -41,7 +41,7 @@ public sealed record ConfigurationSaveResult(bool Saved, bool NeedsServerRestart
 /// loading and validating settings, generating grouped API keys, discovering IPv4 addresses,
 /// polling engine health, and triggering background tool updates.
 /// </summary>
-public sealed class ConfigurationViewModel : IDisposable
+public sealed partial class ConfigurationViewModel : IDisposable
 {
     private static readonly TimeSpan DefaultPollInterval = TimeSpan.FromMilliseconds(1500);
 

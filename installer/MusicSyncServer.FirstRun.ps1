@@ -41,6 +41,10 @@ param(
     # Installer UI language (ActiveLanguage: english or polish).
     [string]$Language = 'english',
 
+    # Only reads the server port from the settings: the exit code is 100000 + port, or 0 when none is set
+    # (an error of PowerShell itself gives 1, which must not look like a port). Setup uses it for the firewall rule.
+    [switch]$GetPort,
+
     [switch]$SkipAutostart,
 
     [switch]$SkipLaunch
@@ -224,6 +228,26 @@ if ([string]::IsNullOrWhiteSpace($SettingsPath)) {
     }
 
     $SettingsPath = Join-Path (Join-Path $env:APPDATA 'MusicSync') 'appsettings.Local.json'
+}
+
+if ($GetPort) {
+    $port = 0
+    $settings = Read-SettingsObject -Path $SettingsPath
+    if ($null -ne $settings) {
+        $serverProperty = Get-PropertyIgnoreCase -Object $settings -Name 'Server'
+        if ($null -ne $serverProperty -and $null -ne $serverProperty.Value) {
+            $portProperty = Get-PropertyIgnoreCase -Object $serverProperty.Value -Name 'Port'
+            if ($null -ne $portProperty) {
+                [void][int]::TryParse([string]$portProperty.Value, [ref]$port)
+            }
+        }
+    }
+
+    if ($port -lt 1 -or $port -gt 65535) {
+        exit 0
+    }
+
+    exit (100000 + $port)
 }
 
 if ([string]::IsNullOrWhiteSpace($env:LOCALAPPDATA)) {

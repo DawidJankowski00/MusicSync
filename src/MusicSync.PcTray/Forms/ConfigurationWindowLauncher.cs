@@ -41,11 +41,17 @@ internal sealed class ConfigurationWindowLauncher : IConfigurationLauncher
             statusSource,
             new SystemNetworkInterfaceProvider(),
             diagnosticsClient,
-            localOverrideFilePath: overrideFile);
+            localOverrideFilePath: overrideFile)
+        {
+            Firewall = new FirewallPortUpdater(
+                new WindowsFirewallRuleReader(),
+                new WaitingProcessStarter(),
+                Environment.ProcessPath ?? Application.ExecutablePath)
+        };
 
         using var form = new ConfigurationForm(viewModel, _updates);
-        var dialogResult = form.ShowDialog(owner);
-        var restart = dialogResult == DialogResult.OK && form.NeedsServerRestart;
+        form.ShowDialog(owner);
+        var restart = form.NeedsServerRestart;
         if (restart)
         {
             _logger.LogInformation("New server configuration saved in the configuration window.");

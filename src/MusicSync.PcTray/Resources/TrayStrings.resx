@@ -256,6 +256,20 @@
   <data name="Vm_SaveError" xml:space="preserve">
     <value>Could not save settings: {0}</value>
   </data>
+  <data name="Firewall_RuleDescription" xml:space="preserve">
+    <value>MusicSync Server - API for phone</value>
+  </data>
+  <data name="Form_FirewallQuestion" xml:space="preserve">
+    <value>The settings are saved. The Windows Firewall rule of MusicSync Server is not for port {0} yet, so phones could not connect.
+
+Update the rule now? Windows will ask for administrator permission.</value>
+  </data>
+  <data name="Vm_FirewallDeclined" xml:space="preserve">
+    <value>The settings are saved, but the Windows Firewall rule was not changed: phones may not connect on port {0}. Choose Save to try again, or go back to the previous port.</value>
+  </data>
+  <data name="Vm_FirewallFailed" xml:space="preserve">
+    <value>The settings are saved, but the Windows Firewall rule could not be changed: phones may not connect on port {0}. Choose Save to try again, or allow MusicSyncServer.exe for TCP port {0} on the local network in Windows Firewall.</value>
+  </data>
   <data name="Vm_StatusFailed" xml:space="preserve">
     <value>Server is not running.</value>
   </data>

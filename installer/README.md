@@ -9,7 +9,8 @@ self-contained .NET runtime, so the computer does not need the .NET SDK or runti
 
 - copies the app to `%ProgramFiles%\MusicSync Server` and adds a `MusicSync Server` shortcut to the Start menu
   (optionally to the desktop),
-- adds firewall rules only for `MusicSyncServer.exe`: inbound TCP 5222 (API) and UDP 5223
+- adds firewall rules only for `MusicSyncServer.exe`: inbound TCP on the server port
+  from the user's settings (API, 5222 by default) and UDP 5223
   (local network discovery), private and public profiles, `LocalSubnet`,
 - sets autostart in `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` for the user who
   started Setup, and starts the program when it finishes,
@@ -36,7 +37,7 @@ window shows "Install update X.Y.Z". One click:
    only when it comes from GitHub over HTTPS and its size and SHA-256 match `SHA256SUMS.txt` of the release,
 2. starts it with `/SILENT /SUPPRESSMSGBOXES /NORESTART /UPDATE=1` (Windows asks for administrator rights, as in a
    normal installation) and closes the app,
-3. Setup replaces the program files, renews the firewall rules, leaves the autostart choice, the configuration in
+3. Setup replaces the program files, renews the firewall rules (for the port set in the app), leaves the autostart choice, the configuration in
    `%APPDATA%\MusicSync` and the tools in `%LOCALAPPDATA%\MusicSync` as they are, and starts the app again; a
    notification shows the new version.
 

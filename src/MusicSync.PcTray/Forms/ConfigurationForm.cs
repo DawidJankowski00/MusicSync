@@ -492,7 +492,21 @@ internal sealed class ConfigurationForm : Form
         WireUpdates();
     }
 
+    /// <summary>Settings that need a restart were saved, also when the window was then closed with Cancel.</summary>
     public bool NeedsServerRestart { get; private set; }
+
+    /// <summary>Asks whether to update the firewall rule (a message box; tests answer themselves).</summary>
+    [System.ComponentModel.DesignerSerializationVisibility(System.ComponentModel.DesignerSerializationVisibility.Hidden)]
+    internal Func<string, bool> ConfirmFirewallUpdate { get; set; } = text => MessageBox.Show(
+        ActiveForm,
+        text,
+        TrayStrings.Get("AppName"),
+        MessageBoxButtons.YesNo,
+        MessageBoxIcon.Question) == DialogResult.Yes;
+
+    internal string GlobalWarningText => _globalWarningLabel.Text;
+
+    internal Task ClickSaveAsync() => HandleSaveClickAsync();
 
     internal string? CurrentPairingUri => _lastQrPayload;
 
@@ -612,7 +626,7 @@ internal sealed class ConfigurationForm : Form
         };
         _refreshStatusButton.Click += (_, _) => _ = RefreshDiagnosticsSafelyAsync();
         _updateToolsButton.Click += (_, _) => _ = UpdateToolsSafelyAsync();
-        _saveButton.Click += (_, _) => HandleSaveClick();
+        _saveButton.Click += async (_, _) => await HandleSaveClickAsync();
     }
 
     private void OnViewModelStateChanged()
@@ -779,6 +793,7 @@ internal sealed class ConfigurationForm : Form
     private void SyncGlobalWarning()
     {
         var message = _viewModel.SaveError
+            ?? _viewModel.FirewallWarning
             ?? _viewModel.LoadWarning
             ?? _viewModel.LocalOverrideWarning;
 
@@ -873,17 +888,47 @@ internal sealed class ConfigurationForm : Form
         SyncFromViewModel();
     }
 
-    private void HandleSaveClick()
+    private async Task HandleSaveClickAsync()
     {
+        var portBefore = _viewModel.ReadSavedPort();
         var result = _viewModel.Save();
         if (!result.Saved)
         {
             return;
         }
 
-        NeedsServerRestart = result.NeedsServerRestart;
+        // Kept when the window stays open because of the firewall: the settings are saved already.
+        NeedsServerRestart |= result.NeedsServerRestart;
+        if (_viewModel.GetFirewallPortToOffer(portBefore) is { } port && !await UpdateFirewallAsync(port))
+        {
+            return;
+        }
+
         DialogResult = DialogResult.OK;
         Close();
+    }
+
+    /// <summary>Offers to update the firewall rule; false keeps the window open with the reason and what to do.</summary>
+    private async Task<bool> UpdateFirewallAsync(int port)
+    {
+        if (!ConfirmFirewallUpdate(TrayStrings.Format("Form_FirewallQuestion", port)))
+        {
+            _viewModel.DeclineFirewallUpdate(port);
+            return false;
+        }
+
+        Enabled = false;
+        try
+        {
+            return await _viewModel.UpdateFirewallAsync(port);
+        }
+        finally
+        {
+            if (!IsDisposed)
+            {
+                Enabled = true;
+            }
+        }
     }
 
     private void WireUpdates()
@@ -965,6 +1010,7 @@ internal sealed class ConfigurationForm : Form
         {
             if (!IsDisposed)
             {
+                NeedsServerRestart = false;
                 DialogResult = DialogResult.Cancel;
                 Close();
             }

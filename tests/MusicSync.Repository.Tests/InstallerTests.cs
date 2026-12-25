@@ -7,7 +7,7 @@ namespace MusicSync.Repository.Tests;
 
 /// <summary>
 /// Guards MusicSync Server Windows installer invariants: self-contained PcTray publish,
-/// TCP 5222 / UDP 5223 firewall rules, per-user autostart, settings preservation on upgrade,
+/// firewall rules for the server port and UDP 5223, per-user autostart, settings preservation on upgrade,
 /// uninstall cleanup prompt, and English/Polish localization.
 /// </summary>
 public sealed partial class InstallerTests
@@ -47,16 +47,80 @@ public sealed partial class InstallerTests
     }
 
     [Fact]
-    public void Firewall_rules_cover_tcp_5222_and_udp_5223_for_the_program_on_private_and_public_profiles()
+    public void Firewall_rules_cover_the_server_port_and_udp_5223_for_the_program_on_private_and_public_profiles()
     {
-        Assert.Contains("protocol=TCP localport=5222", Iss, StringComparison.Ordinal);
+        Assert.Contains("protocol=TCP localport={code:GetServerPort} ", Iss, StringComparison.Ordinal);
+        Assert.Contains("DefaultServerPort = 5222;", Iss, StringComparison.Ordinal);
         Assert.Contains("protocol=UDP localport=5223", Iss, StringComparison.Ordinal);
         Assert.Contains("remoteip=LocalSubnet", Iss, StringComparison.Ordinal);
         Assert.Contains("profile=private,public", Iss, StringComparison.Ordinal);
         Assert.Contains("program=\"\"{app}\\{#MyAppExeName}\"\"", Iss, StringComparison.Ordinal);
         Assert.Contains("dir=in action=allow", Iss, StringComparison.Ordinal);
-        Assert.Contains("MusicSync Server (TCP 5222)", Iss, StringComparison.Ordinal);
-        Assert.Contains("MusicSync Server (UDP 5223)", Iss, StringComparison.Ordinal);
+        Assert.Contains("add rule name=\"\"MusicSync Server (TCP)\"\"", Iss, StringComparison.Ordinal);
+        Assert.Contains("add rule name=\"\"MusicSync Server (UDP 5223)\"\"", Iss, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void The_installer_and_the_tray_app_use_the_same_rule_names_and_replace_the_old_one()
+    {
+        var rule = File.ReadAllText(Path.Combine(RepositoryRoot, "src", "MusicSync.PcTray", "Hosting", "FirewallRule.cs"));
+        var (name, oldName) = (ConstantValue(rule, "Name"), ConstantValue(rule, "OldName"));
+
+        Assert.Contains($"add rule name=\"\"{name}\"\"", Iss, StringComparison.Ordinal);
+        Assert.DoesNotContain($"add rule name=\"\"{oldName}\"\"", Iss, StringComparison.Ordinal);
+        Assert.Contains($"DeleteFirewallRule('{name}');", Iss, StringComparison.Ordinal);
+        Assert.Contains($"DeleteFirewallRule('{oldName}');", Iss, StringComparison.Ordinal);
+        // Before an install or upgrade, and when uninstalling (the third is the procedure itself).
+        Assert.Equal(3, Regex.Matches(Iss, @"DeleteFirewallRules\(\);").Count);
+    }
+
+    [Theory]
+    [InlineData("""{ "Server": { "Port": 5333 } }""", 105333)]
+    [InlineData("""{ "server": { "port": "6000" } }""", 106000)]
+    [InlineData("""{ "Server": { "ApiKey": "K" } }""", 0)]
+    [InlineData("""{ "Server": { "Port": 70000 } }""", 0)]
+    [InlineData("{ damaged", 0)]
+    [InlineData(null, 0)]
+    public void Setup_reads_the_server_port_from_the_settings_of_the_user(string? settings, int expected)
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var tempDirectory = Path.Combine(Path.GetTempPath(), "musicsync-installer-port-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(tempDirectory);
+        try
+        {
+            var settingsPath = Path.Combine(tempDirectory, "appsettings.Local.json");
+            if (settings is not null)
+            {
+                File.WriteAllText(settingsPath, settings);
+            }
+
+            var exitCode = RunScript("-ExecutablePath", "unused.exe", "-SettingsPath", settingsPath, "-GetPort");
+
+            Assert.Equal(expected, exitCode);
+            // Reading changes nothing.
+            Assert.Equal(settings, File.Exists(settingsPath) ? File.ReadAllText(settingsPath) : null);
+        }
+        finally
+        {
+            Directory.Delete(tempDirectory, recursive: true);
+        }
+    }
+
+    [Fact]
+    public void Setup_takes_only_a_port_from_the_script_and_falls_back_to_5222()
+    {
+        var function = Iss[Iss.IndexOf("function GetServerPort(", StringComparison.Ordinal)..];
+        function = function[..function.IndexOf("\nend;", StringComparison.Ordinal)];
+
+        Assert.Contains("ServerPort := DefaultServerPort;", function, StringComparison.Ordinal);
+        Assert.Contains("ExecAsOriginalUser(", function, StringComparison.Ordinal);
+        Assert.Contains("-GetPort'", function, StringComparison.Ordinal);
+        Assert.Contains("(ResultCode > 100000) and (ResultCode <= 165535)", function, StringComparison.Ordinal);
+        Assert.Contains("ServerPort := ResultCode - 100000;", function, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -64,8 +128,8 @@ public sealed partial class InstallerTests
     {
         var uninstallStep = Iss[Iss.IndexOf("procedure CurUninstallStepChanged", StringComparison.Ordinal)..];
 
-        Assert.Contains("DeleteFirewallRule('MusicSync Server (TCP 5222)')", uninstallStep, StringComparison.Ordinal);
-        Assert.Contains("DeleteFirewallRule('MusicSync Server (UDP 5223)')", uninstallStep, StringComparison.Ordinal);
+        Assert.Contains("DeleteFirewallRules();", uninstallStep, StringComparison.Ordinal);
+        Assert.Contains("DeleteFirewallRule('MusicSync Server (UDP 5223)')", Iss, StringComparison.Ordinal);
         Assert.Contains("DeleteAutostart()", uninstallStep, StringComparison.Ordinal);
         Assert.Contains("advfirewall firewall delete rule name=\"", Iss, StringComparison.Ordinal);
         Assert.Contains("HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run", Iss, StringComparison.Ordinal);
@@ -398,9 +462,10 @@ public sealed partial class InstallerTests
         var stderr = process.StandardError.ReadToEnd();
         process.WaitForExit();
 
-        // Exit code 2 means "tray app did not signal in time" (-SignalOnly); any other non-zero code is a script failure.
+        // Exit code 2 means "tray app did not signal in time" (-SignalOnly); above 100000 is a port (-GetPort);
+        // any other non-zero code is a script failure.
         Assert.True(
-            process.ExitCode is 0 or 2,
+            process.ExitCode is 0 or 2 or > 100000,
             $"Skrypt pierwszego uruchomienia zwrócił {process.ExitCode}.\nSTDOUT:\n{stdout}\nSTDERR:\n{stderr}");
         return (process.ExitCode, stdout, stderr);
     }

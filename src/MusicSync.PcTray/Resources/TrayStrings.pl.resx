@@ -256,6 +256,20 @@
   <data name="Vm_SaveError" xml:space="preserve">
     <value>Nie udało się zapisać ustawień: {0}</value>
   </data>
+  <data name="Firewall_RuleDescription" xml:space="preserve">
+    <value>MusicSync Server - API dla telefonu</value>
+  </data>
+  <data name="Form_FirewallQuestion" xml:space="preserve">
+    <value>Ustawienia zostały zapisane. Reguła Zapory Windows dla MusicSync Server nie obejmuje jeszcze portu {0}, więc telefony nie mogłyby się połączyć.
+
+Zaktualizować regułę teraz? Windows poprosi o zgodę administratora.</value>
+  </data>
+  <data name="Vm_FirewallDeclined" xml:space="preserve">
+    <value>Ustawienia zostały zapisane, ale reguła Zapory Windows się nie zmieniła: telefony mogą się nie połączyć na porcie {0}. Wybierz Zapisz, żeby spróbować ponownie, albo wróć do poprzedniego portu.</value>
+  </data>
+  <data name="Vm_FirewallFailed" xml:space="preserve">
+    <value>Ustawienia zostały zapisane, ale nie udało się zmienić reguły Zapory Windows: telefony mogą się nie połączyć na porcie {0}. Wybierz Zapisz, żeby spróbować ponownie, albo zezwól w Zaporze Windows programowi MusicSyncServer.exe na port TCP {0} w sieci lokalnej.</value>
+  </data>
   <data name="Vm_StatusFailed" xml:space="preserve">
     <value>Serwer nie działa.</value>
   </data>
