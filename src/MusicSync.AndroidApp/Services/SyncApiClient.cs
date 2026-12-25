@@ -97,6 +97,9 @@ public sealed class SyncApiClient : ISyncApiClient
     private Uri? _baseUri;
     private string _apiKey = string.Empty;
 
+    /// <summary>A file transfer that gets no data for this long ends with <see cref="SyncApiErrorKind.NetworkError"/>.</summary>
+    public TimeSpan StallTimeout { get; init; } = StalledRead.DefaultLimit;
+
     private sealed record CreateJobAcceptedResponse(Guid JobId);
 
     public SyncApiClient(HttpClient httpClient, SyncApiClientOptions? options = null)
@@ -327,6 +330,7 @@ public sealed class SyncApiClient : ISyncApiClient
         var response = await SendFileGetAsync(relativePath, resumeOffset, cancellationToken).ConfigureAwait(false);
 
         string? incrementalSha256 = null;
+        var bodyFinished = false;
         try
         {
             var alreadyComplete = resumeOffset > 0 &&
@@ -364,12 +368,15 @@ public sealed class SyncApiClient : ISyncApiClient
                     destination,
                     resumeOffset,
                     bytesDownloadedProgress,
+                    StallTimeout,
                     cancellationToken).ConfigureAwait(false);
             }
+
+            bodyFinished = true;
         }
         finally
         {
-            response.Dispose();
+            StalledRead.Release(response, bodyFinished);
         }
 
         var actualSha256 = await ComputeFinalSha256Async(
@@ -547,6 +554,7 @@ public sealed class SyncApiClient : ISyncApiClient
         Stream destination,
         long initialBytes,
         IProgress<long>? progress,
+        TimeSpan stallTimeout,
         CancellationToken cancellationToken)
     {
         Stream source;
@@ -562,44 +570,46 @@ public sealed class SyncApiClient : ISyncApiClient
                 innerException: ex);
         }
 
-        await using (source.ConfigureAwait(false))
+        // The stream is disposed with the response (StalledRead.Release).
+        using var incremental = destination.CanSeek && destination.CanRead
+            ? null
+            : IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+
+        var buffer = new byte[CopyBufferSize];
+        var totalBytes = initialBytes;
+
+        while (true)
         {
-            using var incremental = destination.CanSeek && destination.CanRead
-                ? null
-                : IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-
-            var buffer = new byte[CopyBufferSize];
-            var totalBytes = initialBytes;
-
-            while (true)
+            int bytesRead;
+            try
             {
-                int bytesRead;
-                try
-                {
-                    bytesRead = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false);
-                }
-                catch (Exception ex) when (IsNetworkStreamException(ex, cancellationToken))
-                {
-                    throw new SyncApiException(
-                        SyncApiErrorKind.NetworkError,
-                        Text.Format(ApiClient.ConnectionLost, ex.Message),
-                        innerException: ex);
-                }
-
-                if (bytesRead == 0)
-                {
-                    break;
-                }
-
-                await destination.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken).ConfigureAwait(false);
-                incremental?.AppendData(buffer, 0, bytesRead);
-                totalBytes += bytesRead;
-                progress?.Report(totalBytes);
+                bytesRead = await source.ReadWithLimitAsync(buffer, stallTimeout, cancellationToken).ConfigureAwait(false);
+            }
+            catch (TimeoutException ex)
+            {
+                throw new SyncApiException(SyncApiErrorKind.NetworkError, ApiClient.Timeout, innerException: ex);
+            }
+            catch (Exception ex) when (IsNetworkStreamException(ex, cancellationToken))
+            {
+                throw new SyncApiException(
+                    SyncApiErrorKind.NetworkError,
+                    Text.Format(ApiClient.ConnectionLost, ex.Message),
+                    innerException: ex);
             }
 
-            await destination.FlushAsync(cancellationToken).ConfigureAwait(false);
-            return incremental is null ? null : Convert.ToHexStringLower(incremental.GetHashAndReset());
+            if (bytesRead == 0)
+            {
+                break;
+            }
+
+            await destination.WriteAsync(buffer.AsMemory(0, bytesRead), cancellationToken).ConfigureAwait(false);
+            incremental?.AppendData(buffer, 0, bytesRead);
+            totalBytes += bytesRead;
+            progress?.Report(totalBytes);
         }
+
+        await destination.FlushAsync(cancellationToken).ConfigureAwait(false);
+        return incremental is null ? null : Convert.ToHexStringLower(incremental.GetHashAndReset());
     }
 
     private static async Task<string> ComputeFinalSha256Async(

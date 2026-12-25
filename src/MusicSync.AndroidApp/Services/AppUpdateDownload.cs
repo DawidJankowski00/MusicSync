@@ -73,6 +73,9 @@ public sealed class AppUpdateDownloader
     private readonly HttpClient _http;
     private readonly string _directory;
 
+    /// <summary>A download that gets no data for this long ends with <see cref="AppUpdateDownloadStatus.NetworkError"/>.</summary>
+    public TimeSpan StallTimeout { get; init; } = StalledRead.DefaultLimit;
+
     public AppUpdateDownloader(HttpClient http, string directory)
     {
         _http = http ?? throw new ArgumentNullException(nameof(http));
@@ -142,23 +145,32 @@ public sealed class AppUpdateDownloader
 
     private async Task<string> DownloadTextAsync(Uri url, CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        using var buffer = new MemoryStream();
-        var chunk = new byte[8192];
-        int read;
-        while ((read = await stream.ReadAsync(chunk, cancellationToken).ConfigureAwait(false)) > 0)
+        var response = await _http.GetAsync(url, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        var bodyFinished = false;
+        try
         {
-            if (buffer.Length + read > MaxChecksumsBytes)
+            response.EnsureSuccessStatusCode();
+            var stream = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            using var buffer = new MemoryStream();
+            var chunk = new byte[8192];
+            int read;
+            while ((read = await stream.ReadWithLimitAsync(chunk, StallTimeout, cancellationToken).ConfigureAwait(false)) > 0)
             {
-                throw new HttpRequestException($"{GitHubReleasesClient.ChecksumsAssetName} is too large.");
+                if (buffer.Length + read > MaxChecksumsBytes)
+                {
+                    throw new HttpRequestException($"{GitHubReleasesClient.ChecksumsAssetName} is too large.");
+                }
+
+                buffer.Write(chunk, 0, read);
             }
 
-            buffer.Write(chunk, 0, read);
+            bodyFinished = true;
+            return System.Text.Encoding.UTF8.GetString(buffer.ToArray());
         }
-
-        return System.Text.Encoding.UTF8.GetString(buffer.ToArray());
+        finally
+        {
+            StalledRead.Release(response, bodyFinished);
+        }
     }
 
     private async Task<(long Size, string Hash)> DownloadFileAsync(
@@ -167,31 +179,40 @@ public sealed class AppUpdateDownloader
         IProgress<double>? progress,
         CancellationToken cancellationToken)
     {
-        using var response = await _http.GetAsync(asset.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
-        response.EnsureSuccessStatusCode();
-        await using var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
-        using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
-        long total = 0;
-        await using (var target = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
+        var response = await _http.GetAsync(asset.DownloadUrl, HttpCompletionOption.ResponseHeadersRead, cancellationToken).ConfigureAwait(false);
+        var bodyFinished = false;
+        try
         {
-            var buffer = new byte[81920];
-            int read;
-            while ((read = await source.ReadAsync(buffer, cancellationToken).ConfigureAwait(false)) > 0)
+            response.EnsureSuccessStatusCode();
+            var source = await response.Content.ReadAsStreamAsync(cancellationToken).ConfigureAwait(false);
+            using var sha = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
+            long total = 0;
+            await using (var target = new FileStream(path, FileMode.Create, FileAccess.Write, FileShare.None, 81920, useAsync: true))
             {
-                total += read;
-                if (total > asset.Size)
+                var buffer = new byte[81920];
+                int read;
+                while ((read = await source.ReadWithLimitAsync(buffer, StallTimeout, cancellationToken).ConfigureAwait(false)) > 0)
                 {
-                    // More than the release says: downloading further is pointless, the result would be rejected anyway.
-                    break;
+                    total += read;
+                    if (total > asset.Size)
+                    {
+                        // More than the release says: downloading further is pointless, the result would be rejected anyway.
+                        break;
+                    }
+
+                    sha.AppendData(buffer, 0, read);
+                    await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
+                    progress?.Report((double)total / asset.Size);
                 }
-
-                sha.AppendData(buffer, 0, read);
-                await target.WriteAsync(buffer.AsMemory(0, read), cancellationToken).ConfigureAwait(false);
-                progress?.Report((double)total / asset.Size);
             }
-        }
 
-        return (total, Convert.ToHexStringLower(sha.GetHashAndReset()));
+            bodyFinished = true;
+            return (total, Convert.ToHexStringLower(sha.GetHashAndReset()));
+        }
+        finally
+        {
+            StalledRead.Release(response, bodyFinished);
+        }
     }
 
     private void DeleteOldFiles()
@@ -217,6 +238,6 @@ public sealed class AppUpdateDownloader
     }
 
     private static bool IsNetworkFailure(Exception ex, CancellationToken cancellationToken) =>
-        ex is HttpRequestException or IOException ||
+        ex is HttpRequestException or IOException or TimeoutException ||
         (ex is OperationCanceledException && !cancellationToken.IsCancellationRequested);
 }
