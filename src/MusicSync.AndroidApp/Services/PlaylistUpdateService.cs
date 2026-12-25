@@ -140,6 +140,9 @@ public sealed class PlaylistUpdateService
     // Whether the PC answered in this run (runs are serialized by _runGate); see PlaylistUpdateOptions.FirstContactTimeout.
     private bool _pcReached;
 
+    // The index of the current run (runs are serialized by _runGate); says which file names belong to other tracks.
+    private LibraryIndex _runIndex = new();
+
     public PlaylistUpdateService(
         ISyncApiClient client,
         ILibraryIndexStore store,
@@ -367,6 +370,11 @@ public sealed class PlaylistUpdateService
                 }
             }
 
+            foreach (var track in plan.EntriesToForget ?? [])
+            {
+                index.RemoveTrack(track.TrackId);
+            }
+
             index.RemovePlaylist(plan.Playlist.Url);
             try
             {
@@ -447,6 +455,7 @@ public sealed class PlaylistUpdateService
                 return [];
             }
 
+            _runIndex = index;
             Publish(index);
             // "legacy-folder:" entries (migrated folders) have no Spotify URL — PC would return 400.
             // They get linked when the user shares the playlist from Spotify (UpdateOneAsync).
@@ -1026,7 +1035,8 @@ public sealed class PlaylistUpdateService
             }
 
             temp.Seek(0, SeekOrigin.Begin);
-            return await _library.SaveTrackAsync(temp, file.FileName, GetMimeType(file.FileName), cancellationToken)
+            var libraryName = PlaylistTrackFileName.Choose(_runIndex, file.TrackId, file.FileName);
+            return await _library.SaveTrackAsync(temp, libraryName, GetMimeType(file.FileName), cancellationToken)
                 .ConfigureAwait(false);
         }
         finally

@@ -11,11 +11,16 @@ namespace MusicSync.AndroidApp.Services;
 /// <param name="TracksToDelete">Library tracks whose files are deleted; empty when tracks are kept.</param>
 /// <param name="KeptInOtherPlaylists">Tracks of this playlist kept because another playlist lists them.</param>
 /// <param name="KeptBecausePlaying">Tracks kept because they are in the current playback queue.</param>
+/// <param name="EntriesToForget">
+/// Tracks whose file is also the file of a track that stays (older versions could give two tracks one file):
+/// only their index entries go.
+/// </param>
 public sealed record PlaylistDeletionPlan(
     SyncedPlaylistEntry Playlist,
     IReadOnlyList<LibraryTrackEntry> TracksToDelete,
     int KeptInOtherPlaylists,
-    int KeptBecausePlaying);
+    int KeptBecausePlaying,
+    IReadOnlyList<LibraryTrackEntry>? EntriesToForget = null);
 
 public enum PlaylistDeletionOutcome
 {
@@ -102,8 +107,16 @@ public static class PlaylistDeletion
             }
         }
 
+        var deletedIds = toDelete.Select(track => track.TrackId).ToHashSet(StringComparer.Ordinal);
+        var filesInUse = index.Tracks.Values
+            .Where(track => !deletedIds.Contains(track.TrackId))
+            .Select(track => track.FileName)
+            .ToHashSet(StringComparer.OrdinalIgnoreCase);
+        var sharingFile = toDelete.Where(track => filesInUse.Contains(track.FileName)).ToList();
+        toDelete.RemoveAll(sharingFile.Contains);
+
         return deleteTracks
-            ? new PlaylistDeletionPlan(playlist, toDelete, keptElsewhere, keptPlaying)
+            ? new PlaylistDeletionPlan(playlist, toDelete, keptElsewhere, keptPlaying, sharingFile)
             : new PlaylistDeletionPlan(playlist, [], 0, 0);
     }
 

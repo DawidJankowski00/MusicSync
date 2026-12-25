@@ -183,8 +183,8 @@ public sealed class MediaStoreSaver
 
     /// <summary>
     /// Saves a stream to MediaStore. Skips when a matching filename and size already exists; replaces an
-    /// existing file of a different size only after the new write succeeds so interrupted transfers preserve
-    /// the working copy.
+    /// existing file of a different size only after the new one is published, so neither an interrupted transfer nor a
+    /// failed publish loses the working copy.
     /// </summary>
     public async Task<MediaStoreSaveResult> SaveAsync(
         Stream content,
@@ -228,14 +228,11 @@ public sealed class MediaStoreSaver
                 output.Flush();
             }
 
-            // Delete old rows only after copying the complete stream.
-            foreach (var row in existing)
-            {
-                TryDeleteRow(collection, row.Id);
-            }
-
+            // Publish the new file next to the old one, so that a failure at any point leaves at least one of them.
             var completed = new ContentValues();
-            completed.Put(MediaStore.Audio.Media.InterfaceConsts.DisplayName, safeFileName);
+            completed.Put(
+                MediaStore.Audio.Media.InterfaceConsts.DisplayName,
+                existing.Count == 0 ? safeFileName : FindFreeName(collection, relativePath, safeFileName));
             completed.Put(MediaStore.Audio.Media.InterfaceConsts.IsPending, 0);
             if (_resolver.Update(uri, completed, null, null) == 0)
             {
@@ -247,6 +244,16 @@ public sealed class MediaStoreSaver
             // Failed write: delete only the pending row; keep any prior working version intact.
             TryDeleteUri(uri);
             throw;
+        }
+
+        if (existing.Count > 0)
+        {
+            foreach (var row in existing)
+            {
+                TryDeleteRow(collection, row.Id);
+            }
+
+            TryRename(uri, safeFileName);
         }
 
         var (actualFileName, actualSize) = ReadBack(uri, safeFileName, expectedSize);
@@ -281,6 +288,37 @@ public sealed class MediaStoreSaver
         }
 
         return (fallbackName, expectedSize);
+    }
+
+    /// <summary>"Name (2).mp3", "Name (3).mp3"…: the first one MediaStore does not list.</summary>
+    private string FindFreeName(Android.Net.Uri collection, string relativePath, string fileName)
+    {
+        for (var number = 2; ; number++)
+        {
+            var candidate = Services.PlaylistTrackFileName.AddSuffix(fileName, $" ({number})");
+            if (number > 50 || FindExisting(collection, relativePath, candidate).Count == 0)
+            {
+                return candidate;
+            }
+        }
+    }
+
+    /// <summary>
+    /// Gives the published file its final name. When Android refuses, e.g. because the old file belongs to another
+    /// installation and could not be deleted, the file keeps the free name, which <see cref="ReadBack"/> returns.
+    /// </summary>
+    private void TryRename(Android.Net.Uri uri, string fileName)
+    {
+        try
+        {
+            var values = new ContentValues();
+            values.Put(MediaStore.Audio.Media.InterfaceConsts.DisplayName, fileName);
+            _resolver.Update(uri, values, null, null);
+        }
+        catch (Exception ex)
+        {
+            Android.Util.Log.Warn("MusicSyncMediaStore", $"Rename to {fileName} failed: {ex.Message}");
+        }
     }
 
     private static string CreatePendingFileName() => $"ms-{Guid.NewGuid():N}.part";
