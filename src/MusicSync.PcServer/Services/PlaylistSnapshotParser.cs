@@ -19,7 +19,7 @@ public sealed class PlaylistReadException(string message, Exception? innerExcept
 public static partial class PlaylistSnapshotParser
 {
     /// <summary>Artist used when spotDL gave none (an #EXTINF line in .m3u8 cannot be empty). Stored data, not translated.</summary>
-    public const string UnknownArtist = "Nieznany wykonawca";
+    public const string UnknownArtist = "Unknown artist";
 
     /// <summary>Returns the canonical address <c>https://open.spotify.com/playlist/{id}</c>, or <c>null</c> when it is not a playlist address.</summary>
     public static string? TryGetCanonicalPlaylistUrl(string? url)

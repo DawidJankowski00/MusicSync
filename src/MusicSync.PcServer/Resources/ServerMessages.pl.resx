@@ -51,6 +51,12 @@
   <data name="EngineCannotSelectTracks" xml:space="preserve">
     <value>Silnik pobierania '{0}' nie obsługuje pobierania wybranych utworów (trackIds).</value>
   </data>
+  <data name="JobQueued" xml:space="preserve">
+    <value>Zadanie czeka w kolejce.</value>
+  </data>
+  <data name="JobStarting" xml:space="preserve">
+    <value>Uruchamianie silnika pobierania {0}...</value>
+  </data>
   <data name="JobCancelledOnShutdown" xml:space="preserve">
     <value>Zadanie zostało anulowane podczas zamykania serwera.</value>
   </data>

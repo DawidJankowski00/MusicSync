@@ -19,7 +19,7 @@ public sealed class CamelCaseEnumConverter<TEnum> : JsonConverter<TEnum>
         if (reader.TokenType != JsonTokenType.String)
         {
             throw new JsonException(
-                $"Oczekiwano tekstowej nazwy {typeof(TEnum).Name}, otrzymano {reader.TokenType}.");
+                $"Expected a text name of {typeof(TEnum).Name}, got {reader.TokenType}.");
         }
 
         var name = reader.GetString();
