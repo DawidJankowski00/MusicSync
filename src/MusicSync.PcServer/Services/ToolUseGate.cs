@@ -68,8 +68,6 @@ public sealed class ToolUseGate
                 _waiting.Remove(node);
                 _active[(int)node.Value.Use]++;
                 node.Value.Entered.SetResult(new Lease(this, node.Value.Use));
-                // Its entry can open the way for somebody who came earlier.
-                next = _waiting.First;
             }
 
             node = next;
