@@ -140,7 +140,7 @@ public sealed class JobQueueService : BackgroundService
             try
             {
                 // Not while a tools update replaces yt-dlp or spotDL; the job stays queued until then.
-                using var tools = await _toolUse.EnterAsync(stoppingToken).ConfigureAwait(false);
+                using var tools = await _toolUse.EnterAsync(ToolUse.Download, stoppingToken).ConfigureAwait(false);
                 await ProcessJobAsync(jobId, stoppingToken).ConfigureAwait(false);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)

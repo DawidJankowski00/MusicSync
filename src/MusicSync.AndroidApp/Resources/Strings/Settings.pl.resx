@@ -190,7 +190,7 @@
     <value>Aktualizacja narzędzi w toku na PC...</value>
   </data>
   <data name="ToolsUpdateWaiting" xml:space="preserve">
-    <value>Aktualizacja narzędzi czeka na koniec trwającego pobierania na PC. Zacznie się sama; możesz wyjść z tego ekranu.</value>
+    <value>Aktualizacja narzędzi czeka, aż PC skończy pobieranie albo odczyt playlisty. Zacznie się sama; możesz wyjść z tego ekranu.</value>
   </data>
   <data name="ToolsUpdateWatchCancelled" xml:space="preserve">
     <value>Przerwano podgląd statusu — aktualizacja narzędzi nadal działa na PC.</value>

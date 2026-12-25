@@ -34,7 +34,8 @@ public enum ToolUpdateState
 /// Snapshot of the current or last background tools update.
 /// </summary>
 /// <param name="WaitingForDownload">
-/// The update is <see cref="ToolUpdateState.Running"/> but has not started yet, because a download uses the tools.
+/// The update is <see cref="ToolUpdateState.Running"/> but has not started yet, because a download or a playlist read uses
+/// the tools.
 /// A field and not a state of its own, because older phone apps know only the three states.
 /// </param>
 /// <param name="ManagedOutside">
@@ -69,10 +70,16 @@ public sealed record ToolUpdateStatus(
 /// </summary>
 public sealed class ToolUpdateService : BackgroundService
 {
+    /// <summary>
+    /// The longest update. Downloads and playlist reads wait for it, and the phone waits 15 minutes for a playlist.
+    /// </summary>
+    public static readonly TimeSpan DefaultTimeLimit = TimeSpan.FromMinutes(10);
+
     private readonly IToolUpdateRunner _runner;
     private readonly ILogger<ToolUpdateService> _logger;
     private readonly ToolUseGate _toolUse;
     private readonly bool _canUpdate;
+    private readonly TimeSpan _timeLimit;
     private readonly Lock _gate = new();
     private readonly Channel<byte> _triggerChannel = Channel.CreateBounded<byte>(new BoundedChannelOptions(1)
     {
@@ -90,12 +97,14 @@ public sealed class ToolUpdateService : BackgroundService
         IToolUpdateRunner runner,
         ILogger<ToolUpdateService>? logger = null,
         ToolUseGate? toolUse = null,
-        ToolUpdatePolicy? policy = null)
+        ToolUpdatePolicy? policy = null,
+        TimeSpan? timeLimit = null)
     {
         _runner = runner ?? throw new ArgumentNullException(nameof(runner));
         _logger = logger ?? NullLogger<ToolUpdateService>.Instance;
         _toolUse = toolUse ?? new ToolUseGate();
         _canUpdate = policy?.CanUpdate ?? true;
+        _timeLimit = timeLimit ?? DefaultTimeLimit;
     }
 
     public ToolUpdateStatus GetStatus()
@@ -178,11 +187,13 @@ public sealed class ToolUpdateService : BackgroundService
             }
 
             using var language = ServerCulture.Use(culture);
+            using var limit = CancellationTokenSource.CreateLinkedTokenSource(stoppingToken);
             try
             {
                 using var tools = await WaitForToolsAsync(stoppingToken).ConfigureAwait(false);
-                // Only the server shutdown token (stoppingToken) is used, never the HTTP request's CancellationToken.
-                var report = await _runner.UpdateToolsAsync(stoppingToken).ConfigureAwait(false);
+                limit.CancelAfter(_timeLimit);
+                // Only the server shutdown and the time limit stop it, never the HTTP request's CancellationToken.
+                var report = await _runner.UpdateToolsAsync(limit.Token).ConfigureAwait(false);
                 var errorMessage = report.Succeeded ? null : FormatCombinedErrors(report);
 
                 Complete(ToolUpdateState.Completed, report.Succeeded, report.YtDlp, report.SpotDl, errorMessage);
@@ -197,6 +208,15 @@ public sealed class ToolUpdateService : BackgroundService
                     errorMessage: ServerMessages.ToolUpdateInterrupted);
                 throw;
             }
+            catch (OperationCanceledException) when (limit.IsCancellationRequested)
+            {
+                Complete(
+                    ToolUpdateState.Completed,
+                    succeeded: false,
+                    ytDlp: null,
+                    spotDl: null,
+                    errorMessage: ServerCulture.Format(ServerMessages.ToolUpdateTimedOut, _timeLimit.TotalMinutes));
+            }
             catch (Exception ex)
             {
                 _logger.LogError(ex, "Unexpected error while updating the tools in the background.");
@@ -205,13 +225,13 @@ public sealed class ToolUpdateService : BackgroundService
         }
     }
 
-    /// <summary>Waits for the running download, and says so in the status.</summary>
+    /// <summary>Waits for the running download and playlist read, and says so in the status.</summary>
     private async Task<IDisposable> WaitForToolsAsync(CancellationToken stoppingToken)
     {
-        var entering = _toolUse.EnterAsync(stoppingToken);
+        var entering = _toolUse.EnterAsync(ToolUse.Update, stoppingToken);
         if (!entering.IsCompleted)
         {
-            _logger.LogInformation("The tools update waits for the running download.");
+            _logger.LogInformation("The tools update waits for the running download or playlist read.");
             SetWaiting(true);
         }
 

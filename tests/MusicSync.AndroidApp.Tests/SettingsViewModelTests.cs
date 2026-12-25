@@ -449,8 +449,8 @@ public sealed class SettingsViewModelTests
     }
 
     [Theory]
-    [InlineData("en-US", "The tools update waits until the current download on the PC ends.")]
-    [InlineData("pl-PL", "Aktualizacja narzędzi czeka na koniec trwającego pobierania na PC.")]
+    [InlineData("en-US", "The tools update waits until the PC finishes a download or reading a playlist.")]
+    [InlineData("pl-PL", "Aktualizacja narzędzi czeka, aż PC skończy pobieranie albo odczyt playlisty.")]
     public async Task UpdateToolsAsync_says_that_the_update_waits_for_a_download(string culture, string expected)
     {
         const string waiting = """{"state":"running","succeeded":null,"waitingForDownload":true}""";
