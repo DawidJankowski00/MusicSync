@@ -86,7 +86,7 @@ public sealed class SpotDlPipelineTests : IDisposable
         Assert.Equal("download", args[0]);
         Assert.Equal(PlaylistUrl, args[1]);
         Assert.Equal("--output", args[2]);
-        Assert.EndsWith(Path.Combine(jobId.ToString("N"), "{artist} - {title}.{output-ext}"), args[3]);
+        Assert.EndsWith(Path.Combine(jobId.ToString("N"), "{artist} - {title} [ms-{track-id}].{output-ext}"), args[3]);
         Assert.Equal(["--format", "mp3"], args[4..6]);
         Assert.DoesNotContain("--ffmpeg", args);
     }
@@ -124,7 +124,7 @@ public sealed class SpotDlPipelineTests : IDisposable
         var spotDl = Assert.IsType<SpotDlProvider>(provider);
         Assert.Equal(DownloadEngine.SpotDl, spotDl.Engine);
         // Domyślnie program "spotdl" z PATH (tools/ jest puste), bez wymuszonej ścieżki FFmpeg.
-        Assert.Equal(["download", PlaylistUrl, "--output", Path.Combine("x", "{artist} - {title}.{output-ext}"), "--format", "mp3"],
+        Assert.Equal(["download", PlaylistUrl, "--output", Path.Combine("x", "{artist} - {title} [ms-{track-id}].{output-ext}"), "--format", "mp3"],
             spotDl.BuildArguments(PlaylistUrl, "x", "mp3"));
     }
 

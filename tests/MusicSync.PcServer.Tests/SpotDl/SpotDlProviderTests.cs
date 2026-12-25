@@ -40,7 +40,7 @@ public sealed class SpotDlProviderTests : IDisposable
                 "download",
                 urlWithAmpersand,
                 "--output",
-                Path.Combine(outputDir, "{artist} - {title}.{output-ext}"),
+                Path.Combine(outputDir, "{artist} - {title} [ms-{track-id}].{output-ext}"),
                 "--format",
                 "mp3",
                 "--ffmpeg",

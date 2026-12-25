@@ -157,7 +157,7 @@ A single item of the `files` array:
 }
 ```
 
-`trackId` (optional) is the file's Spotify track ID. `JobFileScanner` reads it from the `*.spotdl` file that spotDL writes into the job folder and matches it to the audio file name; when the match is not unique (or the server is older), the field is missing. The phone uses it as the key of the library index: in a playlist update job, a file without `trackId` (or with an ID outside the ordered `trackIds`) is not transferred to the phone and counts as not downloaded — the phone orders it again at the next update.
+`trackId` (optional) is the file's Spotify track ID. spotDL downloads every file with the track ID in its name (`SpotDlFileNames`). `JobFileScanner` reads the ID and removes it from the name, except where two tracks have the same artist and title (`Artist - Title [id].mp3`). A file without the ID (a custom `SpotDl:OutputTemplate`) is matched by its name to the `*.spotdl` file; when the match is not unique (or the server is older), the field is missing. The phone uses it as the key of the library index: in a playlist update job, a file without `trackId` (or with an ID outside the ordered `trackIds`) is not transferred to the phone and counts as not downloaded — the phone orders it again at the next update.
 
 Error codes: `401 Unauthorized`, `404 Not Found`.
 
