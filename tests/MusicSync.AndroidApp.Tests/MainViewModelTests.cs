@@ -215,6 +215,27 @@ public sealed class MainViewModelTests : IDisposable
         Assert.True(_platform.UiCalls > 0);
     }
 
+    [Theory]
+    [InlineData("en-US", "Cancelled")]
+    [InlineData("pl-PL", "Anulowane")]
+    public async Task Cancelling_the_last_job_shows_it_as_cancelled_and_lets_the_screen_turn_off(string culture, string expected)
+    {
+        using var language = new UiCultureScope(culture);
+        var vm = CreateViewModel();
+        await vm.OnAppearingAsync();
+        vm.Url = "https://open.spotify.com/track/6XrnWzz8pX8GdbAyceGoQC";
+        await vm.SubmitAsync();
+        var item = Assert.Single(vm.Jobs);
+        Assert.True(item.IsActive);
+        Assert.True(_platform.KeepScreenOnCalls[^1]);
+
+        await vm.CancelJobAsync(item.JobId);
+
+        Assert.False(item.IsActive);
+        Assert.Contains(expected, item.Subtitle, StringComparison.Ordinal);
+        Assert.False(_platform.KeepScreenOnCalls[^1]);
+    }
+
     [Fact]
     public async Task Shared_link_fills_the_field_on_appearing_and_while_the_screen_is_open()
     {

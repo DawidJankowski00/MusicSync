@@ -144,6 +144,24 @@
   <data name="PhaseFailed" xml:space="preserve">
     <value>Finished with problems</value>
   </data>
+  <data name="PhaseCancelled" xml:space="preserve">
+    <value>Cancelled</value>
+  </data>
+  <data name="JobCancelAction" xml:space="preserve">
+    <value>Cancel</value>
+  </data>
+  <data name="JobCancelActionHint" xml:space="preserve">
+    <value>Stops this download on the phone and on the PC</value>
+  </data>
+  <data name="JobCancelled" xml:space="preserve">
+    <value>Cancelled. Tracks already saved stay on the phone.</value>
+  </data>
+  <data name="JobCancelPcNotTold" xml:space="preserve">
+    <value>The PC could not be told, so it may still finish this download; it deletes the files itself later.</value>
+  </data>
+  <data name="JobKeyRejected" xml:space="preserve">
+    <value>The PC server does not accept the access key. Set the right key in Settings and submit the job again.</value>
+  </data>
   <data name="JobSubmittedToServer" xml:space="preserve">
     <value>Submitted job to PC server.</value>
   </data>

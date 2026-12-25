@@ -35,6 +35,14 @@ public partial class MainPage : ContentPage
     private async void OnSubmitClicked(object? sender, EventArgs e) =>
         await _viewModel.SubmitAsync();
 
+    private async void OnCancelJobClicked(object? sender, EventArgs e)
+    {
+        if ((sender as BindableObject)?.BindingContext is MainJobItem item)
+        {
+            await _viewModel.CancelJobAsync(item.JobId);
+        }
+    }
+
     private async void OnUpdatePlaylistsClicked(object? sender, EventArgs e) =>
         await _viewModel.UpdatePlaylistsAsync();
 
