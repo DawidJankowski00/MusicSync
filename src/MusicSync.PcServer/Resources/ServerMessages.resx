@@ -99,6 +99,9 @@
   <data name="SnapshotNoTrackList" xml:space="preserve">
     <value>spotDL returned an unexpected playlist format (no track list).</value>
   </data>
+  <data name="SnapshotEmpty" xml:space="preserve">
+    <value>Spotify returned no tracks for this playlist. It may be empty, private or temporarily unavailable. Check it in Spotify and try again.</value>
+  </data>
   <data name="SnapshotUnexpectedEntry" xml:space="preserve">
     <value>spotDL returned an unexpected entry in the playlist.</value>
   </data>

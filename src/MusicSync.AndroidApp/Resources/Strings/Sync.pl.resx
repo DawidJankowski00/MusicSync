@@ -264,6 +264,12 @@
   <data name="LegacyMigrationErrorsNote" xml:space="preserve">
     <value>Nie przeniesiono {0} plików (np. z poprzedniej instalacji aplikacji) — zostają w starych folderach. Pierwszy błąd: {1}</value>
   </data>
+  <data name="EmptySnapshotKept" xml:space="preserve">
+    <value>Spotify nie zwrócił żadnych utworów, więc playlista na telefonie została bez zmian. Jeśli naprawdę ją opróżniono w Spotify, usuń ją tutaj.</value>
+  </data>
+  <data name="EmptySnapshotNew" xml:space="preserve">
+    <value>Ta playlista nie ma utworów do pobrania. Dodaj do niej utwory w Spotify i udostępnij ją ponownie.</value>
+  </data>
   <data name="SnapshotTimeout" xml:space="preserve">
     <value>PC nie odczytał składu playlisty w ciągu {0} min.</value>
   </data>
@@ -272,6 +278,9 @@
   </data>
   <data name="TransferringTrackProgress" xml:space="preserve">
     <value>Przesyłam na telefon {0}/{1}: {2}</value>
+  </data>
+  <data name="ReconnectingToPc" xml:space="preserve">
+    <value>Brak połączenia z PC, próbuję ponownie…</value>
   </data>
   <data name="DownloadingNewTracks" xml:space="preserve">
     <value>PC pobiera nowe utwory…</value>

@@ -1,3 +1,4 @@
+using MusicSync.PcServer.Localization;
 using MusicSync.PcServer.Services;
 
 namespace MusicSync.PcServer.Tests.Playlists;
@@ -26,13 +27,24 @@ public sealed class PlaylistSnapshotParserTests
         Assert.Equal(178, third.DurationSeconds);
     }
 
-    [Fact]
-    public void Parse_of_empty_playlist_returns_no_tracks_and_fallback_name()
+    [Theory]
+    [InlineData("en", "no tracks for this playlist")]
+    [InlineData("pl", "żadnych utworów tej playlisty")]
+    public void Parse_reports_an_empty_track_list_as_an_error_in_the_phone_language(string language, string expected)
     {
-        var snapshot = PlaylistSnapshotParser.Parse("[]", SpotdlSaveFixtures.PlaylistUrl);
+        using var culture = ServerCulture.Use(System.Globalization.CultureInfo.GetCultureInfo(language));
 
-        Assert.Empty(snapshot.Tracks);
-        Assert.Equal(PlaylistSnapshotParser.FallbackName, snapshot.Name);
+        var ex = Assert.Throws<PlaylistReadException>(() => PlaylistSnapshotParser.Parse("[]", SpotdlSaveFixtures.PlaylistUrl));
+
+        Assert.Contains(expected, ex.Message, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Parse_sends_no_made_up_name_when_spotdl_gave_none()
+    {
+        const string json = """[{"name":"T","artists":["A"],"song_id":"748InvlEYQiWTVFQN1okdX"}]""";
+
+        Assert.Equal(string.Empty, PlaylistSnapshotParser.Parse(json, SpotdlSaveFixtures.PlaylistUrl).Name);
     }
 
     [Theory]

@@ -19,6 +19,18 @@ internal sealed class FakePlaylistServer : ISyncApiClient
     public HashSet<string> UndeliverableTrackIds { get; } = new(StringComparer.Ordinal);
     public bool AddFileWithoutTrackId { get; set; }
 
+    /// <summary>Errors thrown by the next snapshot, status and create requests, one per request.</summary>
+    public Queue<Exception> SnapshotFaults { get; } = new();
+
+    public Queue<Exception> StatusFaults { get; } = new();
+
+    public Queue<Exception> CreateFaults { get; } = new();
+
+    public int StatusRequests { get; private set; }
+
+    public static SyncApiException Fault(SyncApiErrorKind kind, System.Net.HttpStatusCode? status = null) =>
+        new(kind, "fault " + kind, status);
+
     /// <summary>Gdy ustawione, zlecenie zadania czeka na ten sygnał (test sprawdza stan „w toku”).</summary>
     public TaskCompletionSource? HoldJobs { get; set; }
 
@@ -53,6 +65,11 @@ internal sealed class FakePlaylistServer : ISyncApiClient
             SnapshotRequests.Add(playlistUrl);
         }
 
+        if (SnapshotFaults.TryDequeue(out var fault))
+        {
+            return Task.FromException<PlaylistSnapshotPoll>(fault);
+        }
+
         if (_snapshotErrors.TryGetValue(playlistUrl, out var reason))
         {
             return Task.FromException<PlaylistSnapshotPoll>(
@@ -82,6 +99,11 @@ internal sealed class FakePlaylistServer : ISyncApiClient
             CreatedJobs.Add(request);
         }
 
+        if (CreateFaults.TryDequeue(out var fault))
+        {
+            throw fault;
+        }
+
         var snapshot = _playlists[request.Url];
         var files = new List<TrackFileDto>();
         foreach (var id in request.TrackIds ?? [])
@@ -108,6 +130,12 @@ internal sealed class FakePlaylistServer : ISyncApiClient
 
     public Task<JobStatusResponse> GetJobStatusAsync(Guid jobId, CancellationToken cancellationToken = default)
     {
+        StatusRequests++;
+        if (StatusFaults.TryDequeue(out var fault))
+        {
+            return Task.FromException<JobStatusResponse>(fault);
+        }
+
         var job = _jobs[jobId];
         _jobs[jobId] = job with { StatusCalls = job.StatusCalls + 1 };
         if (job.StatusCalls == 0)

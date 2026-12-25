@@ -18,9 +18,6 @@ public sealed class PlaylistReadException(string message, Exception? innerExcept
 /// </summary>
 public static partial class PlaylistSnapshotParser
 {
-    /// <summary>Name used when spotDL gave no playlist name (e.g. an empty playlist). Stored data, not translated.</summary>
-    public const string FallbackName = "Playlista";
-
     /// <summary>Artist used when spotDL gave none (an #EXTINF line in .m3u8 cannot be empty). Stored data, not translated.</summary>
     public const string UnknownArtist = "Nieznany wykonawca";
 
@@ -43,6 +40,12 @@ public static partial class PlaylistSnapshotParser
     /// <summary>Whether the text is a Spotify ID (22 base62 characters).</summary>
     public static bool IsSpotifyId(string? value) => value is not null && SpotifyIdRegex().IsMatch(value);
 
+    /// <summary>
+    /// Parses the saved file. An empty track list is an error, not contents: spotDL also writes one when it could not
+    /// read the tracks, and the phone would take every track off the saved playlist. A missing playlist name is sent
+    /// as an empty text, and the phone then keeps the name it has.
+    /// </summary>
+    /// <exception cref="PlaylistReadException">When the file is unreadable or lists no tracks.</exception>
     public static PlaylistSnapshotResponse Parse(string json, string canonicalUrl)
     {
         ArgumentNullException.ThrowIfNull(json);
@@ -80,13 +83,18 @@ public static partial class PlaylistSnapshotParser
                 tracks.Add((position, index++, ParseTrack(song)));
             }
 
+            if (tracks.Count == 0)
+            {
+                throw new PlaylistReadException(ServerMessages.SnapshotEmpty);
+            }
+
             var ordered = tracks
                 .OrderBy(t => t.Position)
                 .ThenBy(t => t.Index)
                 .Select(t => t.Track)
                 .ToList();
 
-            return new PlaylistSnapshotResponse(canonicalUrl, name ?? FallbackName, ordered);
+            return new PlaylistSnapshotResponse(canonicalUrl, name ?? string.Empty, ordered);
         }
     }
 

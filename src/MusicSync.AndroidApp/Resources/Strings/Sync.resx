@@ -264,6 +264,12 @@
   <data name="LegacyMigrationErrorsNote" xml:space="preserve">
     <value>Could not move {0} files (e.g. from a previous app install) — they remain in the old folders. First error: {1}</value>
   </data>
+  <data name="EmptySnapshotKept" xml:space="preserve">
+    <value>Spotify returned no tracks, so the playlist on the phone was left unchanged. If you really emptied it in Spotify, delete it here.</value>
+  </data>
+  <data name="EmptySnapshotNew" xml:space="preserve">
+    <value>This playlist has no tracks to download. Add tracks to it in Spotify and share it again.</value>
+  </data>
   <data name="SnapshotTimeout" xml:space="preserve">
     <value>PC did not read playlist tracks within {0} min.</value>
   </data>
@@ -272,6 +278,9 @@
   </data>
   <data name="TransferringTrackProgress" xml:space="preserve">
     <value>Transferring to phone {0}/{1}: {2}</value>
+  </data>
+  <data name="ReconnectingToPc" xml:space="preserve">
+    <value>No connection to the PC, trying again…</value>
   </data>
   <data name="DownloadingNewTracks" xml:space="preserve">
     <value>PC is downloading new tracks…</value>
