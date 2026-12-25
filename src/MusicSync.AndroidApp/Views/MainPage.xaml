@@ -134,12 +134,29 @@
                                 StrokeShape="RoundRectangle 10"
                                 Padding="12,10">
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="{Binding Title}"
-                                       FontAttributes="Bold"
-                                       LineBreakMode="TailTruncation" />
-                                <Label Text="{Binding Subtitle}"
-                                       TextColor="{StaticResource TextSecondary}"
-                                       FontSize="13" />
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                    <VerticalStackLayout Spacing="4" VerticalOptions="Center">
+                                        <Label Text="{Binding Title}"
+                                               FontAttributes="Bold"
+                                               LineBreakMode="TailTruncation" />
+                                        <Label Text="{Binding Subtitle}"
+                                               TextColor="{StaticResource TextSecondary}"
+                                               FontSize="13" />
+                                    </VerticalStackLayout>
+                                    <Button Grid.Column="1"
+                                            Text="{x:Static strings:Sync.JobCancelAction}"
+                                            Clicked="OnCancelJobClicked"
+                                            IsVisible="{Binding IsActive}"
+                                            VerticalOptions="Center"
+                                            FontSize="13"
+                                            Padding="10,4"
+                                            MinimumHeightRequest="40"
+                                            BackgroundColor="Transparent"
+                                            TextColor="{StaticResource ErrorText}"
+                                            BorderColor="{StaticResource SurfaceBorder}"
+                                            BorderWidth="1"
+                                            SemanticProperties.Hint="{x:Static strings:Sync.JobCancelActionHint}" />
+                                </Grid>
                                 <ProgressBar Progress="{Binding Progress}" />
                                 <Label Text="{Binding LastMessage}"
                                        TextColor="{StaticResource TextSecondary}"

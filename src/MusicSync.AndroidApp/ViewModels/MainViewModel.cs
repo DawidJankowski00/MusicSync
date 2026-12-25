@@ -301,6 +301,9 @@ public sealed class MainViewModel : INotifyPropertyChanged
         RefreshJobs();
     }
 
+    /// <summary>"Cancel" button of a job row; the row shows the result.</summary>
+    public Task CancelJobAsync(Guid jobId) => _orchestrator.CancelJobAsync(jobId);
+
     /// <summary>
     /// "Update playlists" button: downloads new tracks for every indexed playlist and refreshes .m3u8 files.
     /// Runs in background (with ForegroundService notification); the returned task completes when work finishes.
@@ -498,6 +501,7 @@ public sealed class MainJobItem : INotifyPropertyChanged
                 _snapshot.SavedFiles + _snapshot.SkippedFiles + _snapshot.FailedFiles,
                 _snapshot.TotalFiles),
         SyncJobPhase.Completed => Sync.PhaseCompleted,
+        SyncJobPhase.Cancelled => Sync.PhaseCancelled,
         _ => Sync.PhaseFailed
     };
 

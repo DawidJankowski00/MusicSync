@@ -144,6 +144,24 @@
   <data name="PhaseFailed" xml:space="preserve">
     <value>Zakończone z problemami</value>
   </data>
+  <data name="PhaseCancelled" xml:space="preserve">
+    <value>Anulowane</value>
+  </data>
+  <data name="JobCancelAction" xml:space="preserve">
+    <value>Anuluj</value>
+  </data>
+  <data name="JobCancelActionHint" xml:space="preserve">
+    <value>Przerywa to pobieranie na telefonie i na PC</value>
+  </data>
+  <data name="JobCancelled" xml:space="preserve">
+    <value>Anulowano. Zapisane już utwory zostają na telefonie.</value>
+  </data>
+  <data name="JobCancelPcNotTold" xml:space="preserve">
+    <value>Nie udało się powiadomić PC, więc może on jeszcze dokończyć to pobieranie; pliki usunie sam po czasie.</value>
+  </data>
+  <data name="JobKeyRejected" xml:space="preserve">
+    <value>Serwer PC nie przyjmuje klucza dostępu. Ustaw właściwy klucz w Ustawieniach i zleć zadanie ponownie.</value>
+  </data>
   <data name="JobSubmittedToServer" xml:space="preserve">
     <value>Zlecono zadanie na serwerze PC.</value>
   </data>

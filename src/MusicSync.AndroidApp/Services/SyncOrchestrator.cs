@@ -30,7 +30,10 @@ public enum SyncJobPhase
     Completed,
 
     /// <summary>Finished with errors: server job failed or one or more files failed to save.</summary>
-    Failed
+    Failed,
+
+    /// <summary>Cancelled by the user; tracks saved before that stay on the phone.</summary>
+    Cancelled
 }
 
 /// <summary>Immutable job snapshot for UI display.</summary>
@@ -77,6 +80,12 @@ public sealed class SyncOrchestratorOptions
     /// <summary>Status polling interval (2-3 s).</summary>
     public TimeSpan PollInterval { get; init; } = TimeSpan.FromSeconds(2.5);
 
+    /// <summary>Longest pause between polls while the PC does not answer; every failed poll doubles the pause up to this.</summary>
+    public TimeSpan MaxPollInterval { get; init; } = TimeSpan.FromSeconds(60);
+
+    /// <summary>How long a cancel waits for the PC to delete the job.</summary>
+    public TimeSpan CancelTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
     /// <summary>Temporary download directory (app cache, not user music library).</summary>
     public required string TempDirectory { get; init; }
 
@@ -102,6 +111,8 @@ public sealed class SyncOrchestrator
     private readonly List<JobState> _jobs = [];
     private Task? _loop;
     private int _loopGeneration;
+    private int _failedPolls;
+    private CancellationTokenSource? _pause;
     private bool _foregroundActive;
     private SyncNotificationState? _lastForegroundState;
 
@@ -172,7 +183,8 @@ public sealed class SyncOrchestrator
 
     /// <summary>
     /// Starts the polling loop if not already running. The loop exits once no active jobs remain;
-    /// calling <see cref="StartJobAsync"/> + <see cref="EnsurePolling"/> restarts it.
+    /// calling <see cref="StartJobAsync"/> + <see cref="EnsurePolling"/> restarts it. A longer pause of a running loop
+    /// (the PC did not answer) ends at once, so a new job or a return to the screen does not wait for it.
     /// </summary>
     public Task EnsurePolling(CancellationToken cancellationToken = default)
     {
@@ -183,7 +195,13 @@ public sealed class SyncOrchestrator
             if (_loop is null)
             {
                 var generation = ++_loopGeneration;
+                _failedPolls = 0;
                 _loop = Task.Run(() => RunLoopAsync(generation, cancellationToken), CancellationToken.None);
+            }
+            else if (_failedPolls > 0)
+            {
+                _failedPolls = 0;
+                _ = _pause?.CancelAsync();
             }
 
             return _loop;
@@ -199,10 +217,72 @@ public sealed class SyncOrchestrator
             active = _jobs.Where(job => job.IsActive).ToList();
         }
 
+        var answered = active.Count == 0;
         foreach (var job in active)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            await PollJobAsync(job, cancellationToken).ConfigureAwait(false);
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, job.CancelToken);
+            try
+            {
+                answered |= await PollJobAsync(job, linked.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException) when (job.CancelToken.IsCancellationRequested && !cancellationToken.IsCancellationRequested)
+            {
+                // The user cancelled this job; CancelJobAsync has already ended it.
+                answered = true;
+            }
+        }
+
+        lock (_gate)
+        {
+            _failedPolls = answered ? 0 : _failedPolls + 1;
+        }
+    }
+
+    /// <summary>
+    /// Cancels an active job: stops its polling and transfer at once, also without a connection, and then asks the PC to
+    /// delete it. Tracks already saved on the phone stay. Does nothing for a job that is not active.
+    /// </summary>
+    public async Task CancelJobAsync(Guid jobId)
+    {
+        JobState? job;
+        lock (_gate)
+        {
+            job = _jobs.Find(j => j.JobId == jobId && j.IsActive);
+            if (job is null)
+            {
+                return;
+            }
+
+            job.Phase = SyncJobPhase.Cancelled;
+            job.LastMessage = Sync.JobCancelled;
+        }
+
+        await job.CancelAsync().ConfigureAwait(false);
+        SyncForeground();
+        OnChanged();
+
+        string note;
+        using (var timeout = new CancellationTokenSource(_options.CancelTimeout))
+        {
+            try
+            {
+                note = await DeleteServerJobAsync(jobId, timeout.Token).ConfigureAwait(false);
+            }
+            catch (OperationCanceledException)
+            {
+                note = Sync.JobCancelPcNotTold;
+            }
+        }
+
+        if (note.Length > 0)
+        {
+            lock (_gate)
+            {
+                job.LastMessage = $"{Sync.JobCancelled} {Sync.JobCancelPcNotTold}";
+            }
+
+            OnChanged();
         }
     }
 
@@ -218,7 +298,7 @@ public sealed class SyncOrchestrator
                     return;
                 }
 
-                await _delay(_options.PollInterval, cancellationToken).ConfigureAwait(false);
+                await PauseAsync(cancellationToken).ConfigureAwait(false);
             }
         }
         catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
@@ -240,6 +320,39 @@ public sealed class SyncOrchestrator
         }
     }
 
+    private async Task PauseAsync(CancellationToken cancellationToken)
+    {
+        using var pause = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        TimeSpan delay;
+        lock (_gate)
+        {
+            _pause = pause;
+            delay = GetPollDelay(_failedPolls);
+        }
+
+        try
+        {
+            await _delay(delay, pause.Token).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested)
+        {
+            // Woken by EnsurePolling.
+        }
+        finally
+        {
+            lock (_gate)
+            {
+                _pause = null;
+            }
+        }
+    }
+
+    private TimeSpan GetPollDelay(int failedPolls)
+    {
+        var delay = _options.PollInterval * Math.Pow(2, Math.Min(failedPolls, 16));
+        return delay > _options.MaxPollInterval && failedPolls > 0 ? _options.MaxPollInterval : delay;
+    }
+
     private bool TryFinishLoop(int generation)
     {
         lock (_gate)
@@ -258,7 +371,8 @@ public sealed class SyncOrchestrator
         }
     }
 
-    private async Task PollJobAsync(JobState job, CancellationToken cancellationToken)
+    /// <summary>Returns whether the PC answered (also with a refusal), so the normal pause between polls is enough.</summary>
+    private async Task<bool> PollJobAsync(JobState job, CancellationToken cancellationToken)
     {
         JobStatusResponse status;
         try
@@ -273,13 +387,23 @@ public sealed class SyncOrchestrator
                 j.Phase = SyncJobPhase.Failed;
                 j.LastMessage = Sync.JobNotFoundOnServer;
             });
-            return;
+            return true;
+        }
+        catch (SyncApiException ex) when (ex.Kind == SyncApiErrorKind.Unauthorized)
+        {
+            // The key was changed or the phone removed on the PC: asking again gives the same answer.
+            Update(job, j =>
+            {
+                j.Phase = SyncJobPhase.Failed;
+                j.LastMessage = Sync.JobKeyRejected;
+            });
+            return true;
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
             // Transient network loss or server error: keep job active and try again on the next poll.
             Update(job, j => j.LastMessage = Text.Format(Sync.JobPollConnectionLost, ex.Message));
-            return;
+            return false;
         }
 
         Update(job, j =>
@@ -292,7 +416,7 @@ public sealed class SyncOrchestrator
 
         if (status.Status is JobStatus.Queued or JobStatus.Running)
         {
-            return;
+            return true;
         }
 
         // Server finished (including partial or failed): the listed files are ready to transfer.
@@ -327,6 +451,7 @@ public sealed class SyncOrchestrator
             var resultText = DescribeResult(j, status);
             j.LastMessage = cleanupNote.Length > 0 ? $"{resultText} {cleanupNote}" : resultText;
         });
+        return true;
     }
 
     /// <summary>Deletes the job and its files from PC; returns a note appended to the summary on failure.</summary>
@@ -526,6 +651,12 @@ public sealed class SyncOrchestrator
     {
         lock (_gate)
         {
+            if (job.Phase == SyncJobPhase.Cancelled)
+            {
+                // A step that was under way when the user cancelled must not bring the job back.
+                return;
+            }
+
             change(job);
         }
 
@@ -591,6 +722,13 @@ public sealed class SyncOrchestrator
     private sealed class JobState(Guid jobId, string url, DownloadEngine engine, string? folderName)
     {
         private readonly HashSet<string> _handled = new(StringComparer.Ordinal);
+
+        // Not disposed: it has no timer, and a poll may still link to its token.
+        private readonly CancellationTokenSource _cancel = new();
+
+        public CancellationToken CancelToken => _cancel.Token;
+
+        public Task CancelAsync() => _cancel.CancelAsync();
 
         public Guid JobId { get; } = jobId;
         public string Url { get; } = url;
