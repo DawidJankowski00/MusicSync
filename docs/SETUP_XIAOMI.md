@@ -54,6 +54,8 @@ When the computer has MusicSync Server installed (`MusicSync-Server-Setup.exe`, 
 3. Tap your computer. The address is filled in the **Server address** field and the cursor moves to the key field.
 4. Copy the key from the window on the computer (the field hints "Key from the MusicSync window on the computer") and tap **Save**, then **Test connection**.
 
+**Faster with a QR code:** tap **Scan QR code** and point the camera at the code in the configuration window. The phone checks the address and the key and, when the server accepts them, saves them itself. When it does not, the saved settings stay as they were and the message says what to do.
+
 ![Phone settings: Find computer on the network](images/phone-settings-find-computer-en.png)
 
 The search does not send the key. The computer answers only with its name, port and version, and you enter the key yourself.
@@ -93,7 +95,7 @@ You enter the address manually when search does not work or when you connect fro
    - Open the **Settings** tab (at the bottom of the screen).
    - Enter the **Server address** (for example `http://192.168.1.10:5222` on the LAN or `http://100.64.0.12:5222` through Tailscale).
    - Enter the **Access key (X-Api-Key)** exactly the same as the **Access key** in the configuration window (portable version: `Server:ApiKey` on the PC).
-   - Tap **Save**, then **Test connection** — the message should confirm the server version and whether the `spotDL` engine (and optionally `Spotify Direct`) is available.
+   - Tap **Save**, then **Test connection** — the message should say that the connection works and show the server version and whether the `spotDL` engine (and optionally `Spotify Direct`) is available. The test also checks the key: a wrong or missing key has its own message, different from no connection.
 
 ## 4. Library, `.m3u8` Playlists, Offline Player and Android Auto
 

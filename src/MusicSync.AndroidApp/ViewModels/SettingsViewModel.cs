@@ -134,7 +134,9 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
 
     /// <summary>
     /// Validates a scanned QR code (<c>musicsync://pair?url=…&amp;key=…</c>), fills in the address and key
-    /// (keeping the current values when the code is wrong) and runs the connection test right away.
+    /// (keeping the current values when the code is wrong), runs the connection test and saves them when the server
+    /// accepts the key. Returns <c>true</c> when they were saved. After a rejected key the previous values come back;
+    /// when the server does not answer, the scanned ones stay in the fields, so the user can still save them.
     /// </summary>
     public async Task<bool> ApplyPairingCodeAsync(string? rawQrPayload, CancellationToken cancellationToken = default)
     {
@@ -150,10 +152,31 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
             return false;
         }
 
+        var (previousUrl, previousKey) = (ServerUrl, ApiKey);
         ServerUrl = payload.ServerUrl;
         ApiKey = payload.ApiKey;
-        await TestConnectionAsync(cancellationToken);
-        return true;
+        switch (await CheckConnectionAsync(cancellationToken))
+        {
+            case ConnectionCheck.KeyAccepted:
+                if (!await SaveAsync(cancellationToken))
+                {
+                    return false;
+                }
+
+                StatusMessage = Settings.PairingSaved;
+                return true;
+
+            case ConnectionCheck.KeyRejected:
+                ServerUrl = previousUrl;
+                ApiKey = previousKey;
+                HealthDetails = string.Empty;
+                StatusMessage = Settings.PairingKeyRejected;
+                return false;
+
+            default:
+                StatusMessage = Text.Format(Settings.PairingNotSaved, StatusMessage);
+                return false;
+        }
     }
 
     /// <summary>Shows a readable QR scan error (for example, no camera permission).</summary>
@@ -294,19 +317,30 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
     }
 
     /// <summary>
-    /// Checks the connection to the PC server with <c>GET /api/health</c> and shows the server version and
-    /// engine availability. Health needs no key, so the test also works before a key is saved.
+    /// Checks the connection to the PC server with <c>GET /api/health</c>, shows the server version and engine
+    /// availability, and then checks the access key. Health needs no key, so alone it would also pass with a wrong one.
     /// </summary>
-    public async Task TestConnectionAsync(CancellationToken cancellationToken = default)
+    public Task TestConnectionAsync(CancellationToken cancellationToken = default) => CheckConnectionAsync(cancellationToken);
+
+    private enum ConnectionCheck
+    {
+        /// <summary>Not checked (busy, wrong address), no answer or another error; <see cref="StatusMessage"/> says why.</summary>
+        Failed,
+        KeyMissing,
+        KeyRejected,
+        KeyAccepted
+    }
+
+    private async Task<ConnectionCheck> CheckConnectionAsync(CancellationToken cancellationToken)
     {
         if (IsBusy)
         {
-            return;
+            return ConnectionCheck.Failed;
         }
 
         if (!TryNormalizeUrl(out var normalized))
         {
-            return;
+            return ConnectionCheck.Failed;
         }
 
         ServerUrl = normalized;
@@ -315,10 +349,25 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         HealthDetails = string.Empty;
         try
         {
-            _client.Configure(normalized, ApiKey.Trim());
+            var apiKey = ApiKey.Trim();
+            _client.Configure(normalized, apiKey);
             var health = await _client.GetHealthAsync(cancellationToken);
             HealthDetails = FormatHealth(health);
+            if (apiKey.Length == 0)
+            {
+                StatusMessage = Settings.ConnectionKeyMissing;
+                return ConnectionCheck.KeyMissing;
+            }
+
+            // Any request that needs the key; this one only reads.
+            await _client.GetToolsUpdateStatusAsync(cancellationToken);
             StatusMessage = Settings.ConnectionOk;
+            return ConnectionCheck.KeyAccepted;
+        }
+        catch (SyncApiException ex) when (ex.Kind == SyncApiErrorKind.Unauthorized)
+        {
+            StatusMessage = Settings.ConnectionKeyRejected;
+            return ConnectionCheck.KeyRejected;
         }
         catch (OperationCanceledException)
         {
@@ -336,6 +385,8 @@ public sealed class SettingsViewModel : INotifyPropertyChanged
         {
             IsBusy = false;
         }
+
+        return ConnectionCheck.Failed;
     }
 
     /// <summary>

@@ -147,6 +147,21 @@
   <data name="ConnectionOk" xml:space="preserve">
     <value>The connection to the PC server works.</value>
   </data>
+  <data name="ConnectionKeyMissing" xml:space="preserve">
+    <value>The PC server answers, but the access key is missing. Enter the key from the MusicSync window on the computer and test again.</value>
+  </data>
+  <data name="ConnectionKeyRejected" xml:space="preserve">
+    <value>The PC server answers, but it does not accept this access key. Check the key in the MusicSync window on the computer.</value>
+  </data>
+  <data name="PairingSaved" xml:space="preserve">
+    <value>The phone is connected to the PC server. The address and key are saved.</value>
+  </data>
+  <data name="PairingKeyRejected" xml:space="preserve">
+    <value>The PC server answers, but it does not accept the key from this QR code. The saved settings were not changed. Show a new code on the computer and scan it.</value>
+  </data>
+  <data name="PairingNotSaved" xml:space="preserve">
+    <value>{0} The scanned address and key are not saved yet. Check that the computer is on and the phone is in the same network, then scan the code again, or tap Save to keep them anyway.</value>
+  </data>
   <data name="ConnectionCheckCancelled" xml:space="preserve">
     <value>Connection check cancelled.</value>
   </data>
