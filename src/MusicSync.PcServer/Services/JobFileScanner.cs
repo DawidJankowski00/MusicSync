@@ -43,7 +43,8 @@ public static partial class JobFileScanner
 
     public static async Task<List<TrackFileDto>> ScanAsync(
         string jobDirectory,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        IReadOnlyCollection<string>? ignoredPaths = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(jobDirectory);
 
@@ -53,6 +54,7 @@ public static partial class JobFileScanner
         }
 
         var files = Directory.EnumerateFiles(jobDirectory, "*", SearchOption.TopDirectoryOnly)
+            .Where(path => ignoredPaths is null || !ignoredPaths.Contains(path, StringComparer.OrdinalIgnoreCase))
             .Select(path => new FileInfo(path))
             .Where(info => AllowedAudioExtensions.Contains(info.Extension))
             .OrderBy(info => info.Name, StringComparer.OrdinalIgnoreCase)

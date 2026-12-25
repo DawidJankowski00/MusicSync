@@ -30,6 +30,9 @@ public interface IStreamingProcessRunner
 /// </summary>
 public sealed class ProcessRunner : IStreamingProcessRunner
 {
+    /// <summary>How long a killed process gets to disappear before the cancellation is reported.</summary>
+    private static readonly TimeSpan KillTimeout = TimeSpan.FromSeconds(5);
+
     public async Task<ProcessRunResult> RunAsync(
         string fileName,
         IReadOnlyList<string> arguments,
@@ -82,6 +85,9 @@ public sealed class ProcessRunner : IStreamingProcessRunner
         catch (OperationCanceledException)
         {
             TryKillProcessTree(process);
+            // Killing only asks the system to end the process; until it is gone, it keeps its files open. WaitForExitAsync is not
+            // enough: on Windows the exit code is there, and it returns, before the process has really ended.
+            await ObserveQuietlyAsync(Task.Run(() => process.WaitForExit(KillTimeout), CancellationToken.None)).ConfigureAwait(false);
             await ObserveQuietlyAsync(stdoutTask).ConfigureAwait(false);
             await ObserveQuietlyAsync(stderrTask).ConfigureAwait(false);
             throw;

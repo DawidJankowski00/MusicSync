@@ -17,6 +17,9 @@ namespace MusicSync.PcServer.Services;
 /// </summary>
 public sealed class JobQueueService : BackgroundService
 {
+    private const int DeleteAttempts = 10;
+    private static readonly TimeSpan DeleteRetryDelay = TimeSpan.FromMilliseconds(300);
+
     private readonly JobStateStore _stateStore;
     private readonly IServiceProvider _serviceProvider;
     private readonly JobQueueOptions _options;
@@ -241,8 +244,8 @@ public sealed class JobQueueService : BackgroundService
         }
         catch (JobLimitReachedException ex)
         {
-            DeleteUnfinishedFiles(jobId, ex.UnfinishedFiles);
-            var files = await ScanBestEffortAsync(workingDirectory).ConfigureAwait(false);
+            var cutFiles = await DeleteUnfinishedFilesAsync(jobId, ex.UnfinishedFiles).ConfigureAwait(false);
+            var files = await ScanBestEffortAsync(workingDirectory, cutFiles).ConfigureAwait(false);
             var knownTotal = _stateStore.TryGetStatus(jobId, out var status) ? status!.TotalFiles : 0;
             _stateStore.TryComplete(
                 jobId,
@@ -353,18 +356,42 @@ public sealed class JobQueueService : BackgroundService
             TaskScheduler.Default);
     }
 
-    private void DeleteUnfinishedFiles(Guid jobId, IReadOnlyList<string> paths)
+    /// <summary>
+    /// Deletes the files that were still being written. A child process of the engine (FFmpeg) can hold one for a moment
+    /// after the engine has ended, so a locked file is tried again. Returns the files that are still there.
+    /// </summary>
+    private async Task<IReadOnlyCollection<string>> DeleteUnfinishedFilesAsync(Guid jobId, IReadOnlyList<string> paths)
     {
-        foreach (var path in paths)
+        var left = paths.ToList();
+        for (var attempt = 1; ; attempt++)
         {
-            try
+            left.RemoveAll(TryDeleteFile);
+            if (left.Count == 0 || attempt == DeleteAttempts)
             {
-                File.Delete(path);
+                break;
             }
-            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
-            {
-                _logger.LogWarning(ex, "Could not delete the unfinished file {Path} of job {JobId}.", path, jobId);
-            }
+
+            await Task.Delay(DeleteRetryDelay).ConfigureAwait(false);
+        }
+
+        foreach (var path in left)
+        {
+            _logger.LogWarning("Could not delete the unfinished file {Path} of job {JobId}; it is not offered to the phone.", path, jobId);
+        }
+
+        return left;
+    }
+
+    private static bool TryDeleteFile(string path)
+    {
+        try
+        {
+            File.Delete(path);
+            return true;
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+        {
+            return false;
         }
     }
 
@@ -376,11 +403,11 @@ public sealed class JobQueueService : BackgroundService
         _ => throw new ArgumentOutOfRangeException(nameof(outcome), outcome, "Unsupported download outcome.")
     };
 
-    private static async Task<List<TrackFileDto>> ScanBestEffortAsync(string workingDirectory)
+    private static async Task<List<TrackFileDto>> ScanBestEffortAsync(string workingDirectory, IReadOnlyCollection<string>? ignoredPaths = null)
     {
         try
         {
-            return await JobFileScanner.ScanAsync(workingDirectory, CancellationToken.None).ConfigureAwait(false);
+            return await JobFileScanner.ScanAsync(workingDirectory, CancellationToken.None, ignoredPaths).ConfigureAwait(false);
         }
         catch
         {

@@ -84,6 +84,83 @@ public sealed class JobLimitsTests : IDisposable
     [Theory]
     [InlineData(true)]
     [InlineData(false)]
+    public async Task A_cut_file_that_another_process_still_holds_is_never_delivered(bool releasedAfterAMoment)
+    {
+        FileStream? held = null;
+        var engine = new ScriptedEngine(async (call, folder, progress, ct) =>
+        {
+            await FinishOneTrackAsync(folder, progress);
+            await Task.Delay(50, ct);
+            // Like FFmpeg: others may read the file, but not delete it.
+            held = new FileStream(Path.Combine(folder, "B - Cut.mp3"), FileMode.Create, FileAccess.Write, FileShare.Read);
+            await held.WriteAsync("half of a tr"u8.ToArray(), ct);
+            await held.FlushAsync(ct);
+            try
+            {
+                await Task.Delay(Timeout.Infinite, ct);
+            }
+            finally
+            {
+                if (releasedAfterAMoment)
+                {
+                    _ = Task.Delay(700, CancellationToken.None).ContinueWith(_ => held.Dispose(), TaskScheduler.Default);
+                }
+            }
+
+            throw new InvalidOperationException("Not reached.");
+        });
+        await using var services = Build(engine, o => o.NoProgressMinutes = ShortLimitMinutes);
+        var queue = await StartAsync(services);
+        try
+        {
+            var job = await queue.EnqueueAsync(new CreateJobRequest(PlaylistUrl, DownloadEngine.SpotDl, "mp3"));
+
+            var status = await WaitForEndAsync(queue, job);
+            Assert.Equal(JobStatus.PartiallyCompleted, status.Status);
+            Assert.Equal("A - Done.mp3", Assert.Single(status.Files).FileName);
+            // On Linux an open file can be deleted, so only Windows leaves it behind.
+            Assert.Equal(
+                OperatingSystem.IsWindows() && !releasedAfterAMoment,
+                File.Exists(Path.Combine(queue.GetJobWorkingDirectory(job)!, "B - Cut.mp3")));
+        }
+        finally
+        {
+            held?.Dispose();
+        }
+    }
+
+    [Fact]
+    public async Task A_cancelled_process_is_gone_and_its_file_is_free_when_the_runner_returns()
+    {
+        Directory.CreateDirectory(_downloads);
+        var (file, script) = OperatingSystem.IsWindows()
+            ? ("powershell.exe", "$b = New-Object byte[] 300MB; [Security.Cryptography.RandomNumberGenerator]::Create().GetBytes($b); $f = [IO.File]::Open('{0}', 'Create', 'Write', 'None'); [Console]::Out.WriteLine($PID); [Console]::Out.Flush(); Start-Sleep 120")
+            : ("/bin/sh", "exec 3> '{0}'; echo $$; sleep 120");
+        // Used memory makes the end of a killed process slow, so a runner that does not wait for it is caught.
+        for (var number = 1; number <= 3; number++)
+        {
+            var held = Path.Combine(_downloads, $"held-{number}.mp3");
+            using var cancel = new CancellationTokenSource();
+            var started = new TaskCompletionSource<int>(TaskCreationOptions.RunContinuationsAsynchronously);
+            string[] arguments = OperatingSystem.IsWindows()
+                ? ["-NoProfile", "-Command", script.Replace("{0}", held)]
+                : ["-c", script.Replace("{0}", held)];
+
+            var run = new ProcessRunner().RunAsync(file, arguments, _downloads, line => started.TrySetResult(int.Parse(line)), cancel.Token);
+            using var process = System.Diagnostics.Process.GetProcessById(await started.Task.WaitAsync(TimeSpan.FromSeconds(30)));
+            _ = process.SafeHandle;
+            cancel.Cancel();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => run);
+
+            Assert.True(process.WaitForExit(TimeSpan.Zero), "The process is still ending.");
+            File.Delete(held);
+            Assert.False(File.Exists(held));
+        }
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
     public async Task A_slow_job_with_progress_is_not_stopped(bool progressAsLines)
     {
         var started = DateTime.UtcNow;
