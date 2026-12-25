@@ -190,6 +190,23 @@
   <data name="TrayMenu_Restart" xml:space="preserve">
     <value>Uruchom ponownie serwer</value>
   </data>
+  <data name="Interrupt_Restart" xml:space="preserve">
+    <value>Pobierania muzyki w toku lub w kolejce na serwerze: {0}. Ponowne uruchomienie serwera je przerwie.
+
+Uruchomić ponownie teraz?</value>
+  </data>
+  <data name="Interrupt_SettingsSaved" xml:space="preserve">
+    <value>Ustawienia zostały zapisane, ale serwer musi uruchomić się ponownie, żeby z nich korzystać.
+
+Pobierania muzyki w toku lub w kolejce: {0}. Ponowne uruchomienie je przerwie.
+
+Uruchomić ponownie teraz? Jeśli wybierzesz Nie, nowe ustawienia zadziałają po następnym uruchomieniu serwera.</value>
+  </data>
+  <data name="Interrupt_Update" xml:space="preserve">
+    <value>Pobierania muzyki w toku lub w kolejce na serwerze: {0}. Instalacja aktualizacji je przerwie.
+
+Zainstalować aktualizację teraz?</value>
+  </data>
   <data name="TraySecondInstanceText" xml:space="preserve">
     <value>Program jest w zasobniku obok zegara. Kliknij ikonę prawym przyciskiem, żeby zobaczyć menu.</value>
   </data>

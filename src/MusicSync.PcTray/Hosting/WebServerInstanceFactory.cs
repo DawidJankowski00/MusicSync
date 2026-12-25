@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Builder;
+using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
+using MusicSync.PcServer.Services;
+using MusicSync.Shared;
 
 namespace MusicSync.PcTray.Hosting;
 
@@ -58,6 +61,10 @@ public sealed class WebServerInstanceFactory : IServerInstanceFactory
     private sealed class WebServerInstance(WebApplication app) : IServerInstance
     {
         public IReadOnlyList<string> Addresses => app.Urls.ToArray();
+
+        public int ActiveJobCount => app.Services.GetRequiredService<JobStateStore>()
+            .ListAll()
+            .Count(job => job.Status is JobStatus.Queued or JobStatus.Running);
 
         public Task StartAsync(CancellationToken cancellationToken) => app.StartAsync(cancellationToken);
 

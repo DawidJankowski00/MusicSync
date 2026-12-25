@@ -58,8 +58,10 @@ internal static class Program
         using var updateStop = new CancellationTokenSource();
         try
         {
-            var updates = CreateUpdates(updateHttp, currentVersion, logger);
             var controller = new ServerHostController(new WebServerInstanceFactory(fileLog), logger);
+            using var interruptionPrompt = new MessageBoxInterruptionPrompt();
+            var interruptions = new InterruptionGuard(() => controller.ActiveJobCount, interruptionPrompt);
+            var updates = CreateUpdates(updateHttp, currentVersion, logger, interruptions);
             var autostart = new AutostartManager(new RegistryRunKeyStore(), Environment.ProcessPath ?? Application.ExecutablePath);
 
             using var context = new TrayApplicationContext(
@@ -68,6 +70,7 @@ internal static class Program
                 new ConfigurationWindowLauncher(controller, autostart, logger, updates: updates.Coordinator),
                 TrayPaths.LogsDirectory,
                 logger,
+                interruptions,
                 updates.Coordinator);
 
             instance.StartListening(context.ShowFromSecondInstance);
@@ -109,7 +112,8 @@ internal static class Program
     private static (UpdateCoordinator Coordinator, ServerUpdateScheduler Scheduler) CreateUpdates(
         HttpClient http,
         ReleaseVersion currentVersion,
-        ILogger logger)
+        ILogger logger,
+        InterruptionGuard interruptions)
     {
         var endpoint = UpdateEndpoint.FromEnvironment();
         if (endpoint.IsTest)
@@ -123,7 +127,8 @@ internal static class Program
             checker,
             new ServerUpdateDownloader(http, ServerUpdateDownloader.DefaultDirectory(), endpoint.TestOrigin),
             new UpdateInstaller(new ShellProcessStarter(), Path.Combine(TrayPaths.LogsDirectory, "update-setup.log")),
-            settingsStore);
+            settingsStore,
+            interruptions);
         var scheduler = new ServerUpdateScheduler(checker, () => settingsStore.LoadUpdateSettings().AutoCheck);
         return (coordinator, scheduler);
     }

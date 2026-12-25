@@ -28,6 +28,9 @@ public interface IServerInstance : IAsyncDisposable
 {
     IReadOnlyList<string> Addresses { get; }
 
+    /// <summary>Download jobs that are running or waiting; stopping the server loses them.</summary>
+    int ActiveJobCount => 0;
+
     Task StartAsync(CancellationToken cancellationToken);
 
     Task StopAsync(CancellationToken cancellationToken);
@@ -52,7 +55,7 @@ public sealed class ServerHostController : IAsyncDisposable
     private readonly IServerInstanceFactory _factory;
     private readonly ILogger _logger;
     private readonly SemaphoreSlim _gate = new(1, 1);
-    private IServerInstance? _current;
+    private volatile IServerInstance? _current;
     private ServerHostStatus _status = ServerHostStatus.Stopped;
 
     public ServerHostController(IServerInstanceFactory factory, ILogger? logger = null)
@@ -64,6 +67,28 @@ public sealed class ServerHostController : IAsyncDisposable
     public event Action<ServerHostStatus>? StatusChanged;
 
     public ServerHostStatus Status => Volatile.Read(ref _status);
+
+    /// <summary>Download jobs of the running server that are running or waiting.</summary>
+    public int ActiveJobCount
+    {
+        get
+        {
+            try
+            {
+                return _current?.ActiveJobCount ?? 0;
+            }
+            catch (ObjectDisposedException)
+            {
+                // The server is just being stopped.
+                return 0;
+            }
+        }
+    }
+
+    /// <summary>Saved settings are not in use yet, because the user put the restart off.</summary>
+    public bool RestartPending { get; private set; }
+
+    public void PostponeRestart() => RestartPending = true;
 
     public async Task StartAsync(CancellationToken cancellationToken = default)
     {
@@ -120,6 +145,7 @@ public sealed class ServerHostController : IAsyncDisposable
 
     private async Task StartCoreAsync(CancellationToken cancellationToken)
     {
+        RestartPending = false;
         SetStatus(new ServerHostStatus(ServerHostState.Starting, TrayStrings.Get("Host_Starting")));
 
         IServerInstance? instance = null;

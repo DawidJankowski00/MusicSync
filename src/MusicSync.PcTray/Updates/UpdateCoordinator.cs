@@ -1,4 +1,5 @@
 using MusicSync.PcServer.Configuration;
+using MusicSync.PcTray.Hosting;
 
 namespace MusicSync.PcTray.Updates;
 
@@ -34,6 +35,7 @@ public sealed class UpdateCoordinator
     private readonly IServerUpdateDownloader _downloader;
     private readonly UpdateInstaller _installer;
     private readonly ServerSettingsStore? _settingsStore;
+    private readonly InterruptionGuard? _interruptions;
     private readonly object _gate = new();
     private UpdateState _state;
     private ReleaseVersion? _announced;
@@ -42,12 +44,14 @@ public sealed class UpdateCoordinator
         ServerUpdateChecker checker,
         IServerUpdateDownloader downloader,
         UpdateInstaller installer,
-        ServerSettingsStore? settingsStore = null)
+        ServerSettingsStore? settingsStore = null,
+        InterruptionGuard? interruptions = null)
     {
         _checker = checker ?? throw new ArgumentNullException(nameof(checker));
         _downloader = downloader ?? throw new ArgumentNullException(nameof(downloader));
         _installer = installer ?? throw new ArgumentNullException(nameof(installer));
         _settingsStore = settingsStore;
+        _interruptions = interruptions;
         _state = new UpdateState(checker.Current);
     }
 
@@ -160,11 +164,21 @@ public sealed class UpdateCoordinator
         return result;
     }
 
-    /// <summary>Downloads, verifies and starts the installer of the available release. True when the installer runs.</summary>
+    /// <summary>
+    /// Downloads, verifies and starts the installer of the available release. True when the installer runs. With music
+    /// downloads in progress the user is asked first; after a "no" the offer stays.
+    /// </summary>
     public async Task<bool> InstallAsync(CancellationToken cancellationToken = default)
     {
         var release = State.AvailableRelease;
-        if (release is null || !TryBegin(UpdateActivity.Downloading, keepLastCheck: true))
+        if (release is null || State.Activity != UpdateActivity.Idle)
+        {
+            return false;
+        }
+
+        var agreed = _interruptions is { HasActiveJobs: true };
+        if ((agreed && !_interruptions!.MayInterrupt(InterruptionReason.Update)) ||
+            !TryBegin(UpdateActivity.Downloading, keepLastCheck: true))
         {
             return false;
         }
@@ -183,6 +197,13 @@ public sealed class UpdateCoordinator
         if (download.Status != UpdateDownloadStatus.Verified || download.InstallerPath is null)
         {
             SetState(State with { Activity = UpdateActivity.Idle, DownloadFailure = download.Status, Detail = download.Detail });
+            return false;
+        }
+
+        // A music download may have started while the installer was downloading.
+        if (!agreed && _interruptions?.MayInterrupt(InterruptionReason.Update) == false)
+        {
+            SetState(State with { Activity = UpdateActivity.Idle });
             return false;
         }
 

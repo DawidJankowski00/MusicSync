@@ -190,6 +190,23 @@
   <data name="TrayMenu_Restart" xml:space="preserve">
     <value>Restart server</value>
   </data>
+  <data name="Interrupt_Restart" xml:space="preserve">
+    <value>Music downloads running or waiting on the server: {0}. Restarting the server interrupts them.
+
+Restart now?</value>
+  </data>
+  <data name="Interrupt_SettingsSaved" xml:space="preserve">
+    <value>The settings are saved, but the server must restart to use them.
+
+Music downloads running or waiting: {0}. A restart interrupts them.
+
+Restart now? If you choose No, the new settings work after the next server restart.</value>
+  </data>
+  <data name="Interrupt_Update" xml:space="preserve">
+    <value>Music downloads running or waiting on the server: {0}. Installing the update interrupts them.
+
+Install the update now?</value>
+  </data>
   <data name="TraySecondInstanceText" xml:space="preserve">
     <value>The app is in the system tray by the clock. Right-click the icon for the menu.</value>
   </data>
