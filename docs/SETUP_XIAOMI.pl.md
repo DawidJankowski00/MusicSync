@@ -106,20 +106,30 @@ Music/MusicSync/
 ├── All/              ← każdy utwór z playlist jeden raz (wspólna biblioteka)
 ├── Road Trip.m3u8    ← playlista ze Spotify: lista ścieżek „All/<plik>”
 ├── Chill.m3u8
-└── Mój album/        ← album albo pojedynczy utwór: zwykły folder (jak dotąd)
+└── First Album.m3u8  ← album albo pojedynczy utwór: też lista ścieżek „All/<plik>”
 ```
 
 - **Playlista Spotify** (link `open.spotify.com/playlist/…`): utwory trafiają do **`Music/MusicSync/All`**, a playlista to plik **`Music/MusicSync/<Nazwa playlisty>.m3u8`**. Utwór, który jest w dwóch playlistach, leży w `All` raz; obie playlisty na niego wskazują.
-- **Album lub pojedynczy utwór**: folder **`Music/MusicSync/{NazwaFolderu}`** (domyślnie `Music/MusicSync/Playlista`, jeśli nie wpiszesz własnej nazwy).
+- **Dwa różne utwory o tym samym wykonawcy i tytule** (np. wersja z albumu i remaster) mają osobne pliki; drugi ma w nazwie swoje ID ze Spotify (`Wykonawca - Tytuł [id].mp3`) albo numer, gdy pochodzi z albumu (`Wykonawca - Tytuł (2).mp3`).
+- **Album lub pojedynczy utwór**: pliki pobierają się do folderu w `Music/MusicSync`, a zaraz po zakończeniu pobierania aplikacja przenosi je do `All` i tworzy plik `.m3u8`, więc od razu są w odtwarzaczu MusicSync. Jeśli wpiszesz nazwę folderu, plik `.m3u8` ma tę nazwę. Bez niej każdy album ma własną pozycję o nazwie albumu, a pojedynczy utwór „Wykonawca - Tytuł”. Opróżniony folder (`spotify-album-…` albo `spotify-track-…`, gdy nie wpiszesz nazwy) może zostać; możesz go usunąć.
+- **Ten sam album pobrany jeszcze raz** bez nazwy folderu nie dodaje drugich kopii.
 - **Stare foldery playlist** (sprzed aktualizacji playlist): przy pierwszym uruchomieniu nowej wersji aplikacja przenosi ich pliki do `All` i tworzy dla każdego folderu plik `.m3u8` o tej samej nazwie. Gdy potem udostępnisz tę samą playlistę ze Spotify, jej `.m3u8` zastąpi plik starego folderu, bez ponownego pobierania utworów.
 
 ### 4.2. Aktualizacja playlist
 
 1. Na zakładce **Dodaj playlistę** dotknij **Aktualizuj playlisty** (PC musi być włączony i osiągalny, jak w części 3).
-2. Dla każdej zapamiętanej playlisty PC odczytuje aktualny skład ze Spotify (od kilkudziesięciu sekund do kilku minut na playlistę), telefon pobiera tylko utwory, których brakuje w `All`, i przepisuje plik `.m3u8`.
-3. **Utwór usunięty z playlisty w Spotify** znika z jej `.m3u8`, ale plik **zostaje** w `Music/MusicSync/All` — aplikacja niczego nie kasuje z telefonu. Liczbę takich utworów (nienależących do żadnej playlisty) widać na zakładce **Dodaj playlistę**: „Utwory spoza playlist: N”. Jeśli ich nie chcesz, usuń je ręcznie menedżerem plików.
+2. Dla każdej zapamiętanej playlisty PC odczytuje aktualny skład ze Spotify (od kilkudziesięciu sekund do kilku minut na playlistę), telefon pobiera tylko utwory, których brakuje w `All`, i przepisuje plik `.m3u8`. Jeśli aktualizacja zostanie przerwana, następna ją dokończy i nie pobierze ponownie zapisanych już utworów.
+3. **Utwór usunięty z playlisty w Spotify** znika z jej `.m3u8`, ale plik **zostaje** w `Music/MusicSync/All`: aktualizacja nigdy nie usuwa utworów. Liczbę takich utworów (nienależących do żadnej playlisty) widać na zakładce **Dodaj playlistę**: „Utwory spoza playlist: N”. Jeśli ich nie chcesz, usuń je ręcznie menedżerem plików.
 4. **Zmiana nazwy playlisty w Spotify** — po aktualizacji jest plik `.m3u8` z nową nazwą, a stary znika.
-5. Jeśli plik `.m3u8` się nie zmienił (ten sam skład i kolejność), aplikacja go nie przepisuje.
+5. Jeśli nic się nie zmieniło (ten sam skład i kolejność, żadnych brakujących plików), aplikacja nie przepisuje pliku `.m3u8`.
+6. **Plik utworu usunięty ręcznie** pobierze się ponownie przy następnej aktualizacji, dopóki utwór jest na playliście w Spotify. Żeby pozbyć się go na stałe, najpierw usuń utwór z playlisty w Spotify i zaktualizuj playlisty, a potem usuń plik. Albumy i pojedyncze utwory nie są aktualizowane, więc ich usunięte pliki same nie wrócą; udostępnij album jeszcze raz. Aplikacja szuka brakujących plików tylko wtedy, gdy ma dostęp do muzyki (część 1).
+
+**Usuwanie playlisty z telefonu.** Na zakładce **Dodaj playlistę** dotknij **Usuń** przy playliście (albo u góry jej widoku na zakładce **Odtwarzacz**) i wybierz:
+
+- **Usuń playlistę, utwory zostają w All** — znika tylko playlista i jej plik `.m3u8`;
+- **Usuń też utwory, których nie ma na innych playlistach** — z `All` znikają też pliki tych utworów. Utwory z innych playlist i te w kolejce odtwarzania zostają. Przy plikach zapisanych przez wcześniejszą instalację Android najpierw zapyta o zgodę.
+
+Playlista w Spotify się nie zmienia. Ten sam przycisk usuwa album albo pojedynczy utwór.
 
 **Automatycznie raz dziennie.** Bez dotykania przycisku aplikacja aktualizuje playlisty sama raz na dobę, w tle (także gdy jest zamknięta), jeśli telefon ma jakąkolwiek sieć:
 
@@ -169,4 +179,5 @@ Ustawienie **Nieznane źródła** dotyczy tylko Android Auto i zostaje po aktual
 - **Playlista w odtwarzaczu ma stary skład po „Aktualizuj playlisty”** — odśwież bibliotekę odtwarzacza; w Musicolet otwórz plik `.m3u8` ponownie przez Zewnętrzne listy odtwarzania (część 4.3).
 - **Playlista jest pusta albo utwory się nie odtwarzają** — odtwarzacz nie widzi folderu `Music/MusicSync/All` (dodaj go do biblioteki) albo nie obsługuje ścieżek względnych w `.m3u8`; sprawdź, czy pliki są w `All` (menedżer plików).
 - **Utwór nadal jest na telefonie, choć usunąłem go z playlisty w Spotify** — tak ma być: utwór znika z `.m3u8`, plik zostaje w `All` (część 4.2).
+- **Utwór usunięty w menedżerze plików wrócił** — nadal jest na playliście w Spotify, więc aktualizacja pobrała go ponownie (część 4.2, punkt 6).
 - **„spotDL: niedostępny” przy teście połączenia** — na PC brakuje jednego z programów (`spotdl`, `yt-dlp`, `ffmpeg`). Serwer pobiera je sam przy starcie; zaraz po instalacji odczekaj kilka minut i sprawdź ponownie. Stan narzędzi widać w oknie konfiguracji w części **Stan serwera i narzędzi** (przycisk **Aktualizuj narzędzia**). Wersja z instalatora trzyma je w `%LOCALAPPDATA%\MusicSync\tools`, wersja przenośna w `tools/` obok serwera albo w `PATH`.

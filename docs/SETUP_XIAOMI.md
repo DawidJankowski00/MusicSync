@@ -106,20 +106,30 @@ Music/MusicSync/
 ├── All/              ← every playlist track once (shared library)
 ├── Road Trip.m3u8    ← a Spotify playlist: a list of "All/<file>" paths
 ├── Chill.m3u8
-└── My album/         ← an album or a single track: an ordinary folder (as before)
+└── First Album.m3u8  ← an album or a single track: also a list of "All/<file>" paths
 ```
 
 - **Spotify playlist** (an `open.spotify.com/playlist/…` link): tracks go to **`Music/MusicSync/All`**, and the playlist is the file **`Music/MusicSync/<Playlist name>.m3u8`**. A track that is on two playlists is stored in `All` once; both playlists point to it.
-- **Album or single track**: the folder **`Music/MusicSync/{FolderName}`** (`Music/MusicSync/Playlista` by default, if you do not enter your own name).
+- **Two different tracks with the same artist and title** (for example the album version and a remaster) each have their own file; the second one has its Spotify ID in the name (`Artist - Title [id].mp3`), or a number when it comes from an album (`Artist - Title (2).mp3`).
+- **Album or single track**: the files are downloaded into a folder in `Music/MusicSync`, and as soon as the download ends the app moves them into `All` and creates an `.m3u8` file, so they are in the MusicSync player at once. If you entered a folder name, the `.m3u8` file has that name. Without one, each album has its own entry named after the album, and a single track "Artist - Title". The emptied folder (`spotify-album-…` or `spotify-track-…` without your own name) can stay; you can delete it.
+- **The same album downloaded again** without a folder name adds no second copies.
 - **Old playlist folders** (from before playlist updates): at the first start of the new version the app moves their files into `All` and creates an `.m3u8` file with the same name for each folder. When you later share the same playlist from Spotify, its `.m3u8` replaces the old folder's file, without downloading the tracks again.
 
 ### 4.2. Updating Playlists
 
 1. On the **Add playlist** tab, tap **Update playlists** (the PC must be on and reachable, as in section 3).
-2. For each saved playlist the PC reads the current contents from Spotify (from tens of seconds to a few minutes per playlist), the phone downloads only the tracks missing from `All`, and rewrites the `.m3u8` file.
-3. **A track removed from the playlist in Spotify** disappears from its `.m3u8`, but the file **stays** in `Music/MusicSync/All` — the app never deletes anything from the phone. The number of such tracks (not on any playlist) is shown on the **Add playlist** tab as "Tracks outside playlists: N". If you do not want them, delete them manually with a file manager.
+2. For each saved playlist the PC reads the current contents from Spotify (from tens of seconds to a few minutes per playlist), the phone downloads only the tracks missing from `All`, and rewrites the `.m3u8` file. If the update is interrupted, the next one continues it and does not download the saved tracks again.
+3. **A track removed from the playlist in Spotify** disappears from its `.m3u8`, but the file **stays** in `Music/MusicSync/All`: an update never deletes tracks. The number of such tracks (not on any playlist) is shown on the **Add playlist** tab as "Tracks outside playlists: N". If you do not want them, delete them manually with a file manager.
 4. **Renaming a playlist in Spotify** — after the update there is an `.m3u8` file with the new name, and the old one is gone.
-5. If the `.m3u8` file did not change (the same contents and order), the app does not rewrite it.
+5. If nothing changed (the same contents and order, no missing files), the app does not rewrite the `.m3u8` file.
+6. **A track file deleted by hand** is downloaded again at the next update as long as the track is on a playlist in Spotify. To get rid of it for good, first remove the track from the playlist in Spotify and update, then delete the file. Albums and single tracks are not updated, so their deleted files do not come back by themselves; share the album again. The app looks for missing files only when it has access to music (section 1).
+
+**Deleting a playlist from the phone.** On the **Add playlist** tab, tap **Delete** next to the playlist (or at the top of its view on the **Player** tab) and choose:
+
+- **Delete playlist, keep tracks in All** — only the playlist and its `.m3u8` file go;
+- **Also delete tracks that are in no other playlist** — the files of those tracks are deleted from `All` too. Tracks of other playlists and tracks in the playing queue stay. For files saved by an earlier installation Android asks for your permission first.
+
+The playlist in Spotify does not change. The same button deletes an album or a single track.
 
 **Automatically once a day.** Without touching the button, the app updates the playlists itself once a day in the background (also when it is closed), if the phone has any network:
 
@@ -169,4 +179,5 @@ The **Unknown sources** setting applies only to Android Auto and stays after an 
 - **The playlist in the player has the old contents after "Update playlists"** — refresh the player's library; in Musicolet, open the `.m3u8` file again through External playlists (section 4.3).
 - **The playlist is empty or tracks do not play** — the player does not see the `Music/MusicSync/All` folder (add it to the library) or does not support relative paths in `.m3u8`; check that the files are in `All` (file manager).
 - **A track is still on the phone although I removed it from the playlist in Spotify** — that is intended: the track disappears from the `.m3u8`, the file stays in `All` (section 4.2).
+- **A track I deleted in the file manager is back** — it is still on a playlist in Spotify, so the update downloaded it again (section 4.2, point 6).
 - **"spotDL: unavailable" in the connection test** — one of the programs (`spotdl`, `yt-dlp`, `ffmpeg`) is missing on the PC. The server downloads them itself at startup; right after installation, wait a few minutes and check again. The tool state is shown in the configuration window in the **Server and engines status** part (the **Update tools** button). The installed version keeps them in `%LOCALAPPDATA%\MusicSync\tools`, the portable version in `tools/` next to the server or in `PATH`.
