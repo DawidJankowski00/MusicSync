@@ -40,6 +40,10 @@ public sealed class SpotDlProviderOptions
 
     public IReadOnlyList<string> PrefixArguments { get; set; } = [];
 
+    /// <summary>
+    /// Name template of the finished files. During the download the server adds the Spotify track ID to it
+    /// (see <see cref="SpotDlFileNames"/>); <see cref="Services.JobFileScanner"/> removes it again.
+    /// </summary>
     public string OutputTemplate { get; set; } = "{artist} - {title}.{output-ext}";
 
     public string? FfmpegPath { get; set; }
@@ -144,7 +148,7 @@ public sealed partial class SpotDlProvider : ITrackSelectionDownloadProvider
         args.Add("download");
         args.AddRange(validatedInputs);
         args.Add("--output");
-        args.Add(Path.Combine(outputDirectory, _options.OutputTemplate));
+        args.Add(Path.Combine(outputDirectory, SpotDlFileNames.AddTrackId(_options.OutputTemplate)));
         args.Add("--format");
         args.Add(audioFormat.Trim().ToLowerInvariant());
 

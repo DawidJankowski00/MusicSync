@@ -157,7 +157,7 @@ Struktura pojedynczego elementu z tablicy `files`:
 }
 ```
 
-`trackId` (opcjonalne) to Spotify track ID pliku. `JobFileScanner` odczytuje je z pliku `*.spotdl` zapisanego przez spotDL w katalogu zadania i dopasowuje do nazwy pliku audio; gdy dopasowanie nie jest jednoznaczne (albo serwer jest starszy), pola nie ma. Telefon używa go jako klucza w indeksie biblioteki: w zadaniu aktualizacji playlisty plik bez `trackId` (albo z ID spoza zleconych `trackIds`) nie jest przesyłany na telefon i liczy się jako niepobrany — telefon zleci go ponownie przy następnej aktualizacji.
+`trackId` (opcjonalne) to Spotify track ID pliku. spotDL pobiera każdy plik z ID utworu w nazwie (`SpotDlFileNames`). `JobFileScanner` odczytuje to ID i usuwa je z nazwy, chyba że dwa utwory mają tego samego wykonawcę i tytuł (`Wykonawca - Tytuł [id].mp3`). Plik bez ID (własny `SpotDl:OutputTemplate`) jest dopasowywany po nazwie do pliku `*.spotdl`; gdy dopasowanie nie jest jednoznaczne (albo serwer jest starszy), pola nie ma. Telefon używa go jako klucza w indeksie biblioteki: w zadaniu aktualizacji playlisty plik bez `trackId` (albo z ID spoza zleconych `trackIds`) nie jest przesyłany na telefon i liczy się jako niepobrany — telefon zleci go ponownie przy następnej aktualizacji.
 
 Kody błędów: `401 Unauthorized`, `404 Not Found`.
 

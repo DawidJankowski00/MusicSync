@@ -2,6 +2,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json;
 using System.Text.RegularExpressions;
+using MusicSync.PcServer.Providers;
 using MusicSync.Shared;
 
 namespace MusicSync.PcServer.Services;
@@ -52,6 +53,8 @@ public static partial class JobFileScanner
             return [];
         }
 
+        // Before listing the files: the scan runs once, when the engine has ended, also after a cancelled or stopped job.
+        var trackMap = SpotDlFileNames.Restore(jobDirectory);
         var files = Directory.EnumerateFiles(jobDirectory, "*", SearchOption.TopDirectoryOnly)
             .Select(path => new FileInfo(path))
             .Where(info => AllowedAudioExtensions.Contains(info.Extension))
@@ -68,7 +71,9 @@ public static partial class JobFileScanner
             await using var stream = File.OpenRead(file.FullName);
             var hash = await SHA256.HashDataAsync(stream, cancellationToken).ConfigureAwait(false);
             var sha256 = Convert.ToHexStringLower(hash);
-            var trackId = ResolveTrackId(file.Name, metadataLookup, files.Count);
+            var trackId = trackMap.TryGetValue(file.Name, out var knownId)
+                ? knownId
+                : ResolveTrackId(file.Name, metadataLookup, files.Count);
 
             result.Add(new TrackFileDto(file.Name, file.Length, sha256, trackId));
         }
