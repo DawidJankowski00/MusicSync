@@ -154,11 +154,31 @@ public static class MauiProgram
 		builder.Services.AddTransient<MusicSync.AndroidApp.Views.QueuePage>();
 		MusicSync.AndroidApp.Views.ShellPlayerNavigator.RegisterRoutes();
 #endif
-		builder.Services.AddSingleton(services => new SyncOrchestrator(
-			services.GetRequiredService<ISyncApiClient>(),
-			services.GetRequiredService<ITrackLibrary>(),
-			services.GetRequiredService<SyncOrchestratorOptions>(),
-			foregroundService: services.GetService<SharedSyncForegroundService>()?.Jobs));
+		builder.Services.AddSingleton(services =>
+		{
+			var orchestrator = new SyncOrchestrator(
+				services.GetRequiredService<ISyncApiClient>(),
+				services.GetRequiredService<ITrackLibrary>(),
+				services.GetRequiredService<SyncOrchestratorOptions>(),
+				foregroundService: services.GetService<SharedSyncForegroundService>()?.Jobs);
+			// A finished album or track goes into the library at once, not at the next app start.
+			orchestrator.FilesSaved += async (_, folder) =>
+			{
+				try
+				{
+					if (services.GetService<PlaylistUpdateService>() is { } updates)
+					{
+						await updates.ImportJobFolderAsync(folder);
+					}
+				}
+				catch (Exception ex)
+				{
+					// The next app start moves the files anyway.
+					System.Diagnostics.Debug.WriteLine($"Job import: {ex.Message}");
+				}
+			};
+			return orchestrator;
+		});
 		builder.Services.AddSingleton<MainViewModel>();
 		builder.Services.AddTransient<MainPage>();
 

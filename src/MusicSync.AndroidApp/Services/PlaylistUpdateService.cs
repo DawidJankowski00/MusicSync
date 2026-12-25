@@ -220,6 +220,19 @@ public sealed class PlaylistUpdateService
         await RunAsync(newPlaylistUrl: null, cancellationToken, migrationOnly: true).ConfigureAwait(false);
     }
 
+    /// <summary>
+    /// After an album or track job: moves the files of <paramref name="folder"/> (in <c>Music/MusicSync</c>) into the library,
+    /// so the player shows them without an app restart. Waits in the same queue as updates.
+    /// </summary>
+    public async Task ImportJobFolderAsync(string? folder, CancellationToken cancellationToken = default)
+    {
+        if (_legacyMigration is not null)
+        {
+            await RunAsync(null, cancellationToken, migrationOnly: true, jobFolder: MediaStoreNames.SanitizeFolderName(folder))
+                .ConfigureAwait(false);
+        }
+    }
+
     /// <summary>Loads the index so the playlist list displays without connecting to PC.</summary>
     public async Task LoadAsync(CancellationToken cancellationToken = default)
     {
@@ -422,7 +435,8 @@ public sealed class PlaylistUpdateService
     private async Task<IReadOnlyList<PlaylistUpdateResult>> RunAsync(
         string? newPlaylistUrl,
         CancellationToken cancellationToken,
-        bool migrationOnly = false)
+        bool migrationOnly = false,
+        string? jobFolder = null)
     {
         lock (_stateLock)
         {
@@ -439,7 +453,7 @@ public sealed class PlaylistUpdateService
             acquired = true;
 
             // Migrate before the first update so legacy tracks are indexed (otherwise we would re-download them).
-            await MigrateIfNeededAsync(cancellationToken).ConfigureAwait(false);
+            await MigrateIfNeededAsync(jobFolder, cancellationToken).ConfigureAwait(false);
             if (migrationOnly)
             {
                 return [];
@@ -462,9 +476,12 @@ public sealed class PlaylistUpdateService
             Publish(index);
             // "legacy-folder:" entries (migrated folders) have no Spotify URL — PC would return 400.
             // They get linked when the user shares the playlist from Spotify (UpdateOneAsync).
-            var legacyCount = index.Playlists.Count(p => LibraryMigrationPlan.IsLegacyPlaylistUrl(p.Url));
+            var legacyCount = index.Playlists.Count(p => LibraryMigrationPlan.IsLegacyPlaylistUrl(p.Url) && !p.IsFromJob);
             var urls = newPlaylistUrl is null
-                ? index.Playlists.Select(p => p.Url).Where(url => !LibraryMigrationPlan.IsLegacyPlaylistUrl(url)).ToList()
+                ? index.Playlists
+                    .Select(p => p.Url)
+                    .Where(url => !LibraryMigrationPlan.IsLegacyPlaylistUrl(url) && !LibraryMigrationPlan.IsAlbumOrTrackUrl(url))
+                    .ToList()
                 : [newPlaylistUrl];
             if (urls.Count == 0)
             {
@@ -707,7 +724,8 @@ public sealed class PlaylistUpdateService
         SyncedPlaylistEntry? covered = null;
         foreach (var entry in index.Playlists)
         {
-            if (!LibraryMigrationPlan.IsLegacyPlaylistUrl(entry.Url))
+            // A folder the user named for an album or track is not an old copy of a playlist.
+            if (!LibraryMigrationPlan.IsLegacyPlaylistUrl(entry.Url) || entry.IsFromJob)
             {
                 continue;
             }
@@ -726,22 +744,32 @@ public sealed class PlaylistUpdateService
         return covered;
     }
 
-    private async Task MigrateIfNeededAsync(CancellationToken cancellationToken)
+    private async Task MigrateIfNeededAsync(string? jobFolder, CancellationToken cancellationToken)
     {
+        bool onlyJob;
         lock (_stateLock)
         {
-            if (_legacyMigration is null || _migrationAttempted)
+            onlyJob = _migrationAttempted;
+            if (_legacyMigration is null || (onlyJob && jobFolder is null))
             {
                 return;
             }
         }
 
-        SetStatus(Sync.MigratingLegacyFolders);
+        // The texts speak of old folders, so an import after a job reports only problems.
+        if (!onlyJob)
+        {
+            SetStatus(Sync.MigratingLegacyFolders);
+        }
+
         try
         {
-            var report = await LibraryMigrationRunner.RunAsync(_legacyMigration, _store, _time, cancellationToken)
+            var report = await LibraryMigrationRunner.RunAsync(_legacyMigration, _store, _time, cancellationToken, jobFolder)
                 .ConfigureAwait(false);
-            SetStatus(DescribeMigration(report));
+            if (!onlyJob || report.Errors.Count > 0)
+            {
+                SetStatus(DescribeMigration(report));
+            }
         }
         catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
         {
