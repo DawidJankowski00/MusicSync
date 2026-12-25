@@ -78,6 +78,21 @@ public sealed class PlaylistUpdateOptions
     /// <summary>Retry policy when downloading tracks from PC (same as <see cref="SyncOrchestrator"/>).</summary>
     public RetryPolicy DownloadRetry { get; init; } = new();
 
+    /// <summary>
+    /// How long one connection loss may last while waiting for the PC (snapshot or job) before the playlist fails.
+    /// Counted again after every answer.
+    /// </summary>
+    public TimeSpan ReconnectTimeout { get; init; } = TimeSpan.FromMinutes(5);
+
+    /// <summary>
+    /// The same limit while the PC has not answered in this run yet, or after a connection loss that used up
+    /// <see cref="ReconnectTimeout"/>: with the PC off, each further playlist must fail soon.
+    /// </summary>
+    public TimeSpan FirstContactTimeout { get; init; } = TimeSpan.FromSeconds(10);
+
+    /// <summary>How long deleting a job on the PC may take; the deletion is best-effort.</summary>
+    public TimeSpan DeleteJobTimeout { get; init; } = TimeSpan.FromSeconds(15);
+
     public DownloadEngine Engine { get; init; } = DownloadEngine.SpotDl;
 
     public string AudioFormat { get; init; } = "mp3";
@@ -115,6 +130,9 @@ public sealed class PlaylistUpdateService
     private int _runningCount;
     private string _statusMessage = string.Empty;
     private bool _migrationAttempted;
+
+    // Whether the PC answered in this run (runs are serialized by _runGate); see PlaylistUpdateOptions.FirstContactTimeout.
+    private bool _pcReached;
 
     public PlaylistUpdateService(
         ISyncApiClient client,
@@ -438,6 +456,7 @@ public sealed class PlaylistUpdateService
                 return [];
             }
 
+            _pcReached = false;
             var results = new List<PlaylistUpdateResult>(urls.Count);
             for (var i = 0; i < urls.Count; i++)
             {
@@ -731,7 +750,13 @@ public sealed class PlaylistUpdateService
         var waited = TimeSpan.Zero;
         while (true)
         {
-            var poll = await _client.GetPlaylistSnapshotAsync(url, cancellationToken).ConfigureAwait(false);
+            var poll = await AskWithReconnectAsync(
+                token => _client.GetPlaylistSnapshotAsync(url, token),
+                delay => waited += delay,
+                position,
+                count,
+                displayName,
+                cancellationToken).ConfigureAwait(false);
             if (poll.Snapshot is { } snapshot)
             {
                 return snapshot;
@@ -763,63 +788,139 @@ public sealed class PlaylistUpdateService
         {
             var wanted = chunk.ToDictionary(track => track.TrackId.Trim(), StringComparer.Ordinal);
             Report(position, count, diff.PlaylistName, Text.Format(Sync.DownloadingNewTracksCount, wanted.Count));
+            // Not repeated after an error: the PC may have accepted the job although its answer was lost,
+            // and a second request would order the same tracks twice.
             var jobId = await _client.CreateJobAsync(
                 new CreateJobRequest(diff.PlaylistUrl, _options.Engine, _options.AudioFormat, null, wanted.Keys.ToList()),
                 cancellationToken).ConfigureAwait(false);
 
-            var status = await WaitForJobAsync(jobId, diff.PlaylistName, position, count, cancellationToken).ConfigureAwait(false);
             var saved = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var file in status.Files)
+            try
             {
-                // Files without Spotify ID cannot be matched to playlist tracks (older server) — skip.
-                if (file.TrackId is not { } trackId ||
-                    !wanted.TryGetValue(trackId.Trim(), out var track) ||
-                    saved.Contains(track.TrackId.Trim()))
+                var status = await WaitForJobAsync(jobId, diff.PlaylistName, position, count, cancellationToken).ConfigureAwait(false);
+                foreach (var file in status.Files)
                 {
-                    continue;
+                    // Files without Spotify ID cannot be matched to playlist tracks (older server) — skip.
+                    if (file.TrackId is not { } trackId ||
+                        !wanted.TryGetValue(trackId.Trim(), out var track) ||
+                        saved.Contains(track.TrackId.Trim()))
+                    {
+                        continue;
+                    }
+
+                    try
+                    {
+                        Report(position, count, diff.PlaylistName, Text.Format(Sync.TransferringTrackProgress, saved.Count + 1, wanted.Count, track.Title));
+                        var storedName = await TransferAsync(jobId, file, cancellationToken).ConfigureAwait(false);
+                        index.UpsertTrack(new LibraryTrackEntry(
+                            track.TrackId.Trim(),
+                            storedName,
+                            track.Title,
+                            track.Artists?.ToList() ?? [],
+                            track.Album,
+                            track.DurationSeconds,
+                            file.SizeBytes,
+                            file.Sha256,
+                            _time.GetUtcNow()));
+                        saved.Add(track.TrackId.Trim());
+                        downloaded++;
+                    }
+                    catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+                    {
+                        System.Diagnostics.Debug.WriteLine($"Playlist update: {file.FileName}: {ex.Message}");
+                    }
                 }
 
-                try
+                if (saved.Count > 0)
                 {
-                    Report(position, count, diff.PlaylistName, Text.Format(Sync.TransferringTrackProgress, saved.Count + 1, wanted.Count, track.Title));
-                    var storedName = await TransferAsync(jobId, file, cancellationToken).ConfigureAwait(false);
-                    index.UpsertTrack(new LibraryTrackEntry(
-                        track.TrackId.Trim(),
-                        storedName,
-                        track.Title,
-                        track.Artists?.ToList() ?? [],
-                        track.Album,
-                        track.DurationSeconds,
-                        file.SizeBytes,
-                        file.Sha256,
-                        _time.GetUtcNow()));
-                    saved.Add(track.TrackId.Trim());
-                    downloaded++;
+                    await _store.SaveAsync(index, cancellationToken).ConfigureAwait(false);
                 }
-                catch (Exception ex) when (ex is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
+            }
+            catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+            {
+                // Giving up on this job: without this the PC would finish and keep files nobody takes.
+                if (ex is not SyncApiException { Kind: SyncApiErrorKind.NotFound })
                 {
-                    System.Diagnostics.Debug.WriteLine($"Playlist update: {file.FileName}: {ex.Message}");
+                    await TryDeleteJobAsync(jobId, cancellationToken).ConfigureAwait(false);
                 }
+
+                throw;
             }
 
             failed += wanted.Count - saved.Count;
-            if (saved.Count > 0)
-            {
-                await _store.SaveAsync(index, cancellationToken).ConfigureAwait(false);
-            }
-
-            try
-            {
-                await _client.DeleteJobAsync(jobId, cancellationToken).ConfigureAwait(false);
-            }
-            catch (Exception ex) when (ex is not OperationCanceledException)
-            {
-                // Cleanup on PC is best-effort; any still-missing tracks will be requested again next update.
-                System.Diagnostics.Debug.WriteLine($"Playlist update: DELETE job {jobId}: {ex.Message}");
-            }
+            await TryDeleteJobAsync(jobId, cancellationToken).ConfigureAwait(false);
         }
 
         return (downloaded, failed);
+    }
+
+    /// <summary>
+    /// Asks the PC and, after a temporary error (no connection, 5xx), asks again with growing pauses until the
+    /// connection loss lasts too long; then the last error escapes. Only for requests that change nothing on the PC.
+    /// </summary>
+    private async Task<T> AskWithReconnectAsync<T>(
+        Func<CancellationToken, Task<T>> ask,
+        Action<TimeSpan> onWaited,
+        int position,
+        int count,
+        string displayName,
+        CancellationToken cancellationToken)
+    {
+        // Both are counted: a request to an unreachable PC can itself take minutes.
+        var lostSince = _time.GetTimestamp();
+        var paused = TimeSpan.Zero;
+        for (var attempt = 1; ; attempt++)
+        {
+            try
+            {
+                var answer = await ask(cancellationToken).ConfigureAwait(false);
+                _pcReached = true;
+                return answer;
+            }
+            catch (Exception ex) when (IsTemporary(ex) && !cancellationToken.IsCancellationRequested)
+            {
+                var limit = _pcReached ? _options.ReconnectTimeout : _options.FirstContactTimeout;
+                var delay = _options.DownloadRetry.GetDelay(attempt);
+                if (paused + delay > limit || _time.GetElapsedTime(lostSince) > limit)
+                {
+                    _pcReached = false;
+                    throw;
+                }
+
+                Report(position, count, displayName, Sync.ReconnectingToPc);
+                await _delay(delay, cancellationToken).ConfigureAwait(false);
+                paused += delay;
+                onWaited(delay);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Errors that may pass by themselves. 502 is not one of them: with it the PC says why it could not read the
+    /// playlist, and it repeats that answer for a while.
+    /// </summary>
+    private static bool IsTemporary(Exception exception) => exception is SyncApiException
+    {
+        Kind: SyncApiErrorKind.NetworkError
+    } or SyncApiException
+    {
+        Kind: SyncApiErrorKind.ServerError,
+        StatusCode: >= System.Net.HttpStatusCode.InternalServerError and not System.Net.HttpStatusCode.BadGateway
+    };
+
+    /// <summary>Deletes the job on the PC, best-effort: the PC also cleans up old jobs itself.</summary>
+    private async Task TryDeleteJobAsync(Guid jobId, CancellationToken cancellationToken)
+    {
+        using var limit = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken);
+        limit.CancelAfter(_options.DeleteJobTimeout);
+        try
+        {
+            await _client.DeleteJobAsync(jobId, limit.Token).ConfigureAwait(false);
+        }
+        catch (Exception ex) when (!cancellationToken.IsCancellationRequested)
+        {
+            System.Diagnostics.Debug.WriteLine($"Playlist update: DELETE job {jobId}: {ex.Message}");
+        }
     }
 
     private async Task<JobStatusResponse> WaitForJobAsync(
@@ -832,7 +933,13 @@ public sealed class PlaylistUpdateService
         var waited = TimeSpan.Zero;
         while (true)
         {
-            var status = await _client.GetJobStatusAsync(jobId, cancellationToken).ConfigureAwait(false);
+            var status = await AskWithReconnectAsync(
+                token => _client.GetJobStatusAsync(jobId, token),
+                delay => waited += delay,
+                position,
+                count,
+                playlistName,
+                cancellationToken).ConfigureAwait(false);
             if (status.Status is JobStatus.Completed or JobStatus.PartiallyCompleted or JobStatus.Failed)
             {
                 return status;

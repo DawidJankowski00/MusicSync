@@ -279,6 +279,9 @@
   <data name="TransferringTrackProgress" xml:space="preserve">
     <value>Przesyłam na telefon {0}/{1}: {2}</value>
   </data>
+  <data name="ReconnectingToPc" xml:space="preserve">
+    <value>Brak połączenia z PC, próbuję ponownie…</value>
+  </data>
   <data name="DownloadingNewTracks" xml:space="preserve">
     <value>PC pobiera nowe utwory…</value>
   </data>
