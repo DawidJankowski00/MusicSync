@@ -19,6 +19,7 @@ public sealed record LibraryTrackEntry(
 /// <summary>
 /// Zsynchronizowana playlista zapisana w indeksie biblioteki (źródło dla pliku <c>.m3u8</c>).
 /// </summary>
+/// <param name="IsFromJob">Made from an album or track job, so it is not an old folder waiting for a Spotify link.</param>
 public sealed record SyncedPlaylistEntry(
     string Url,
     string Name,
@@ -26,7 +27,8 @@ public sealed record SyncedPlaylistEntry(
     DateTimeOffset? LastSyncedAtUtc = null,
     int LastAddedCount = 0,
     int LastRemovedCount = 0,
-    string? FileName = null);
+    string? FileName = null,
+    bool IsFromJob = false);
 
 /// <summary>
 /// Plik <c>library-index.json</c> jest uszkodzony i nie daje się odczytać jako poprawny JSON.

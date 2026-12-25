@@ -133,6 +133,12 @@ public sealed class SyncOrchestrator
     /// <summary>Raised when the job list or state changes (invoked from background threads).</summary>
     public event EventHandler? Changed;
 
+    /// <summary>
+    /// A job ended or was cancelled after it saved tracks; the argument is their folder in <c>Music/MusicSync</c>.
+    /// Raised from background threads.
+    /// </summary>
+    public event EventHandler<string?>? FilesSaved;
+
     /// <summary>Whether any job is active (screen should stay on during polling or transfer).</summary>
     public bool HasActiveJobs
     {
@@ -261,6 +267,7 @@ public sealed class SyncOrchestrator
         await job.CancelAsync().ConfigureAwait(false);
         SyncForeground();
         OnChanged();
+        RaiseFilesSaved(job);
 
         string note;
         using (var timeout = new CancellationTokenSource(_options.CancelTimeout))
@@ -451,6 +458,7 @@ public sealed class SyncOrchestrator
             var resultText = DescribeResult(j, status);
             j.LastMessage = cleanupNote.Length > 0 ? $"{resultText} {cleanupNote}" : resultText;
         });
+        RaiseFilesSaved(job);
         return true;
     }
 
@@ -482,7 +490,7 @@ public sealed class SyncOrchestrator
 
         try
         {
-            if (await _library.ContainsAsync(job.FolderName, file.FileName, file.SizeBytes, cancellationToken).ConfigureAwait(false))
+            if (await _library.ContainsAsync(job.LibraryFolder, file.FileName, file.SizeBytes, cancellationToken).ConfigureAwait(false))
             {
                 Update(job, j =>
                 {
@@ -504,7 +512,7 @@ public sealed class SyncOrchestrator
                 {
                     await DownloadWithRetryAsync(job, file, temp, cancellationToken).ConfigureAwait(false);
                     temp.Seek(0, SeekOrigin.Begin);
-                    saved = await _library.SaveAsync(temp, job.FolderName, file.FileName, GetMimeType(file.FileName), cancellationToken)
+                    saved = await _library.SaveAsync(temp, job.LibraryFolder, file.FileName, GetMimeType(file.FileName), cancellationToken)
                         .ConfigureAwait(false);
                 }
 
@@ -717,6 +725,14 @@ public sealed class SyncOrchestrator
         }
     }
 
+    private void RaiseFilesSaved(JobState job)
+    {
+        if (job.SavedFiles > 0)
+        {
+            FilesSaved?.Invoke(this, job.LibraryFolder);
+        }
+    }
+
     private void OnChanged() => Changed?.Invoke(this, EventArgs.Empty);
 
     private sealed class JobState(Guid jobId, string url, DownloadEngine engine, string? folderName)
@@ -734,6 +750,10 @@ public sealed class SyncOrchestrator
         public string Url { get; } = url;
         public DownloadEngine Engine { get; } = engine;
         public string? FolderName { get; } = folderName;
+
+        /// <summary>Where the files go: the user's folder, or one of its own for each album and track.</summary>
+        public string? LibraryFolder { get; } = folderName ?? LibraryMigrationPlan.BuildJobFolder(url);
+
         public SyncJobPhase Phase { get; set; } = SyncJobPhase.Processing;
         public JobStatus? ServerStatus { get; set; }
         public int TotalFiles { get; set; }

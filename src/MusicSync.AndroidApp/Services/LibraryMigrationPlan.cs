@@ -1,4 +1,5 @@
 using System.Text;
+using System.Text.RegularExpressions;
 using MusicSync.AndroidApp.Localization;
 using MusicSync.AndroidApp.Media;
 using MusicSync.AndroidApp.Resources.Strings;
@@ -67,12 +68,73 @@ public sealed record LibraryMigrationPlanResult(
 /// Plans migration of legacy playlist folders from <c>Music/MusicSync/{folder}/</c>
 /// into the shared <c>Music/MusicSync/All/</c> library with deduplication and crash recovery.
 /// </summary>
-public static class LibraryMigrationPlan
+public static partial class LibraryMigrationPlan
 {
     public const string LegacyTrackIdPrefix = "legacy:";
     public const string LegacyPlaylistUrlPrefix = "legacy-folder:";
 
     private const string UnknownTag = "<unknown>";
+
+    [GeneratedRegex(@"^/(?:intl-[A-Za-z-]+/)?(?<kind>album|track)/(?<id>[A-Za-z0-9]{22})(?:/|$)", RegexOptions.CultureInvariant)]
+    private static partial Regex AlbumOrTrackPathRegex();
+
+    [GeneratedRegex(@" \(\d+\)(?<extension>\.[^.]+)$", RegexOptions.CultureInvariant)]
+    private static partial Regex CopyNumberRegex();
+
+    [GeneratedRegex(@"^spotify-(?<kind>album|track)-(?<id>[A-Za-z0-9]{22})$", RegexOptions.CultureInvariant)]
+    private static partial Regex JobFolderRegex();
+
+    /// <summary>
+    /// The folder for a job without a folder name, so that different albums never mix: <c>spotify-album-{id}</c> or
+    /// <c>spotify-track-{id}</c>. The user does not see it: the library entry gets its name from the tags.
+    /// Null when the link is neither an album nor a track.
+    /// </summary>
+    public static string? BuildJobFolder(string? url)
+    {
+        if (!Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri) ||
+            !string.Equals(uri.Host, "open.spotify.com", StringComparison.OrdinalIgnoreCase))
+        {
+            return null;
+        }
+
+        var match = AlbumOrTrackPathRegex().Match(uri.AbsolutePath);
+        return match.Success ? $"spotify-{match.Groups["kind"].Value}-{match.Groups["id"].Value}" : null;
+    }
+
+    /// <summary>Whether a library entry is an album or a single track; the PC cannot update these like a playlist.</summary>
+    public static bool IsAlbumOrTrackUrl(string? url) => BuildJobFolder(url) is not null;
+
+    /// <summary>The address and the name of the library entry for a folder in <c>Music/MusicSync</c>.</summary>
+    private static (string Url, string Name) DescribeFolder(string folderName, IReadOnlyList<MediaStoreAudioRow> rows, LibraryIndex index)
+    {
+        var match = JobFolderRegex().Match(folderName);
+        if (!match.Success)
+        {
+            return (BuildLegacyPlaylistUrl(folderName), folderName);
+        }
+
+        var (kind, id) = (match.Groups["kind"].Value, match.Groups["id"].Value);
+        var url = $"https://open.spotify.com/{kind}/{id}";
+        if (index.FindPlaylistByUrl(url)?.Name is { Length: > 0 } knownName)
+        {
+            return (url, knownName);
+        }
+
+        if (kind == "track")
+        {
+            var (artists, title) = ParseArtistAndTitle(rows[0]);
+            return (url, artists.Count > 0 ? $"{artists[0]} - {title}" : title);
+        }
+
+        // Tracks of one album should have the same tag; if not, the most common one wins.
+        var album = rows
+            .Where(row => !string.IsNullOrWhiteSpace(row.Album) && !IsUnknown(row.Album) &&
+                          // Without a tag MediaStore gives the folder name as the album.
+                          !string.Equals(row.Album.Trim(), folderName, StringComparison.OrdinalIgnoreCase))
+            .GroupBy(row => row.Album!.Trim(), StringComparer.OrdinalIgnoreCase)
+            .MaxBy(group => group.Count())?.Key;
+        return (url, album ?? $"{MediaStoreNames.FallbackFolderName} {id[..6]}");
+    }
 
     public static string BuildLegacyTrackId(string fileName)
     {
@@ -193,7 +255,7 @@ public static class LibraryMigrationPlan
 
         foreach (var (folderName, rows) in legacyByFolder.OrderBy(pair => pair.Key, StringComparer.OrdinalIgnoreCase))
         {
-            var playlistUrl = BuildLegacyPlaylistUrl(folderName);
+            var (playlistUrl, entryName) = DescribeFolder(folderName, rows, existingIndex);
             plannedPlaylistUrls.Add(playlistUrl);
 
             var trackIds = new List<string>();
@@ -202,6 +264,8 @@ public static class LibraryMigrationPlan
             // On resume after interruption, keep only tracks already physically present in All/;
             // files still in the legacy folder are appended below without duplicating entries.
             var existingPlaylist = existingIndex.FindPlaylistByUrl(playlistUrl);
+            // Only for an album or track of its own: a folder the user named can hold two albums with a track of one name.
+            var ownTrackByFileName = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
             if (existingPlaylist is not null)
             {
                 foreach (var previousId in existingPlaylist.TrackIds)
@@ -213,7 +277,21 @@ public static class LibraryMigrationPlan
                         playlistTrackSet.Add(previousId))
                     {
                         trackIds.Add(previousId);
+                        if (IsAlbumOrTrackUrl(playlistUrl))
+                        {
+                            ownTrackByFileName.TryAdd(previousTrack.FileName, previousId);
+                        }
                     }
+                }
+            }
+
+            // "Song (2).mp3" was "Song.mp3" in the folder when another track already had that name in All.
+            foreach (var (fileName, ownId) in ownTrackByFileName.ToList())
+            {
+                var original = CopyNumberRegex().Replace(fileName, "${extension}");
+                if (actualAllFileNames.Contains(original))
+                {
+                    ownTrackByFileName.TryAdd(original, ownId);
                 }
             }
 
@@ -222,6 +300,14 @@ public static class LibraryMigrationPlan
                          .ThenBy(r => r.MediaStoreId))
             {
                 var sourceFileName = row.FileName.Trim();
+                if (ownTrackByFileName.TryGetValue(sourceFileName, out var ownTrackId))
+                {
+                    // The same album downloaded again: the same track, even if the new file has another size.
+                    duplicateDeletes.Add(new MigrationDuplicateDeleteAction(
+                        row.MediaStoreId, folderName, sourceFileName, sourceFileName, ownTrackId));
+                    continue;
+                }
+
                 if (row.SizeBytes > 0 &&
                     canonicalByFileAndSize.TryGetValue((sourceFileName, row.SizeBytes), out var canonical))
                 {
@@ -275,7 +361,7 @@ public static class LibraryMigrationPlan
 
             if (trackIds.Count > 0)
             {
-                playlists.Add(new MigrationPlaylistPlan(folderName, playlistUrl, trackIds));
+                playlists.Add(new MigrationPlaylistPlan(entryName, playlistUrl, trackIds));
             }
         }
 
@@ -283,7 +369,7 @@ public static class LibraryMigrationPlan
         // writing .m3u8 (FileName == null), finish writing the .m3u8 file now.
         foreach (var existing in existingIndex.Playlists)
         {
-            if (IsLegacyPlaylistUrl(existing.Url) &&
+            if ((IsLegacyPlaylistUrl(existing.Url) || IsAlbumOrTrackUrl(existing.Url)) &&
                 string.IsNullOrWhiteSpace(existing.FileName) &&
                 plannedPlaylistUrls.Add(existing.Url))
             {
@@ -436,7 +522,8 @@ public static class LibraryMigrationRunner
         ILibraryMigrationMediaStore mediaStore,
         ILibraryIndexStore indexStore,
         TimeProvider? timeProvider = null,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        string? jobFolder = null)
     {
         ArgumentNullException.ThrowIfNull(mediaStore);
         ArgumentNullException.ThrowIfNull(indexStore);
@@ -508,7 +595,8 @@ public static class LibraryMigrationRunner
                 LastSyncedAtUtc: existing?.LastSyncedAtUtc,
                 LastAddedCount: playlist.TrackIds.Count,
                 LastRemovedCount: 0,
-                FileName: existing?.FileName));
+                FileName: existing?.FileName,
+                IsFromJob: IsFromJob(existing, playlist)));
         }
 
         await indexStore.SaveAsync(index, cancellationToken).ConfigureAwait(false);
@@ -585,7 +673,8 @@ public static class LibraryMigrationRunner
                     LastSyncedAtUtc: time.GetUtcNow(),
                     LastAddedCount: availableTrackIds.Count,
                     LastRemovedCount: 0,
-                    FileName: actualPlaylistFile));
+                    FileName: actualPlaylistFile,
+                    IsFromJob: IsFromJob(existing, playlist)));
 
                 playlistsWritten++;
             }
@@ -625,6 +714,13 @@ public static class LibraryMigrationRunner
             DeduplicatedCount: deduplicatedCount,
             PlaylistsWritten: playlistsWritten,
             Errors: errors);
+
+        // An old folder stays an old folder when a job adds tracks to it.
+        bool IsFromJob(SyncedPlaylistEntry? existing, MigrationPlaylistPlan playlist) =>
+            existing?.IsFromJob ??
+            (LibraryMigrationPlan.IsAlbumOrTrackUrl(playlist.PlaylistUrl) ||
+             (jobFolder is not null &&
+              string.Equals(playlist.FolderName, MediaStoreNames.SanitizeFolderName(jobFolder), StringComparison.OrdinalIgnoreCase)));
     }
 }
 
