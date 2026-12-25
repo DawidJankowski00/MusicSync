@@ -494,6 +494,7 @@ public sealed class PlaylistUpdateService
         {
             Report(position, count, displayName, Sync.ReadingPlaylistSnapshot);
             var snapshot = await WaitForSnapshotAsync(url, position, count, displayName, cancellationToken).ConfigureAwait(false);
+            snapshot = CheckSnapshot(snapshot, previous);
 
             // Tracks moved from legacy folders have temporary "legacy:..." IDs; exact artist/title
             // matching upgrades them to Spotify IDs so diff does not re-download them.
@@ -605,6 +606,29 @@ public sealed class PlaylistUpdateService
                 FailedDownloads: failedDownloads,
                 Error: ex.Message);
         }
+    }
+
+    /// <summary>
+    /// An empty track list never replaces a saved playlist: older servers send one also when spotDL could not read the
+    /// tracks. An answer without a name keeps the saved name.
+    /// </summary>
+    private static PlaylistSnapshotResponse CheckSnapshot(PlaylistSnapshotResponse snapshot, SyncedPlaylistEntry? previous)
+    {
+        if (!snapshot.Tracks.Exists(track => !string.IsNullOrWhiteSpace(track?.TrackId)))
+        {
+            throw new InvalidOperationException(
+                previous is { TrackIds.Count: > 0 } ? Sync.EmptySnapshotKept : Sync.EmptySnapshotNew);
+        }
+
+        if (!string.IsNullOrWhiteSpace(snapshot.Name))
+        {
+            return snapshot;
+        }
+
+        return snapshot with
+        {
+            Name = previous?.Name is { Length: > 0 } savedName ? savedName : MediaStoreNames.FallbackFolderName
+        };
     }
 
     /// <summary>
