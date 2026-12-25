@@ -36,6 +36,12 @@
                         SemanticProperties.Hint="{x:Static strings:Sync.UseSpotifyDirectHint}" />
             </Grid>
 
+            <Label Text="{x:Static strings:Sync.PlaylistsUseSpotDl}"
+                   IsVisible="{Binding IsPlaylistLink}"
+                   TextColor="{StaticResource TextSecondary}"
+                   FontSize="13"
+                   LineBreakMode="WordWrap" />
+
             <Label Text="{x:Static strings:Sync.FolderLabel}" />
             <Entry Text="{Binding FolderName}"
                    Placeholder="{x:Static strings:Sync.FolderPlaceholder}"

@@ -36,6 +36,7 @@ public sealed class MainViewModel : INotifyPropertyChanged
     private readonly PlaylistUpdateService? _playlistUpdates;
 
     private string _url = string.Empty;
+    private bool _isPlaylistLink;
     private string _folderName = string.Empty;
     private bool _useSpotifyDirect;
     private bool _isSpotifyDirectAvailable;
@@ -91,7 +92,23 @@ public sealed class MainViewModel : INotifyPropertyChanged
     public string Url
     {
         get => _url;
-        set => SetProperty(ref _url, value ?? string.Empty);
+        set
+        {
+            if (SetProperty(ref _url, value ?? string.Empty))
+            {
+                IsPlaylistLink = TryGetPlaylistUrl(_url, out _);
+            }
+        }
+    }
+
+    /// <summary>
+    /// Whether the link in the field is a playlist: playlists are always downloaded with spotDL, because only spotDL can
+    /// download the tracks chosen by a playlist update, so the screen says that the engine switch does not apply.
+    /// </summary>
+    public bool IsPlaylistLink
+    {
+        get => _isPlaylistLink;
+        private set => SetProperty(ref _isPlaylistLink, value);
     }
 
     public string FolderName
@@ -248,6 +265,11 @@ public sealed class MainViewModel : INotifyPropertyChanged
         }
     }
 
+    private bool TryGetPlaylistUrl(string text, [System.Diagnostics.CodeAnalysis.NotNullWhen(true)] out string? playlistUrl) =>
+        ShareLinkParser.TryExtractSpotifyUrl(text, out playlistUrl) &&
+        _playlistUpdates is not null &&
+        PlaylistUpdateService.IsPlaylistUrl(playlistUrl);
+
     /// <summary>Submits a job on the PC and starts status polling and automatic downloading.</summary>
     public async Task SubmitAsync(CancellationToken cancellationToken = default)
     {
@@ -267,16 +289,21 @@ public sealed class MainViewModel : INotifyPropertyChanged
             return;
         }
 
-        if (_playlistUpdates is not null && PlaylistUpdateService.IsPlaylistUrl(url))
+        if (TryGetPlaylistUrl(url, out var playlistUrl))
         {
             // Playlist becomes a live playlist: tracks stored once in Music/MusicSync/All, order in a playlist
             // .m3u8 file named after the playlist (legacy folder name). PC snapshot takes minutes, so run in background.
-            var playlistUrl = url;
+            var directIgnored = UseSpotifyDirect;
             Url = string.Empty;
             StatusMessage = string.IsNullOrWhiteSpace(FolderName)
                 ? Sync.AddingPlaylist
                 : Sync.AddingPlaylistIgnoringFolder;
-            StartPlaylistWork(token => _playlistUpdates.AddPlaylistAsync(playlistUrl, token));
+            if (directIgnored)
+            {
+                StatusMessage = $"{StatusMessage} {Sync.PlaylistsUseSpotDl}";
+            }
+
+            StartPlaylistWork(token => _playlistUpdates!.AddPlaylistAsync(playlistUrl, token));
             return;
         }
 

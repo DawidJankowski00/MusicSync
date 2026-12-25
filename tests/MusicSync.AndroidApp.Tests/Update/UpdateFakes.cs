@@ -56,7 +56,9 @@ internal sealed class FakePlaylistServer : ISyncApiClient
     }
 
     public Task<HealthResponse> GetHealthAsync(CancellationToken cancellationToken = default) =>
-        Task.FromResult(new HealthResponse("1.0.0", true, false));
+        Task.FromResult(new HealthResponse("1.0.0", true, SpotifyDirectAvailable));
+
+    public bool SpotifyDirectAvailable { get; set; }
 
     public Task<PlaylistSnapshotPoll> GetPlaylistSnapshotAsync(string playlistUrl, CancellationToken cancellationToken = default)
     {
