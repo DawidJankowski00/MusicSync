@@ -11,6 +11,9 @@ public interface IServerHostStatusSource
 {
     ServerHostStatus Status { get; }
 
+    /// <summary>The running server does not use the saved settings yet.</summary>
+    bool RestartPending => false;
+
     event Action<ServerHostStatus>? StatusChanged;
 }
 
@@ -25,6 +28,8 @@ public sealed class ServerHostControllerStatusSource : IServerHostStatusSource
     }
 
     public ServerHostStatus Status => _controller.Status;
+
+    public bool RestartPending => _controller.RestartPending;
 
     public event Action<ServerHostStatus>? StatusChanged
     {
@@ -59,6 +64,9 @@ public sealed class ConfigurationViewModel : IDisposable
     private bool _autostartEnabled;
     private bool _discoveryEnabled = true;
     private int _originalDiscoveryPort = ServerPaths.DefaultDiscoveryPort;
+
+    // What the settings file holds; null when it could not be read, so saving always counts as a change.
+    private ServerSettings? _savedSettings;
     private ServerHostStatus _currentHostStatus = ServerHostStatus.Stopped;
     private bool _disposed;
 
@@ -203,10 +211,12 @@ public sealed class ConfigurationViewModel : IDisposable
         try
         {
             settings = _settingsStore.Load();
+            _savedSettings = settings;
         }
         catch (InvalidDataException)
         {
             settings = new ServerSettings();
+            _savedSettings = null;
             LoadWarning = TrayStrings.Get("Vm_CorruptedConfigWarning");
         }
 
@@ -362,12 +372,17 @@ public sealed class ConfigurationViewModel : IDisposable
 
         try
         {
+            // A server that does not run is started again by saving, also without a change (e.g. the port is free now).
+            var needsRestart = !HasSameServerSettings(_savedSettings, updated)
+                || _hostStatus.RestartPending
+                || _hostStatus.Status.State != ServerHostState.Running;
             _settingsStore.Save(updated);
             _autostartManager.Set(_autostartEnabled);
+            _savedSettings = updated;
             SavedApiKey = updated.ApiKey;
             SaveError = null;
             NotifyChanged();
-            return new ConfigurationSaveResult(true, NeedsServerRestart: true);
+            return new ConfigurationSaveResult(true, needsRestart);
         }
         catch (Exception ex) when (ex is InvalidDataException or IOException or UnauthorizedAccessException)
         {
@@ -387,6 +402,13 @@ public sealed class ConfigurationViewModel : IDisposable
         _disposed = true;
         _hostStatus.StatusChanged -= OnHostStatusChanged;
     }
+
+    private static bool HasSameServerSettings(ServerSettings? saved, ServerSettings updated) =>
+        saved is not null
+        && string.Equals(saved.ApiKey, updated.ApiKey, StringComparison.Ordinal)
+        && saved.Port == updated.Port
+        && saved.Discovery.Enabled == updated.Discovery.Enabled
+        && saved.Discovery.Port == updated.Discovery.Port;
 
     private void OnHostStatusChanged(ServerHostStatus status)
     {

@@ -24,6 +24,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
     private readonly ToolStripMenuItem _restartItem;
     private readonly ToolStripMenuItem _updateItem;
     private readonly UpdateCoordinator? _updates;
+    private readonly InterruptionGuard _interruptions;
     private readonly Control _uiInvoker = new();
     private bool _configurationOpen;
     private bool _exiting;
@@ -35,6 +36,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         IConfigurationLauncher configuration,
         string logsDirectory,
         ILogger logger,
+        InterruptionGuard interruptions,
         UpdateCoordinator? updates = null)
     {
         _controller = controller;
@@ -43,11 +45,12 @@ internal sealed class TrayApplicationContext : ApplicationContext
         _logsDirectory = logsDirectory;
         _logger = logger;
         _updates = updates;
+        _interruptions = interruptions;
 
         // Window handle used to marshal server thread events onto the UI thread.
         _uiInvoker.CreateControl();
 
-        _restartItem = new ToolStripMenuItem(TrayStrings.Get("TrayMenu_Restart"), null, async (_, _) => await RestartAsync());
+        _restartItem = new ToolStripMenuItem(TrayStrings.Get("TrayMenu_Restart"), null, async (_, _) => await RestartAsync(InterruptionReason.Restart));
         _autostartItem = new ToolStripMenuItem(TrayStrings.Get("TrayMenu_Autostart"), null, (_, _) => ToggleAutostart())
         {
             CheckOnClick = false
@@ -264,7 +267,7 @@ internal sealed class TrayApplicationContext : ApplicationContext
         {
             if (_configuration.Show(owner: null))
             {
-                _ = RestartAsync();
+                _ = RestartAsync(InterruptionReason.SettingsSaved);
             }
         }
         finally
@@ -273,11 +276,11 @@ internal sealed class TrayApplicationContext : ApplicationContext
         }
     }
 
-    private async Task RestartAsync()
+    private async Task RestartAsync(InterruptionReason reason)
     {
         try
         {
-            await _controller.RestartAsync();
+            await _interruptions.RestartAsync(_controller, reason);
         }
         catch (Exception ex)
         {
